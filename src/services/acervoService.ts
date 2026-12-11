@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabaseClient'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
   AcervoDocument,
   AcervoStats,
@@ -91,8 +92,8 @@ function mapProfissional(row: ProfissionalRow): Professional {
 
 // ─── Documentos da empresa ────────────────────────────────────────────────────
 
-export async function getCompanyAcervo(): Promise<CompanyAcervo> {
-  const { data, error } = await supabase
+export async function getCompanyAcervo(db: SupabaseClient = supabase): Promise<CompanyAcervo> {
+  const { data, error } = await db
     .from('acervo_documentos')
     .select('*')
     .eq('tipo_dono', 'empresa')
@@ -105,8 +106,8 @@ export async function getCompanyAcervo(): Promise<CompanyAcervo> {
 
 // ─── Profissionais + seus documentos ─────────────────────────────────────────
 
-export async function getProfessionals(): Promise<Professional[]> {
-  const { data, error } = await supabase
+export async function getProfessionals(db: SupabaseClient = supabase): Promise<Professional[]> {
+  const { data, error } = await db
     .from('profissionais')
     .select(`
       *,
@@ -121,10 +122,10 @@ export async function getProfessionals(): Promise<Professional[]> {
 
 // ─── Estatísticas do topo ─────────────────────────────────────────────────────
 
-export async function getAcervoStats(): Promise<AcervoStats> {
+export async function getAcervoStats(db: SupabaseClient = supabase): Promise<AcervoStats> {
   const [docsRes, profsRes] = await Promise.all([
-    supabase.from('acervo_documentos').select('status'),
-    supabase.from('profissionais').select('id', { count: 'exact', head: true }),
+    db.from('acervo_documentos').select('status'),
+    db.from('profissionais').select('id', { count: 'exact', head: true }),
   ])
 
   if (docsRes.error) throw new Error(docsRes.error.message)

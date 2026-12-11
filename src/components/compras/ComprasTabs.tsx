@@ -4,12 +4,12 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
 const tabs = [
-  { name: 'Dashboard', href: '/compras' },
-  { name: 'Solicitações', href: '/compras/solicitacoes' },
-  { name: 'Cotações', href: '/compras/cotacoes' },
-  { name: 'Pedidos', href: '/compras/pedidos' },
-  { name: 'Entregas', href: '/compras/entregas' },
-  { name: 'Auditoria', href: '/compras/auditoria' }
+  { name: 'Dashboard', href: '/admin/compras' },
+  { name: 'Solicitações', href: '/admin/compras/solicitacoes' },
+  { name: 'Cotações', href: '/admin/compras/cotacoes' },
+  { name: 'Pedidos', href: '/admin/compras/pedidos' },
+  { name: 'Entregas', href: '/admin/compras/entregas' },
+  { name: 'Auditoria', href: '/admin/compras/auditoria' }
 ]
 
 export function ComprasTabs() {

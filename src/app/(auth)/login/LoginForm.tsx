@@ -8,10 +8,12 @@ export default function LoginForm() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
-  const [erro, setErro] = useState('')
 
   const router = useRouter()
   const searchParams = useSearchParams()
+  const [erro, setErro] = useState(
+    searchParams.get('erro') === 'sem-acesso' ? 'Seu usuário não tem acesso ao sistema interno.' : ''
+  )
 
   async function handleLogin() {
     setLoading(true)
@@ -25,7 +27,9 @@ export default function LoginForm() {
       return
     }
 
-    const next = searchParams.get('next') ?? '/'
+    // Só aceita caminho interno ("/admin/..."), nunca outro domínio ("//site.com").
+    const pedido = searchParams.get('next')
+    const next = pedido && pedido.startsWith('/') && !pedido.startsWith('//') ? pedido : '/admin'
     router.push(next)
   }
 

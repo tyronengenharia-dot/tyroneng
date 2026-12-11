@@ -40,7 +40,7 @@ export function ObraHeader({ obra, custoReal = 0, custoPlano = 0, progressoFisic
 
         <div className="flex gap-2 shrink-0">
           <Link
-            href={`/obras/${obra.id}/editar`}
+            href={`/admin/obras/${obra.id}/editar`}
             className="px-4 py-2 text-sm font-medium bg-white text-black rounded-xl hover:bg-white/90 transition-colors"
           >
             Editar

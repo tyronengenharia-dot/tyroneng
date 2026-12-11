@@ -11,22 +11,22 @@ import { useRole } from '@/hooks/useRole'
 // se não tiver 'roles', aparece para todos
 
 const menu = [
-  { name: 'Início',                href: '/',                  icon: '⌂', roles: ['admin'] },
-  { name: 'Agenda',                href: '/agenda',            icon: '📅', roles: ['admin'] },
-  { name: 'Financeiro',            href: '/financeiro',        icon: '💰', roles: ['admin'] },
-  { name: 'Bancos',                href: '/bancos',            icon: '🏦', roles: ['admin'] },
-  { name: 'Empréstimos',           href: '/emprestimos',       icon: '🤝', roles: ['admin'] },
-  { name: 'Gestão de Pessoas',     href: '/gestao-de-pessoas', icon: '👥', roles: ['admin'] },
-  { name: 'Obras',                 href: '/obras',             icon: '🏗️', roles: ['admin','funcionario']  },
-  { name: 'Licitações',            href: '/licitacao',         icon: '📋', roles: ['admin','gestor'] },
-  { name: 'Documentos Gerais',     href: '/acervotecnico',     icon: '📁', roles: ['admin','gestor']  },
-  { name: 'Propostas e Contratos', href: '/propostas',         icon: '📝', roles: ['admin'] },
-  { name: 'Estoque da Empresa',    href: '/estoque',           icon: '📦', roles: ['admin','funcionario']  },
-  { name: 'Compras',               href: '/compras',           icon: '🛒', roles: ['admin','funcionario']  },
-  { name: 'Insumos',               href: '/insumos',           icon: '🧱', roles: ['admin','funcionario']  },
-  { name: 'Serviços',              href: '/servicos',          icon: '🛠️', roles: ['admin','funcionario']  },
-  { name: 'Referências',           href: '/referencias',       icon: '📑', roles: ['admin','funcionario']  },
-  { name: 'Configurações',         href: '/configuracoes',     icon: '⚙️', roles: ['admin'] },
+  { name: 'Início',                href: '/admin',             icon: '⌂', roles: ['admin'] },
+  { name: 'Agenda',                href: '/admin/agenda',            icon: '📅', roles: ['admin'] },
+  { name: 'Financeiro',            href: '/admin/financeiro',        icon: '💰', roles: ['admin'] },
+  { name: 'Bancos',                href: '/admin/bancos',            icon: '🏦', roles: ['admin'] },
+  { name: 'Empréstimos',           href: '/admin/emprestimos',       icon: '🤝', roles: ['admin'] },
+  { name: 'Gestão de Pessoas',     href: '/admin/gestao-de-pessoas', icon: '👥', roles: ['admin'] },
+  { name: 'Obras',                 href: '/admin/obras',             icon: '🏗️', roles: ['admin','funcionario']  },
+  { name: 'Licitações',            href: '/admin/licitacao',         icon: '📋', roles: ['admin','gestor'] },
+  { name: 'Documentos Gerais',     href: '/admin/acervotecnico',     icon: '📁', roles: ['admin','gestor']  },
+  { name: 'Propostas e Contratos', href: '/admin/propostas',         icon: '📝', roles: ['admin'] },
+  { name: 'Estoque da Empresa',    href: '/admin/estoque',           icon: '📦', roles: ['admin','funcionario']  },
+  { name: 'Compras',               href: '/admin/compras',           icon: '🛒', roles: ['admin','funcionario']  },
+  { name: 'Insumos',               href: '/admin/insumos',           icon: '🧱', roles: ['admin','funcionario']  },
+  { name: 'Serviços',              href: '/admin/servicos',          icon: '🛠️', roles: ['admin','funcionario']  },
+  { name: 'Referências',           href: '/admin/referencias',       icon: '📑', roles: ['admin','funcionario']  },
+  { name: 'Configurações',         href: '/admin/configuracoes',     icon: '⚙️', roles: ['admin'] },
 ]
 
 export default function Sidebar() {
@@ -76,7 +76,7 @@ export default function Sidebar() {
 
         <nav className="p-2 space-y-1 mt-1">
           {menuVisivel.map(item => {
-            const active = pathname === item.href || pathname.startsWith(item.href + '/')
+            const active = pathname === item.href || (item.href !== '/admin' && pathname.startsWith(item.href + '/'))
             return (
               <Link
                 key={item.href}

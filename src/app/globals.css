@@ -5,6 +5,71 @@
 @tailwind components;
 @tailwind utilities;
 
+/* =============================================================================
+   Marca Tyron — tokens (brief Obra Aberta, seção 5). Um só conjunto para site,
+   painel do cliente e admin. Geram utilitários como bg-papel, text-grafite,
+   border-concreto, bg-sinal.
+   Contrastes medidos (WCAG): grafite/papel 16,1 · aço/papel 9,4 · cinza/papel 5,6
+   · grafite/sinal 5,8 · texto-escuro-2/grafite 8,1. Reprovam: sinal como texto
+   sobre papel (2,8), branco sobre sinal (3,1), cinza sobre concreto (4,4),
+   #0E7A4F sobre fundo ok (4,4) — por isso o texto "ok" usa #0E4D2C.
+   Para trocar o destaque pelo cobre: --color-sinal: #B5562F e
+   --color-sobre-sinal: #FFFFFF (4,8).
+   ============================================================================= */
+@theme {
+  --color-papel: #F3F1EC;
+  --color-branco: #FFFFFF;
+  --color-grafite: #141619;
+  --color-aco: #3A3F45;
+  --color-cinza: #5B6168;
+  --color-concreto: #DDD8CE;
+  --color-sinal: #FF5A1F;
+  --color-sobre-sinal: #141619;
+  --color-grafite-2: #1E2226;
+  --color-linha-escura: #2A2E33;
+  --color-chumbo: #6B7178;
+  --color-areia: #D5D1C8;
+  --color-texto-escuro-2: #A9AEB4;
+  --color-texto-escuro-3: #C9CDD2;
+
+  /* Status: fundo e texto sobre claro; cor única sobre escuro */
+  --color-ok-fundo: #D3F0DF;
+  --color-ok-texto: #0E4D2C;
+  --color-ok-escuro: #3DDC97;
+  --color-atencao-fundo: #FFE9A8;
+  --color-atencao-texto: #5A4300;
+  --color-atencao-escuro: #F5B700;
+  --color-atraso-fundo: #FFD9D3;
+  --color-atraso-texto: #7A1206;
+  --color-atraso-escuro: #FF8A75;
+}
+
+/* Tipografia da marca. As fontes (next/font) ficam disponíveis no <html> como
+   --font-archivo e --font-plex-mono, mas só valem dentro de `.marca`: assim o
+   admin mantém a Inter e o mono atual até o rebrand dele (Fase 6). */
+.marca {
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  font-family: var(--font-sans);
+}
+
+/* Alternativa de destaque em avaliação (decisão pendente nº 7). Aplicada só
+   dentro do bloco de comparação do styleguide. */
+.destaque-cobre {
+  --color-sinal: #B5562F;
+  --color-sobre-sinal: #FFFFFF;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marca *,
+  .marca *::before,
+  .marca *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* NÃO usar @apply aqui ainda */
 
 body {
