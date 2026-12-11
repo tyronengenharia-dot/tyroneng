@@ -30,7 +30,7 @@ export function ObrasTable({ data }: { data: Obra[] }) {
               className="border-t border-white/10 hover:bg-white/5 cursor-pointer"
             >
               <td className="p-4 text-white">
-                <Link href={`/obras/${item.id}`}>
+                <Link href={`/admin/obras/${item.id}`}>
                   {item.name}
                 </Link>
               </td>
