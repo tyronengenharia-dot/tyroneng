@@ -53,6 +53,13 @@
   font-family: var(--font-sans);
 }
 
+/* Alternativa de destaque em avaliação (decisão pendente nº 7). Aplicada só
+   dentro do bloco de comparação do styleguide. */
+.destaque-cobre {
+  --color-sinal: #B5562F;
+  --color-sobre-sinal: #FFFFFF;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .marca *,
   .marca *::before,

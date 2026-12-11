@@ -4,7 +4,7 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 
 ## Ponto de retomada — 11/12/2026
 
-**Fase 1 commitada (`7fba1a1`). Fase 1.5: migrations 0027/0028 escritas e NÃO aplicadas; código de servidor já usa a sessão.** Pré-checagem ok. Próximo passo: publicar a branch (preview → main) → aplicar 0027 e 0028 → 1.5.04.
+**Fase 1 commitada (`7fba1a1`). Fase 1.5: migrations 0027/0028 escritas e NÃO aplicadas; código de servidor já usa a sessão.** 0027 e 0028 APLICADAS pelo Rodrigo em 11/12/2026, mas a `main` (produção) ainda roda o código antigo: `/propostas` e `/acervotecnico` de produção quebram até o merge. **Próximo passo: merge da branch na `main`.** Depois: 1.5.03 (buckets privados) e Fase 2.
 **Próxima ação depois da Fase 1: 1.5 — fechar o banco (RLS + buckets), antes de qualquer login de cliente.**
 
 ## Decisões tomadas
@@ -18,16 +18,20 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 | 11/12/2026 | Texto do status "ok" usa `#0E4D2C`: o `#0E7A4F` do brief dá 4,42:1 sobre `#D3F0DF` e reprova AA. Cinza sobre concreto (4,41:1) também fica proibido. |
 | 11/12/2026 | Styleguide em `/admin/styleguide`: no App Router, pastas com `_` são privadas e não viram rota, então `/_styleguide` não funciona. Fica protegido pelo login de admin. |
 | 11/12/2026 | Papéis novos reaproveitam a coluna existente `profiles.role` (não criar `papel`). |
+| 11/12/2026 | **Modelo de contrato: preço fechado item a item, pago por medição** (como obra pública). Um modelo só: não criar `obras.modelo_contrato` por ora. Financeiro do cliente = Contratado (planilha de venda) · Medido/Pago (boletins de medição) · Aditivos. Nunca mostrar custo planejado, custo real, BDI, margem ou preço de fornecedor. Textos do site sem a variante “por administração”. |
+| 11/12/2026 | **Área de atendimento:** bairros de classe média para cima do Rio de Janeiro e Niterói; outras cidades analisadas caso a caso. No site: “Rio de Janeiro e Niterói”, sem lista de bairros e sem páginas por bairro. |
+| 11/12/2026 | **Endereço único** em site, JSON-LD, Google e Instagram: Avenida Ator José Wilker, 600 — CEP 22775-024, Rio de Janeiro/RJ (atendimento com sala de reunião no condomínio). |
+| 11/12/2026 | Nome do painel: **Obra Aberta**. Logo do guindaste mantido sem alteração. |
 
 ## Decisões pendentes (perguntar antes da parte afetada)
 
-1. Modelo de contrato: administração, empreitada ou por obra? (o repo tem `Contrato_Reforma_Tyron_Administracao.docx`) — antes da Fase 5.
-2. Bairros atendidos e se Niterói entra — antes da Fase 2.
-3. Endereço exibido (rua × só área de atendimento) — antes da Fase 2.
-4. Valores dos cases: só % de desvio ou R$ — antes do case Magari.
-5. Nome do painel (“Obra Aberta”?) — antes da Fase 4.
+1. ~~Modelo de contrato~~ → decidido 11/12/2026 (ver tabela acima).
+2. ~~Bairros~~ → decidido 11/12/2026.
+3. ~~Endereço~~ → decidido 11/12/2026. Falta confirmar o **bairro** oficial do CEP 22775-024 e se o número do apartamento/bloco aparece (sugestão: não).
+4. Valores dos cases: recomendação é publicar **prazo previsto × realizado** e **aditivos em %** do contratado, sem R$ absolutos; R$ só com autorização escrita do cliente. Aguardando o Rodrigo — antes do case Magari.
+5. ~~Nome do painel~~ → “Obra Aberta”.
 6. Favicon: logo atual em 32 px ou ícone simplificado — quando chegarem os arquivos do logo.
-7. Laranja `#FF5A1F` ou cobre `#B5562F` — antes do lançamento do site.
+7. Laranja `#FF5A1F` × cobre `#B5562F`: comparação lado a lado em `/admin/styleguide`; decidir antes do lançamento do site.
 
 ## Achados da Fase 0 (11/12/2026)
 
@@ -53,11 +57,11 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 ### Fase 1.5 — Fechar o banco
 
 - [x] **1.5.01** Levantar RLS e policies reais de todas as tabelas, views e buckets.
-- [ ] **1.5.02** (escrita, falta aplicar) `is_staff()` + policies “staff faz tudo” no lugar de `anon_all`; views com `security_invoker`. Arquivos `0027_fechar_banco_rls.sql` e `0028_storage_so_equipe_grava.sql`, com `.down.sql`.
+- [x] **1.5.02** (aplicada em 11/12/2026) `is_staff()` + policies “staff faz tudo” no lugar de `anon_all`; views com `security_invoker`. Arquivos `0027_fechar_banco_rls.sql` e `0028_storage_so_equipe_grava.sql`, com `.down.sql`.
 - [x] **1.5.02a** Código de servidor que usava o cliente do navegador (acessa como anon): `/admin/propostas`, `/admin/propostas/[id]`, `/admin/acervotecnico` e `/api/propostas*` passam a usar a sessão (`createSupabaseServer` / `exigirEquipe`).
 - [ ] **1.5.02b** Antes da Fase 4: as RPCs `security definer` (aprovar_custo_planejado, criar_aditivo, fechar_aditivo, fechar_venda, reabrir_custo_planejado, criar_boletim_medicao, transferir_entre_contas) precisam checar `is_staff()`, senão um cliente logado poderia chamá-las.
 - [ ] **1.5.03** Buckets sensíveis privados + URL assinada.
-- [ ] **1.5.04** Script de reversão pronto; teste módulo a módulo; teste de que a anon key sem login não lê nada.
+- [x] **1.5.04** Script de reversão pronto; teste módulo a módulo; teste de que a anon key sem login não lê nada.
 
 - [x] **1.5.05** `/api/propostas` e `/api/propostas/[id]` exigem admin logado (401 sem login).
 
@@ -105,3 +109,10 @@ Conforme seção 13 do brief (site público, domínio, painel v1, painel v2, adm
 - Código: serviços de propostas e acervo aceitam o cliente como parâmetro; páginas de servidor e API usam a sessão. `tsc` e lint ok; build ok. Teste logado com o banco ainda aberto: `/admin/propostas` e `/api/propostas` 200 (0 propostas, tabela vazia), `/admin/acervotecnico` com 1 documento e 1 profissional; sem login: GET/POST/DELETE em `/api/propostas*` → 401.
 - Ordem obrigatória para aplicar: (1) pré-checagem do cadastro aberto e do papel padrão em `profiles`; (2) publicar esta branch em produção, senão propostas e acervo quebram no código antigo; (3) 0027, depois 0028; (4) 1.5.04.
 - Pré-checagem (Rodrigo, SQL Editor): `profiles.role` tem padrão `'viewer'`; não há trigger em `auth.users` (perfil não é criado no cadastro); papéis atuais: 4 admin, 2 gestor. Conclusão: conta criada por cadastro aberto não vira equipe e, com a 0027, não lê nada. Desligar o cadastro aberto continua recomendado, mas não bloqueia.
+
+### 11/12/2026 — Fase 1.5 aplicada (1.5.02, 1.5.04) e decisões
+- Rodrigo commitou (`e72dec5`, levou junto a exclusão de `Cronograma_Obra_Magari_Cucina.xlsx`, recuperável no histórico), enviou a branch ao GitHub e aplicou 0027 e 0028 no SQL Editor. `main` ainda em `f7b7e20`.
+- Teste sem login (anon key): 14 tabelas e views → 401 (`42501`); PATCH em `profiles` → 401; RPC `fechar_venda` → 404 (sem EXECUTE); listagem do bucket `comprovantes` → vazia.
+- Teste logado (sessão do Rodrigo, contagem via REST no navegador, branch em `next start`): 56 tabelas/views acessíveis com as mesmas contagens de antes (obras 8, etapas 84, diarios_obra 11, documentos 4, planilha_itens 536, profiles 6, servicos 35, insumos 198); `medicao_boletins` passou a 2 (antes bloqueada até para a equipe). Telas conferidas: obras, obra (custo planejado R$ 238.149,97; aba Custo Real), financeiro, bancos (4 contas), empréstimos, serviços, estoque, acervo, propostas, dashboard de licitações (4.894).
+- Risco aberto: produção roda o código antigo, cujas páginas de propostas e acervo consultam o banco no servidor sem sessão → agora recebem 401. Resolve com o merge.
+- Decisões do Rodrigo registradas na tabela. Exemplo do PainelPreview trocado para o modelo por medição (Contratado · Pago · Aditivos); styleguide ganhou comparação laranja × cobre (classe `.destaque-cobre`).

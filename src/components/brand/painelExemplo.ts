@@ -1,17 +1,21 @@
 import type { PainelPreviewProps } from './PainelPreview'
 
-// Dados FICTÍCIOS do brief (Apêndice B), sempre exibidos com o rótulo "EXEMPLO".
-// Não são dados de nenhuma obra real.
-export const PAINEL_EXEMPLO_ADMINISTRACAO: PainelPreviewProps = {
+// Dados FICTÍCIOS (base: Apêndice B do brief), sempre exibidos com o rótulo
+// "EXEMPLO". Não são dados de nenhuma obra real.
+//
+// Modelo de contrato da Tyron (decisão de 11/12/2026): preço fechado item a item,
+// pago por medição — como obra pública. Por isso o cliente vê Contratado · Pago ·
+// Aditivos, nunca custo interno, margem ou BDI.
+export const PAINEL_EXEMPLO: PainelPreviewProps = {
   exemplo: true,
   atualizadoEm: 'hoje 16:40',
   titulo: 'Reforma · Apto 3 quartos',
   subtitulo: 'Semana 7 de 12 · No prazo',
   avancoPct: 58,
   kpis: [
-    { label: 'Orçado', valor: 'R$ 186.400' },
-    { label: 'Realizado', valor: 'R$ 104.900' },
-    { label: 'Projeção', valor: '+1,4%' },
+    { label: 'Contratado', valor: 'R$ 186.400' },
+    { label: 'Pago', valor: 'R$ 104.900' },
+    { label: 'Aditivos', valor: '+1,4%' },
   ],
   etapas: [
     { nome: 'Demolição', inicioPct: 0, duracaoPct: 16, status: 'concluida' },
@@ -24,5 +28,5 @@ export const PAINEL_EXEMPLO_ADMINISTRACAO: PainelPreviewProps = {
     titulo: 'Diário de obra · hoje',
     texto: 'Impermeabilização do box concluída. Teste de estanqueidade em 72 h. 6 fotos.',
   },
-  documentos: ['ART registrada', 'Projeto executivo', 'Notas fiscais (23)'],
+  documentos: ['ART registrada', 'Projeto executivo', 'Boletins de medição (5)'],
 }
