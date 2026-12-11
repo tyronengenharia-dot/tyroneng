@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/monitoramento-pncp", "schedule": "0 10 * * *" }
+  ]
+}
+
