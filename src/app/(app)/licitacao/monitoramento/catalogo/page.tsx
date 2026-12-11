@@ -74,6 +74,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
             <p className="text-zinc-400">Verificado em {new Date(e.verificado_em).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})} · {e.fonte}</p>
           </div>)}
         </details>}
+        <Link className="mr-4 text-blue-300 hover:underline" href={'/licitacao/monitoramento/revisao?' + new URLSearchParams({chave:item.chave})}>Revisar localização</Link>
         <a className={link} href={item.dados.link} target="_blank" rel="noreferrer">Consultar fonte oficial ↗</a>
       </li>)}</ul>
       <nav className="flex gap-4">{pagina>1 && <Link className={link} href={destino(pagina-1)}>Anterior</Link>}
