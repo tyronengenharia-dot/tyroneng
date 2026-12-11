@@ -106,6 +106,7 @@ export default function MonitoramentoPage() {
           <Link href="/licitacao" className="text-sm text-blue-300 hover:underline">← Licitações</Link>
           <h1 className="mt-3 text-2xl font-semibold">Monitoramento de licitações</h1>
           <p className="mt-1 text-sm text-zinc-400">PNCP · Rio de Janeiro · Propostas abertas com prazo nos próximos 90 dias</p>
+          <Link href="/licitacao/monitoramento/dashboard" className="mr-4 text-sm text-blue-300 hover:underline">Dashboard de licitações →</Link>
           <Link href="/licitacao/monitoramento/catalogo" className="text-sm text-blue-300 hover:underline">Catálogo e fontes de coleta →</Link>
         </header>
 

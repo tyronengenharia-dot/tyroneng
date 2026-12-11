@@ -1,0 +1,47 @@
+import Link from 'next/link'
+import { createSupabaseServer } from '@/lib/supabaseServer'
+
+const catalogo = '/licitacao/monitoramento/catalogo'
+const grupos = [
+  ['fonte','Registros por fonte'],
+  ['mes','Publicações por mês'],
+  ['localidade','Localidades com mais registros'],
+  ['modalidade','Modalidades com mais registros'],
+] as const
+interface Indicador { dimensao: string; rotulo: string; quantidade: number }
+
+export default async function DashboardLicitacoes() {
+  const db = await createSupabaseServer()
+  const {data,error} = await db.rpc('indicadores_licitacoes')
+  const indicadores: Indicador[] = data ?? []
+  const total = indicadores.find(i => i.dimensao === 'total')?.quantidade
+  return <main className="min-h-screen bg-black p-5 text-zinc-100 md:p-8">
+    <div className="mx-auto max-w-6xl space-y-6">
+      <Link href="/licitacao/monitoramento" className="text-sm text-blue-300 hover:underline">← Monitoramento</Link>
+      <h1 className="text-2xl font-semibold">Dashboard de licitações</h1>
+      {error ? <p role="alert">Falha ao consultar os indicadores.</p> : <>
+        <Link href={catalogo} className="block rounded-xl border border-zinc-700 bg-zinc-900 p-5 hover:border-blue-500">
+          <span className="block text-sm text-zinc-300">Registros no catálogo</span>
+          <strong className="text-3xl">{total?.toLocaleString('pt-BR')}</strong>
+        </Link>
+        <div className="grid gap-4 md:grid-cols-2">{grupos.map(([dimensao,titulo]) => {
+          const linhas = indicadores.filter(i => i.dimensao === dimensao)
+            .sort((a,b) => dimensao === 'mes' ? b.rotulo.localeCompare(a.rotulo) : b.quantidade-a.quantidade || a.rotulo.localeCompare(b.rotulo))
+          const maior = Math.max(1,...linhas.map(i=>i.quantidade))
+          return <section key={dimensao} className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+            <h2 className="mb-3 font-semibold">{titulo}</h2>
+            {!linhas.length && <p className="text-sm text-zinc-400">Sem dados disponíveis.</p>}
+            {linhas.map(i=><Link key={i.rotulo} href={catalogo+'?'+new URLSearchParams({[dimensao]:i.rotulo})}
+              className="block rounded px-1 py-2 text-sm hover:bg-zinc-800">
+              <span className="flex justify-between gap-3"><span>{i.rotulo}</span><strong>{i.quantidade.toLocaleString('pt-BR')}</strong></span>
+              <span className="mt-1 block h-1 rounded bg-zinc-800"><span className="block h-full rounded bg-blue-400" style={{width:`${100*i.quantidade/maior}%`}} /></span>
+            </Link>)}
+            {dimensao==='fonte' && <p className="mt-2 text-xs text-zinc-400">Um certame pode aparecer em mais de uma fonte.</p>}
+            {dimensao==='localidade' && <p className="mt-2 text-xs text-zinc-400">Unidade compradora ou ente informado pelo TCE-RJ. O local da obra depende de confirmação no edital.</p>}
+          </section>
+        })}</div>
+      </>}
+    </div>
+  </main>
+}
+

@@ -3,7 +3,7 @@ import { createSupabaseServer } from '@/lib/supabaseServer'
 
 const tamanho = 25
 const link = 'text-blue-300 hover:underline'
-type Consulta = { pagina?: string; fonte?: string; busca?: string }
+type Consulta = { pagina?: string; fonte?: string; busca?: string; localidade?: string; modalidade?: string; mes?: string }
 
 export default async function Catalogo({ searchParams }: { searchParams: Promise<Consulta> }) {
   const params = await searchParams
@@ -11,18 +11,25 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
   const busca = (params.busca ?? '').trim().slice(0,160)
   const fontes = ['PNCP','Compras.gov.br','TCE-RJ']
   const fonte = fontes.includes(params.fonte ?? '') ? params.fonte! : ''
+  const localidade = (params.localidade ?? '').toLocaleUpperCase('pt-BR').trim().slice(0,160)
+  const modalidade = (params.modalidade ?? '').toLocaleUpperCase('pt-BR').trim().slice(0,160)
+  const mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(params.mes ?? '') ? params.mes! : ''
   const db = await createSupabaseServer()
-  let consulta = db.from('licitacao_catalogo').select('*').order('atualizada',{ascending:false}).order('chave')
+  let consulta = db.from('licitacao_consulta').select('*', {count:'exact'}).order('atualizada',{ascending:false}).order('chave')
   if (busca) consulta = consulta.ilike('dados->>objeto',`%${busca}%`)
   if (fonte) consulta = consulta.contains('fontes',[fonte])
+  if (localidade) consulta = consulta.eq('localidade',localidade)
+  if (modalidade) consulta = consulta.eq('modalidade',modalidade)
+  if (mes) consulta = consulta.eq('mes',mes)
   const [catalogo, historico] = await Promise.all([
     consulta.range((pagina-1)*tamanho,pagina*tamanho),
     db.from('licitacao_coletas').select('id,fonte,referencia,lidos,paginas,erro,concluida').order('id',{ascending:false}).limit(10),
   ])
-  const destino = (numero: number) => '?' + new URLSearchParams({ busca, fonte, pagina: String(numero) })
+  const destino = (numero: number) => '?' + new URLSearchParams({ busca, fonte, localidade, modalidade, mes, pagina: String(numero) })
   return <main className="min-h-screen space-y-5 bg-black p-6 text-zinc-100">
     <Link className={link} href="/licitacao/monitoramento">← Monitoramento</Link>
     <h1 className="text-2xl font-semibold">Catálogo de licitações</h1>
+    <Link className={link} href="/licitacao/monitoramento/dashboard">Dashboard de licitações →</Link>
     <details className="rounded border border-zinc-700 p-3"><summary>Execuções de Compras.gov.br e TCE-RJ</summary>
       {historico.error && <p>Falha ao consultar as execuções.</p>}
       {historico.data?.length === 0 && <p>Aguardando a primeira execução.</p>}
@@ -32,12 +39,18 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
       <label>Objeto<input name="busca" defaultValue={busca} maxLength={160} className="block rounded bg-zinc-800 px-3 py-2" /></label>
       <label>Fonte<select name="fonte" defaultValue={fonte} className="block rounded bg-zinc-800 px-3 py-2">
         <option value="">Todas</option>{fontes.map(item => <option key={item}>{item}</option>)}
-      </select></label><button className="rounded bg-blue-700 px-4 py-2">Pesquisar</button>
+      </select></label>
+      <label>Localidade da fonte<input name="localidade" defaultValue={localidade} className="block rounded bg-zinc-800 px-3 py-2 uppercase" /></label>
+      <label>Modalidade<input name="modalidade" defaultValue={modalidade} className="block rounded bg-zinc-800 px-3 py-2 uppercase" /></label>
+      <label>Mês da publicação<input type="month" name="mes" defaultValue={mes} className="block rounded bg-zinc-800 px-3 py-2" /></label>
+      <Link href="/licitacao/monitoramento/catalogo" className={link}>Limpar filtros</Link>
+      <button className="rounded bg-blue-700 px-4 py-2">Pesquisar</button>
     </form>
     {catalogo.error ? <p role="alert">Falha ao consultar o catálogo.</p> : <>
+      <p>{catalogo.count?.toLocaleString('pt-BR')} registros encontrados</p>
       {catalogo.data?.length === 0 && <p>Nenhum registro nesta página.</p>}
       <ul className="space-y-3">{catalogo.data?.slice(0,tamanho).map(item => <li key={item.chave} className="space-y-2 rounded border border-zinc-800 p-4">
-        <p className="text-sm text-zinc-400">{item.fontes.join(' · ')} · {item.dados.municipio} · {item.dados.modalidade}</p>
+        <p className="text-sm text-zinc-400">{item.fontes.join(' · ')} · Localidade da fonte: {item.dados.municipio} · {item.dados.modalidade}</p>
         <p>{item.dados.objeto}</p><p className="text-sm">{item.dados.orgao}</p>
         <a className={link} href={item.dados.link} target="_blank" rel="noreferrer">Consultar fonte oficial ↗</a>
       </li>)}</ul>
@@ -46,4 +59,3 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     </>}
   </main>
 }
-
