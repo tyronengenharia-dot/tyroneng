@@ -2,13 +2,13 @@
 
 ## Ponto de retomada — 11/12/2026
 
-**Próxima ação: 1.015 — associar os municípios à divisão regional adotada.** Conferir as divisões disponíveis, documentar a referência e validar o vínculo de todos os 92 códigos.
+**Próxima ação: 1.016 — separar município da unidade, ente informante e município de execução no modelo.** Validar com dados reais das três fontes, inclusive quando o local de execução for desconhecido.
 
-**Entrega desta rodada:** item 1.014 concluído no Supabase da Tyron. Conferência registrada em H8.
+**Entrega desta rodada:** item 1.015 concluído no Supabase da Tyron. Conferência registrada em H9.
 
 | Fase | Itens entregues | Itens abertos |
 | --- | ---: | ---: |
-| 1. Dados, integrações e monitoramento | 14 | 39 |
+| 1. Dados, integrações e monitoramento | 15 | 38 |
 | 2. Dashboard, oportunidades e participação | 9 | 95 |
 | 3. Inteligência documental e aderência | 0 | 32 |
 | 4. Inteligência comercial e viabilidade | 0 | 25 |
@@ -54,7 +54,7 @@
 ### Território e local de execução
 
 - [x] **1.014** Cadastrar os 92 municípios fluminenses com código IBGE e UF.
-- [ ] **1.015** Associar cada município à divisão regional adotada e documentar a referência.
+- [x] **1.015** Associar cada município à divisão regional adotada e documentar a referência.
 - [ ] **1.016** Separar município da unidade, ente informante e município de execução no modelo.
 - [ ] **1.017** Guardar múltiplos locais por certame com trecho, documento, página ou item e data de verificação.
 - [ ] **1.018** Registrar localização incerta e permitir confirmação humana com autoria.
@@ -365,5 +365,6 @@
 | H6 · 11/12/2026 | Cobertura territorial · Pesquisa | Confirmada unidade em Brasília e execução no Palácio Gustavo Capanema, no Rio, a partir do objeto do contrato oficial. [Contrato no PNCP](https://pncp.gov.br/app/contratos/01264142000129/2026/40) | Busca nacional por texto no Compras.gov.br retornou HTTP 504. O exemplo orienta o teste; a incorporação automática continua aberta. |
 | H7 · 11/12/2026 | Organização do projeto · Repositório | Especificação desdobrada nas cinco fases; itens concluídos associados às evidências anteriores; protocolo de retomada incluído em AGENTS.md. | Próximo item 1.014. |
 | H8 · 11/12/2026 | 1.014 · Supabase de produção | Migração 0022. Importados 92 municípios da UF 33/RJ. A segunda aplicação manteve 92 códigos distintos e todos os nomes idênticos em UTF-8 aos do [cadastro IBGE](https://servicodados.ibge.gov.br/api/v1/localidades/estados/33/municipios). | A comparação textual inicial apontou divergência; a conferência byte a byte descartou diferença nos dados gravados. Próximo: 1.015, referência regional para os filtros. |
+| H9 · 11/12/2026 | 1.015 · Supabase de produção | Migração 0023. Adotada a [Divisão Regional do Brasil de 2017](https://www.ibge.gov.br/geociencias/organizacao-do-territorio/estrutura-territorial/15778-divisoes-regionais-do-brasil.html). Cada município referencia uma região imediata e, por ela, uma região intermediária. Nas duas aplicações, os 92 vínculos, códigos e nomes coincidiram com a API do IBGE: 14 regiões imediatas e 5 intermediárias. | Nenhum erro observado. Próximo: 1.016, distinguir local da unidade, ente informante e execução. |
 
 **Modelo para a próxima entrada:** data e ID · estado · alteração/ambiente · teste e resultado · erro e tratamento (ou nenhum observado) · limitação/bloqueio · próximo ID e justificativa.
