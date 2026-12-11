@@ -2,13 +2,13 @@
 
 ## Ponto de retomada — 11/12/2026
 
-**Próxima ação: 1.016 — separar município da unidade, ente informante e município de execução no modelo.** Validar com dados reais das três fontes, inclusive quando o local de execução for desconhecido.
+**Próxima ação: 1.017 — documentar os locais de execução.** Associar a cada município o trecho, documento, página ou item e a data da verificação; validar em fonte oficial.
 
-**Entrega desta rodada:** item 1.015 concluído no Supabase da Tyron. Conferência registrada em H9.
+**Entrega desta rodada:** item 1.016 concluído no banco e no catálogo de produção. Conferência registrada em H10.
 
 | Fase | Itens entregues | Itens abertos |
 | --- | ---: | ---: |
-| 1. Dados, integrações e monitoramento | 15 | 38 |
+| 1. Dados, integrações e monitoramento | 16 | 37 |
 | 2. Dashboard, oportunidades e participação | 9 | 95 |
 | 3. Inteligência documental e aderência | 0 | 32 |
 | 4. Inteligência comercial e viabilidade | 0 | 25 |
@@ -55,7 +55,7 @@
 
 - [x] **1.014** Cadastrar os 92 municípios fluminenses com código IBGE e UF.
 - [x] **1.015** Associar cada município à divisão regional adotada e documentar a referência.
-- [ ] **1.016** Separar município da unidade, ente informante e município de execução no modelo.
+- [x] **1.016** Separar município da unidade, ente informante e município de execução no modelo.
 - [ ] **1.017** Guardar múltiplos locais por certame com trecho, documento, página ou item e data de verificação.
 - [ ] **1.018** Registrar localização incerta e permitir confirmação humana com autoria.
 - [ ] **1.019** Testar estratégia nacional em lotes pequenos com janela e tempo limite.
@@ -366,5 +366,6 @@
 | H7 · 11/12/2026 | Organização do projeto · Repositório | Especificação desdobrada nas cinco fases; itens concluídos associados às evidências anteriores; protocolo de retomada incluído em AGENTS.md. | Próximo item 1.014. |
 | H8 · 11/12/2026 | 1.014 · Supabase de produção | Migração 0022. Importados 92 municípios da UF 33/RJ. A segunda aplicação manteve 92 códigos distintos e todos os nomes idênticos em UTF-8 aos do [cadastro IBGE](https://servicodados.ibge.gov.br/api/v1/localidades/estados/33/municipios). | A comparação textual inicial apontou divergência; a conferência byte a byte descartou diferença nos dados gravados. Próximo: 1.015, referência regional para os filtros. |
 | H9 · 11/12/2026 | 1.015 · Supabase de produção | Migração 0023. Adotada a [Divisão Regional do Brasil de 2017](https://www.ibge.gov.br/geociencias/organizacao-do-territorio/estrutura-territorial/15778-divisoes-regionais-do-brasil.html). Cada município referencia uma região imediata e, por ela, uma região intermediária. Nas duas aplicações, os 92 vínculos, códigos e nomes coincidiram com a API do IBGE: 14 regiões imediatas e 5 intermediárias. | Nenhum erro observado. Próximo: 1.016, distinguir local da unidade, ente informante e execução. |
+| H10 · 11/12/2026 | 1.016 · Supabase e site de produção | Migração 0024 e commit 04025fc. Conferidos 4.894 certames: 1.478 com município da unidade e 3.416 com ente informante. Nenhum vínculo de execução presumido. Teste com dois municípios para uma versão passou e foi revertido. TypeScript, ESLint e deploy aprovados. | Corrigidos um parêntese na consulta de conferência e uma linha em branco na migração. Próximo: 1.017, guardar evidência documental de cada local. |
 
 **Modelo para a próxima entrada:** data e ID · estado · alteração/ambiente · teste e resultado · erro e tratamento (ou nenhum observado) · limitação/bloqueio · próximo ID e justificativa.
