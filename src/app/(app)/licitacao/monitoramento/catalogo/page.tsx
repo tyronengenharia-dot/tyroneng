@@ -25,6 +25,13 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     consulta.range((pagina-1)*tamanho,pagina*tamanho),
     db.from('licitacao_coletas').select('id,fonte,referencia,lidos,paginas,erro,concluida').order('id',{ascending:false}).limit(10),
   ])
+  const registros = catalogo.data?.slice(0,tamanho) ?? []
+  const chavesComLocal = registros.filter(item => item.municipios_execucao?.length).map(item => item.chave)
+  const evidencias = chavesComLocal.length
+    ? await db.from('licitacao_evidencias_execucao')
+      .select('chave,fonte,identificador,codigo_ibge,municipio,documento,url_documento,trecho,pagina,item_documento,verificado_em')
+      .in('chave', chavesComLocal).order('municipio').order('fonte')
+    : { data: [], error: null }
   const destino = (numero: number) => '?' + new URLSearchParams({ busca, fonte, localidade, modalidade, mes, pagina: String(numero) })
   return <main className="min-h-screen space-y-5 bg-black p-6 text-zinc-100">
     <Link className={link} href="/licitacao/monitoramento">← Monitoramento</Link>
@@ -49,12 +56,24 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     {catalogo.error ? <p role="alert">Falha ao consultar o catálogo.</p> : <>
       <p>{catalogo.count?.toLocaleString('pt-BR')} registros encontrados</p>
       {catalogo.data?.length === 0 && <p>Nenhum registro nesta página.</p>}
-      <ul className="space-y-3">{catalogo.data?.slice(0,tamanho).map(item => <li key={item.chave} className="space-y-2 rounded border border-zinc-800 p-4">
+      <ul className="space-y-3">{registros.map(item => <li key={item.chave} className="space-y-2 rounded border border-zinc-800 p-4">
         <p className="text-sm text-zinc-400">{item.fontes.join(' · ')} · {item.dados.modalidade}</p>
         {item.municipio_unidade && <p className="text-sm">Município da unidade compradora: {item.municipio_unidade}</p>}
         {item.ente_informante && <p className="text-sm">Ente informante (TCE-RJ): {item.ente_informante}</p>}
         <p className="text-sm">Município de execução: {item.municipios_execucao?.join(', ') || 'A confirmar'}</p>
         <p>{item.dados.objeto}</p><p className="text-sm">{item.dados.orgao}</p>
+        {item.municipios_execucao?.length > 0 && <details className="rounded border border-zinc-700 p-3 text-sm">
+          <summary className="cursor-pointer">Comprovação do local de execução</summary>
+          {evidencias.error && <p role="alert">Falha ao carregar as evidências.</p>}
+          {evidencias.data?.filter(e => e.chave === item.chave).map(e => <div
+            key={[e.fonte,e.identificador,e.codigo_ibge].join('|')} className="mt-3 space-y-1">
+            <strong>{e.municipio}</strong>
+            <blockquote className="border-l-2 border-zinc-600 pl-3">{e.trecho}</blockquote>
+            <a className={link} href={e.url_documento + (e.pagina ? '#page=' + e.pagina : '')}
+              target="_blank" rel="noreferrer">{e.documento}{e.pagina && ' · pág. ' + e.pagina}{e.item_documento && ' · ' + e.item_documento} ↗</a>
+            <p className="text-zinc-400">Verificado em {new Date(e.verificado_em).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})} · {e.fonte}</p>
+          </div>)}
+        </details>}
         <a className={link} href={item.dados.link} target="_blank" rel="noreferrer">Consultar fonte oficial ↗</a>
       </li>)}</ul>
       <nav className="flex gap-4">{pagina>1 && <Link className={link} href={destino(pagina-1)}>Anterior</Link>}
