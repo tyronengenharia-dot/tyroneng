@@ -2,13 +2,13 @@
 
 ## Ponto de retomada — 11/12/2026
 
-**Próxima ação: 1.014 — cadastrar os 92 municípios do RJ.** Obter a relação oficial do IBGE, preservar códigos e nomes, testar importação repetida e verificar que a base contém 92 códigos distintos da UF 33. Registrar fonte, data e resultado. Depois, avançar para 1.015, que define as regiões usadas nos filtros.
+**Próxima ação: 1.015 — associar os municípios à divisão regional adotada.** Conferir as divisões disponíveis, documentar a referência e validar o vínculo de todos os 92 códigos.
 
-**Entrega desta rodada:** organização do trabalho e instruções permanentes do projeto. O checklist distingue o que já foi entregue dos módulos ainda em desenvolvimento. Os números abaixo contam tarefas; a duração de cada uma varia.
+**Entrega desta rodada:** item 1.014 concluído no Supabase da Tyron. Conferência registrada em H8.
 
 | Fase | Itens entregues | Itens abertos |
 | --- | ---: | ---: |
-| 1. Dados, integrações e monitoramento | 13 | 40 |
+| 1. Dados, integrações e monitoramento | 14 | 39 |
 | 2. Dashboard, oportunidades e participação | 9 | 95 |
 | 3. Inteligência documental e aderência | 0 | 32 |
 | 4. Inteligência comercial e viabilidade | 0 | 25 |
@@ -53,7 +53,7 @@
 
 ### Território e local de execução
 
-- [ ] **1.014** Cadastrar os 92 municípios fluminenses com código IBGE e UF.
+- [x] **1.014** Cadastrar os 92 municípios fluminenses com código IBGE e UF.
 - [ ] **1.015** Associar cada município à divisão regional adotada e documentar a referência.
 - [ ] **1.016** Separar município da unidade, ente informante e município de execução no modelo.
 - [ ] **1.017** Guardar múltiplos locais por certame com trecho, documento, página ou item e data de verificação.
@@ -364,5 +364,6 @@
 | H5 · 11/12/2026 | Fase 2, indicadores e catálogo · Produção | Migração 0021. Comparados 28 resultados do dashboard com consultas equivalentes do catálogo; zero divergências sobre 4.894 registros. TypeScript e ESLint aprovados. Commit e214fc6. | O gráfico geográfico usa a localidade informada pela fonte. Indicadores comerciais dependem do vínculo com a participação da Tyron. |
 | H6 · 11/12/2026 | Cobertura territorial · Pesquisa | Confirmada unidade em Brasília e execução no Palácio Gustavo Capanema, no Rio, a partir do objeto do contrato oficial. [Contrato no PNCP](https://pncp.gov.br/app/contratos/01264142000129/2026/40) | Busca nacional por texto no Compras.gov.br retornou HTTP 504. O exemplo orienta o teste; a incorporação automática continua aberta. |
 | H7 · 11/12/2026 | Organização do projeto · Repositório | Especificação desdobrada nas cinco fases; itens concluídos associados às evidências anteriores; protocolo de retomada incluído em AGENTS.md. | Próximo item 1.014. |
+| H8 · 11/12/2026 | 1.014 · Supabase de produção | Migração 0022. Importados 92 municípios da UF 33/RJ. A segunda aplicação manteve 92 códigos distintos e todos os nomes idênticos em UTF-8 aos do [cadastro IBGE](https://servicodados.ibge.gov.br/api/v1/localidades/estados/33/municipios). | A comparação textual inicial apontou divergência; a conferência byte a byte descartou diferença nos dados gravados. Próximo: 1.015, referência regional para os filtros. |
 
 **Modelo para a próxima entrada:** data e ID · estado · alteração/ambiente · teste e resultado · erro e tratamento (ou nenhum observado) · limitação/bloqueio · próximo ID e justificativa.
