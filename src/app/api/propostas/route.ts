@@ -5,10 +5,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { listarPropostas, criarProposta } from '@/services/propostaService'
 import { Proposta } from '@/types/proposta'
+import { exigirEquipe } from '@/lib/supabaseServer'
+
+// Propostas são do admin (mesma regra do proxy para /admin/propostas).
 
 export async function GET() {
   try {
-    const propostas = await listarPropostas()
+    const sessao = await exigirEquipe()
+    if (sessao?.role !== 'admin') return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+    const propostas = await listarPropostas(sessao.db)
     return NextResponse.json(propostas)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
@@ -18,6 +23,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const sessao = await exigirEquipe()
+    if (sessao?.role !== 'admin') return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     const body: Partial<Proposta> = await req.json()
 
     // Garante id e createdAt se não vieram
@@ -47,7 +54,7 @@ export async function POST(req: NextRequest) {
       createdAt:          body.createdAt        || new Date().toISOString(),
     }
 
-    const criada = await criarProposta(proposta)
+    const criada = await criarProposta(proposta, sessao.db)
     return NextResponse.json(criada, { status: 201 })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)

@@ -1,5 +1,6 @@
 import { Archive } from 'lucide-react'
 import { getCompanyAcervo, getProfessionals, getAcervoStats } from '@/services/acervoService'
+import { createSupabaseServer } from '@/lib/supabaseServer'
 import { StatsGrid } from '@/components/acervo'
 import AcervoTabs from '@/components/acervo/AcervoTabs'
 
@@ -8,10 +9,11 @@ export const metadata = {
 }
 
 export default async function AcervoTecnicoPage() {
+  const db = await createSupabaseServer()
   const [companyAcervo, professionals, stats] = await Promise.all([
-    getCompanyAcervo(),
-    getProfessionals(),
-    getAcervoStats(),
+    getCompanyAcervo(db),
+    getProfessionals(db),
+    getAcervoStats(db),
   ])
 
   return (

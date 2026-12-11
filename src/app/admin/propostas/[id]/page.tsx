@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { buscarProposta } from '@/services/propostaService'
+import { createSupabaseServer } from '@/lib/supabaseServer'
 import { PropostaPreview }    from '@/components/propostas/PropostaPreview'
 import { PropostaStatusBadge } from '@/components/propostas/PropostaStatusBadge'
 import { ExportarPDFButton }   from '@/components/propostas/ExportarPDFButton'
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function PropostaDetalhePage({ params }: Props) {
   const { id } = await params
-  const proposta = await buscarProposta(id)
+  const proposta = await buscarProposta(id, await createSupabaseServer())
   if (!proposta) notFound()
 
   const timeline = [

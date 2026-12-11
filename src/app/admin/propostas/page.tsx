@@ -1,6 +1,7 @@
 import { PropostaStatsBar } from '@/components/propostas/PropostaStatsBar'
 import { PropostaTable }   from '@/components/propostas/PropostaTable'
 import { listarPropostas } from '@/services/propostaService'
+import { createSupabaseServer } from '@/lib/supabaseServer'
 import { Proposta } from '@/types/proposta'
 
 // Server Component — busca direto do Supabase, sem useEffect
@@ -11,7 +12,7 @@ export default async function PropostasPage() {
   let erro: string | null = null
 
   try {
-    propostas = await listarPropostas()
+    propostas = await listarPropostas(await createSupabaseServer())
   } catch (e) {
     erro = e instanceof Error ? e.message : String(e)
   }

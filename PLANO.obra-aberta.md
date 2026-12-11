@@ -4,7 +4,7 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 
 ## Ponto de retomada — 11/12/2026
 
-**Fase 1 (fundação) entregue na branch `obra-aberta/fase-1`, aguardando commit e merge.** Próximo ID: 1.5.01.
+**Fase 1 commitada (`7fba1a1`). Fase 1.5: migrations 0027/0028 escritas e NÃO aplicadas; código de servidor já usa a sessão.** Pré-checagem ok. Próximo passo: publicar a branch (preview → main) → aplicar 0027 e 0028 → 1.5.04.
 **Próxima ação depois da Fase 1: 1.5 — fechar o banco (RLS + buckets), antes de qualquer login de cliente.**
 
 ## Decisões tomadas
@@ -52,14 +52,20 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 
 ### Fase 1.5 — Fechar o banco
 
-- [ ] **1.5.01** Levantar RLS e policies reais de todas as tabelas, views e buckets.
-- [ ] **1.5.02** `is_staff()` + policies “staff faz tudo” no lugar de `anon_all`; views com `security_invoker`.
+- [x] **1.5.01** Levantar RLS e policies reais de todas as tabelas, views e buckets.
+- [ ] **1.5.02** (escrita, falta aplicar) `is_staff()` + policies “staff faz tudo” no lugar de `anon_all`; views com `security_invoker`. Arquivos `0027_fechar_banco_rls.sql` e `0028_storage_so_equipe_grava.sql`, com `.down.sql`.
+- [x] **1.5.02a** Código de servidor que usava o cliente do navegador (acessa como anon): `/admin/propostas`, `/admin/propostas/[id]`, `/admin/acervotecnico` e `/api/propostas*` passam a usar a sessão (`createSupabaseServer` / `exigirEquipe`).
+- [ ] **1.5.02b** Antes da Fase 4: as RPCs `security definer` (aprovar_custo_planejado, criar_aditivo, fechar_aditivo, fechar_venda, reabrir_custo_planejado, criar_boletim_medicao, transferir_entre_contas) precisam checar `is_staff()`, senão um cliente logado poderia chamá-las.
 - [ ] **1.5.03** Buckets sensíveis privados + URL assinada.
 - [ ] **1.5.04** Script de reversão pronto; teste módulo a módulo; teste de que a anon key sem login não lê nada.
 
-- [ ] **1.5.05** `/api/propostas` e `/api/propostas/[id]` respondem sem login (o proxy sempre deixou `/api` passar). Conferir se cada rota checa sessão.
+- [x] **1.5.05** `/api/propostas` e `/api/propostas/[id]` exigem admin logado (401 sem login).
 
 ### Achados fora do escopo (não corrigidos)
+
+- O código consulta tabelas que não existem no banco: `membros` (aba Equipe da obra), `veiculos`, `maquinarios`, `equipamentos`, `licitacao` (singular, no dashboard). Essas telas devem estar vazias ou com erro hoje.
+- `materiais`, `medicao_boletins` e `medicao_itens` estavam com RLS ligada e sem policy: nem a equipe acessava pelo app (estoque e boletins de medição). A 0027 libera para a equipe.
+- `src/app/api/propostas/route.ts` tem CREA padrão `CREA/RJ 2019103029` — confirmar com o Rodrigo se é o número a usar no site (placeholder `[Nº]` do brief).
 
 - Dashboard (`/admin`) mostra 0 obras ativas: a consulta pede `nome, progresso, cidade`, mas a tabela usa `name` e não tem as outras duas. Já acontecia antes da Fase 1.
 - Com a janela estreita, o layout do admin rola na horizontal (sidebar fixa + conteúdo). Já acontecia antes.
@@ -90,3 +96,12 @@ Conforme seção 13 do brief (site público, domínio, painel v1, painel v2, adm
 - Rodrigo entrou no navegador do app (`next start`, porta 3100). Abri logado: `/admin`, obras (lista com 8 e detalhe de uma), financeiro (via redirect de `/financeiro`), agenda, bancos, empréstimos, gestão de pessoas, licitações, monitoramento (catálogo e dashboard, renderizados no servidor), acervo, compras, estoque, folha, insumos, notas fiscais, propostas, contratos, referências, serviços, relatórios, configurações, comparação. Todas carregaram com dados e com os links internos em `/admin/...`.
 - Sidebar: só o item da página atual fica destacado ("Início" não acende em todas).
 - `/admin/styleguide`: h1 em Archivo com largura 110%, rótulos em IBM Plex Mono, menu do admin segue em Inter, `robots` = noindex, nofollow. Botões, status e PainelPreview conferidos visualmente.
+
+### 11/12/2026 — Fase 1.5 (1.5.01, 1.5.02 escrita, 1.5.02a, 1.5.05)
+- Rodrigo rodou no SQL Editor a consulta de RLS/policies/grants (a primeira versão falhou com `operator is not unique: text || "char"` em `polcmd`; refeita com `pg_policies`). Resultado: 43 tabelas com RLS desligada; 11 com RLS e `using (true)` para anon; 3 com RLS e sem policy; 8 da Central de Licitações já protegidas por papel; `profiles` aberto a leitura e escrita do anon; 5 buckets públicos; `comprovantes` com escrita/exclusão para anon; policies "por usuário" (`auth.uid() = user_id`) existentes mas inertes porque a RLS da tabela está desligada.
+- Decisão: uma policy única `equipe_tudo` por tabela, em vez de ligar a RLS e manter as policies por usuário — ligar estas últimas mudaria o que cada pessoa da equipe vê (ex.: gestor deixaria de ver licitações criadas pelo admin).
+- Decisão: buckets continuam públicos para leitura nesta etapa; tornar privados exige URL assinada no código (1.5.03).
+- Conector Supabase continua no FoodSy (Rodrigo está trabalhando nele): migrations serão aplicadas manualmente no SQL Editor.
+- Código: serviços de propostas e acervo aceitam o cliente como parâmetro; páginas de servidor e API usam a sessão. `tsc` e lint ok; build ok. Teste logado com o banco ainda aberto: `/admin/propostas` e `/api/propostas` 200 (0 propostas, tabela vazia), `/admin/acervotecnico` com 1 documento e 1 profissional; sem login: GET/POST/DELETE em `/api/propostas*` → 401.
+- Ordem obrigatória para aplicar: (1) pré-checagem do cadastro aberto e do papel padrão em `profiles`; (2) publicar esta branch em produção, senão propostas e acervo quebram no código antigo; (3) 0027, depois 0028; (4) 1.5.04.
+- Pré-checagem (Rodrigo, SQL Editor): `profiles.role` tem padrão `'viewer'`; não há trigger em `auth.users` (perfil não é criado no cadastro); papéis atuais: 4 admin, 2 gestor. Conclusão: conta criada por cadastro aberto não vira equipe e, com a 0027, não lê nada. Desligar o cadastro aberto continua recomendado, mas não bloqueia.
