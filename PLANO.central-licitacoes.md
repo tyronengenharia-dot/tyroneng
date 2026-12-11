@@ -1,41 +1,368 @@
-# Central de Inteligência em Licitações da Tyron
+# Plano de trabalho da Central de Licitações da Tyron
 
-## Diagnóstico de 11/12/2026
+## Ponto de retomada — 11/12/2026
 
-O projeto usa Next.js, TypeScript, Tailwind e Supabase. O módulo de Licitações permite cadastro, disputa, status e checklist. O monitor já pagina a API do PNCP, repete consultas após falhas transitórias e grava o resultado pelo cron da Vercel. Favoritos e filtros pertencem ao navegador. O módulo de acervo já representa documentos, profissionais e validades. Agenda, propostas, orçamento, referências, contratos e obras já possuem rotas próprias.
+**Próxima ação: 1.014 — cadastrar os 92 municípios do RJ.** Obter a relação oficial do IBGE, preservar códigos e nomes, testar importação repetida e verificar que a base contém 92 códigos distintos da UF 33. Registrar fonte, data e resultado. Depois, avançar para 1.015, que define as regiões usadas nos filtros.
 
-O monitor consulta propostas abertas por UF da unidade do órgão e horizonte de 90 dias. Isso deixa fora parte do histórico e obras executadas no RJ por órgãos com unidade em outro estado. O município da unidade não comprova o local de execução. A data de abertura de propostas também não comprova a data da sessão pública. Usar atributos distintos, com fonte e grau de precisão.
+**Entrega desta rodada:** organização do trabalho e instruções permanentes do projeto. O checklist distingue o que já foi entregue dos módulos ainda em desenvolvimento. Os números abaixo contam tarefas; a duração de cada uma varia.
 
-A migração 0019 preserva a primeira observação e as alterações dos campos normalizados recebidos do PNCP. A comparação é feita no banco durante a mesma transação que atualiza a coleta. A chave reúne fonte, identificador e instante. A versão inicial vem da última coleta disponível. A base não permite reconstruir como era o edital antes desse instante. Uma alteração no conteúdo deve aparecer como alteração observada até que a publicação oficial confirme uma retificação.
+| Fase | Itens entregues | Itens abertos |
+| --- | ---: | ---: |
+| 1. Dados, integrações e monitoramento | 13 | 40 |
+| 2. Dashboard, oportunidades e participação | 9 | 95 |
+| 3. Inteligência documental e aderência | 0 | 32 |
+| 4. Inteligência comercial e viabilidade | 0 | 25 |
+| 5. Expansão das fontes e evolução do produto | 0 | 18 |
 
-## Matriz de implementação e critérios de aceite
+## Como usar este arquivo a cada rodada
 
-| Fase | Requisitos e situação | Entrega verificável |
-| --- | --- | --- |
-| 1. Coleta e persistência | PNCP operacional. Histórico de versões iniciado. Compras.gov.br e TCE-RJ responderam a consultas públicas. Conectores periódicos adicionais, retrospectiva, filas e observabilidade pendentes. | Registrar por execução fonte, intervalo, páginas, lidos, inseridos, atualizados, rejeitados, erros e última sincronização completa. Retomar de um cursor confirmado. Repetir uma carga sem duplicar. Oferecer sincronização manual autenticada com trava de concorrência. |
-| 1. Cobertura e deduplicação | A consulta atual usa a UF da unidade. Ainda falta cadastro dos 92 municípios, código IBGE, região e evidência do local de execução. | Publicar cobertura por fonte e município. Incluir caso real de órgão sediado fora do estado. Agrupar pelo controle PNCP quando confirmado. Preservar identificadores e documentos de todas as fontes. Encaminhar correspondências incertas para revisão. |
-| 2. Dashboard e oportunidades | Há cards de oportunidades, filtros de objeto, município, órgão e mínimo, favoritos locais e link ao edital. | Criar pesquisa paginada e ordenada no servidor, pesquisas salvas, favoritos por usuário, filtros avançados e operações em lote. Validar que cada indicador e clique em gráfico retorna o mesmo conjunto da listagem. Apresentar dados sem valor estimado separadamente. |
-| 2. Mapa, calendário e CRM | Há agenda, cadastro interno e checklist. Falta associar oportunidades públicas à participação da Tyron. | Implementar tabela, cards, lista, mapa, calendário e Kanban sobre a mesma consulta. Registrar movimentos, responsáveis e prazos. Permitir comparar local confirmado com centro municipal. O cálculo de raio depende da sede cadastrada. |
-| 2. Página individual, alertas e relatórios | O detalhe atual atende ao cadastro interno. | Link permanente por oportunidade, documentos oficiais, histórico e decisões. Notificações somente no painel com preferências, leitura e arquivamento. Exportações PDF, Excel e CSV devem respeitar filtros e permissões. |
-| 3. IA, documentação, acervo e aderência | Acervo, profissionais e controle de validade oferecem base para integração. Faltam requisitos estruturados, quantitativos e interpretação documental. | Vincular versão do arquivo, página ou item a cada requisito. Suportar revisão e documentos digitalizados. Comparar unidades e separar capacidade operacional de acervo profissional. Exibir critérios verificados, pendentes, pesos e cobertura da nota. |
-| 4. Inteligência antecipada e comercial | Faltam PCA, resultados, concorrentes e contratos públicos vinculados aos certames. | Conectar PCA a edital com evidência. Manter vigências e aditivos. Calcular desconto por item ou lote comparável. Exibir taxa de sucesso apenas com denominador conhecido. Relacionar órgãos, empresas e séries históricas. |
-| 4. Viabilidade e obra | Existem módulos de orçamento, referências, propostas e obras. Falta a transição da licitação pública para obra. | Simular custo, tributos, BDI, margem e capital de giro. Converter adjudicação ou contrato aprovado em obra uma única vez, preservando edital, orçamento, cronograma e documentos de origem. |
-| 5. Expansão e comercialização | Capital, portais próprios, diários e plataformas privadas exigem avaliação individual. | Priorizar novas fontes pelas lacunas de cobertura. Registrar condições de acesso, atualização e testes. Antes de admitir outra construtora, isolar por empresa anotações, acervo, documentos, simulações, alertas e permissões. |
+1. Ler as instruções em `AGENTS.md`, este ponto de retomada e o último registro do diário. Conferir o estado do código, do banco e das integrações relevantes antes de editar.
+2. Trabalhar em **um ID por vez**. Na abertura, registrar no ponto de retomada o ID em andamento, seu objetivo e como será validado. A numeração indica a sequência padrão. Havendo dependência de outra fase, identificar o ID necessário e avançar no primeiro trabalho viável.
+3. Usar `[ ]` para pendente, em andamento, parcial ou bloqueado; escrever o estado ao lado do ID quando houver trabalho iniciado. Usar `[x]` somente após o aceite. Para uma entrega em produção, conferir também migração, publicação e comportamento pelo caminho usado pela equipe. Reabrir o item se houver regressão.
+4. Após **cada feito**, atualizar o item, a contagem e o diário na mesma rodada. Informar ambiente, evidência ou comando, resultado observado, erro e correção. Uma falha ainda aberta precisa de impacto e próximo teste. Evitar registrar credenciais e dados pessoais.
+5. Resolver erros recuperáveis e continuar enquanto houver trabalho autorizado. Diante de dependência externa, registrar o que falta, quem pode liberar e qual item independente pode avançar. Ao encerrar, dizer explicitamente o que terminou, o que ficou parcial e **qual ID vem depois e por quê**. Atualizar o ponto de retomada.
+6. Manter os IDs estáveis ao detalhar o plano. Usar sufixos para novas subtarefas (por exemplo, 1.014a). Recontar as caixas após alterações. O assistente responsável pela entrega atualiza o plano; a equipe só precisa decidir questões que realmente dependem dela.
 
-## Validação inicial de fontes
+## Cobertura e bases existentes
 
-- PNCP já tem coleta diária em produção. O histórico introduzido guarda os campos usados pelo monitor. A coleta de documentos e eventos oficiais é uma entrega adicional.
-- Compras.gov.br retornou 455 registros em 46 páginas na consulta de dispensas (código 6 do Compras.gov.br) entre 1 e 10 de dezembro de 2026 com UF RJ. A API exige modalidade e intervalo de publicação. Essa amostra pode incluir compras também publicadas no PNCP. [Documentação oficial](https://dadosabertos.compras.gov.br/swagger-ui/index.html)
-- TCE-RJ retornou registros com ente, unidade, processo, número do edital, publicação, homologação, objeto e valor. Uma resposta de amostra trouxe registros históricos mesmo com parâmetro de limite. Validar a paginação e particionamento efetivamente aceitos antes de agendar cargas. A cobertura municipal do Tribunal exclui a capital. [API oficial](https://dados.tcerj.tc.br/api/v1/docs) · [Jurisdição](https://www.tcerj.tc.br/portalnovo/pagina/portal_de_dados_do_tce_rj)
-- TCM-RJ, SIGA-RJ, diários, portais municipais e privados ainda exigem validação de acesso, granularidade e cobertura. A capital deve ter verificação própria também quando houver editais dela no PNCP.
+- **PNCP.** Propostas abertas por UF da unidade e prazo nos próximos 90 dias. Coleta diária agendada para 10h UTC, com histórico dos campos normalizados desde a implantação. [Manual oficial](https://www.gov.br/pncp/pt-br/pncp/manuais/ManualPNCPAPIConsultasVerso1.0.pdf)
+- **Compras.gov.br.** Janela móvel de sete dias de publicação, por modalidade configurada e UF da unidade. A coleta complementar começa na faixa das 11h UTC. [API oficial](https://dadosabertos.compras.gov.br/swagger-ui/index.html)
+- **TCE-RJ.** Exercício corrente, páginas por deslocamento e limite. A capital requer acompanhamento próprio. O município ou ente informado pela fonte e o local de execução são campos distintos. [API oficial](https://dados.tcerj.tc.br/api/v1/docs)
+- **Aplicação.** Next.js, TypeScript, Tailwind e Supabase. Aproveitar o cadastro interno de licitações, disputa, status, checklist e os módulos já existentes de agenda, acervo, propostas, orçamento, referências, contratos e obras. A existência dessas telas não comprova integração entre elas.
 
-## Ordem de liberação
 
-Entregar primeiro ingestão com evidência por registro, histórico, identidade e recuperação de falhas. Em seguida, abrir dashboard e CRM usando as mesmas consultas e chaves. Introduzir análise documental após estabelecer versionamento dos anexos e permissões. Aprovar cada fase com uma amostra de licitações reais, inclusive fontes sobrepostas, orçamento sigiloso, alteração de prazo e dados ausentes.
-## Entrega dos coletores complementares em 11/12/2026
+## Fase 1 — Dados, integrações e monitoramento
 
-O catálogo em /licitacao/monitoramento/catalogo permite consultar registros históricos e atuais por objeto e fonte, paginar os resultados e acessar a fonte oficial. O registro de execuções mostra páginas, linhas lidas, conclusão e erro. A rotina complementar tem agendamento diário às 11h UTC. Cada página confirma versões e cursor na mesma transação. Uma execução interrompida retoma o cursor persistido na próxima chamada.
+### Base existente e continuidade
 
-Compras.gov.br consulta uma janela móvel de sete dias de publicação, por UF da unidade e pelos códigos configurados no coletor. O TCE-RJ percorre o exercício corrente por deslocamento. Abrangência histórica de anos anteriores, cadastro configurável de modalidades e cobertura por local de execução continuam pendentes. O catálogo reúne PNCP e Compras.gov.br pelo controle oficial quando presente. O TCE-RJ conserva seu identificador próprio e o link para a página de dados de onde veio o registro.
+- [x] **1.001** Perfil admin/gestor consulta o catálogo protegido.
+- [x] **1.002** Cron do PNCP coleta propostas abertas no RJ.
+- [x] **1.003** Paginar PNCP e repetir falhas transitórias.
+- [x] **1.004** Preservar a última coleta íntegra após falha.
+- [x] **1.005** Guardar versões por identificador e data de observação.
+- [x] **1.006** Reprocessar uma coleta sem duplicar versões.
+- [x] **1.007** Coletar Compras.gov.br por publicação, modalidade e UF da unidade.
+- [x] **1.008** Coletar TCE-RJ por exercício e deslocamento.
+- [x] **1.009** Agendar os coletores complementares no servidor.
+- [x] **1.010** Confirmar página e cursor na mesma transação.
+- [x] **1.011** Consultar páginas, linhas, conclusão e erro das execuções complementares.
+- [x] **1.012** Conciliar PNCP e Compras.gov.br pela identificação oficial.
+- [x] **1.013** Conservar identidade de origem dos registros TCE-RJ.
 
-Na primeira carga complementar, o Compras.gov.br entregou 603 linhas em 19 páginas e o TCE-RJ entregou 5.134 em 11 páginas. A consulta ao catálogo identificou 246 certames com mais de uma fonte. Os totais incluem diferentes modalidades, objetos e situações.
+**Aceite do conjunto.** Evidências H1–H4 no diário. Os limites de cada fonte constam do quadro de cobertura.
+
+### Território e local de execução
+
+- [ ] **1.014** Cadastrar os 92 municípios fluminenses com código IBGE e UF.
+- [ ] **1.015** Associar cada município à divisão regional adotada e documentar a referência.
+- [ ] **1.016** Separar município da unidade, ente informante e município de execução no modelo.
+- [ ] **1.017** Guardar múltiplos locais por certame com trecho, documento, página ou item e data de verificação.
+- [ ] **1.018** Registrar localização incerta e permitir confirmação humana com autoria.
+- [ ] **1.019** Testar estratégia nacional em lotes pequenos com janela e tempo limite.
+- [ ] **1.020** Validar uma contratação de unidade externa ao RJ com execução documentada no estado.
+- [ ] **1.021** Incluir o caso validado no catálogo e nos filtros de execução.
+- [ ] **1.022** Exibir matriz município × fonte com data, cobertura e lacunas.
+- [ ] **1.023** Permitir cadastrar outra UF e seus municípios sem alterar o código.
+- [ ] **1.024** Validar a cobertura da capital separadamente dos municípios jurisdicionados pelo TCE-RJ.
+
+**Aceite do conjunto.** Conferir o cadastro com a fonte oficial; distinguir município sem registros de município sem cobertura verificada. Usar o caso H6 para o teste externo.
+
+### Operação do robô
+
+- [ ] **1.025** Registrar também cada tentativa PNCP com início, fim e resultado.
+- [ ] **1.026** Medir por fonte quantos registros foram inseridos, alterados, repetidos e rejeitados.
+- [ ] **1.027** Validar formato, datas, valores e identificadores antes de aceitar a página.
+- [ ] **1.028** Reter registros rejeitados com motivo e permitir reprocessamento.
+- [ ] **1.029** Preservar evidência bruta e endereço estável de origem por versão.
+- [ ] **1.030** Testar retentativas com espera progressiva nos coletores complementares.
+- [ ] **1.031** Automatizar teste de interrupção e retomada no último cursor confirmado.
+- [ ] **1.032** Testar duas execuções simultâneas e verificar integridade.
+- [ ] **1.033** Disponibilizar sincronização manual autenticada com resposta de andamento.
+- [ ] **1.034** Mostrar última sincronização bem-sucedida, duração e defasagem por fonte.
+- [ ] **1.035** Configurar periodicidade e fuso no servidor.
+- [ ] **1.036** Organizar fila persistente por fonte e intervalo com limite de tentativas.
+- [ ] **1.037** Implementar carga histórica por período e testar reinício.
+- [ ] **1.038** Coletar alterações por data de atualização ou reconciliação periódica documentada.
+- [ ] **1.039** Detectar retificação, suspensão, cancelamento e reabertura com ato oficial.
+- [ ] **1.040** Revisar possíveis duplicatas sem identificador comum preservando as duas origens.
+- [ ] **1.041** Versionar documentos e vincular retificações ao documento anterior.
+- [ ] **1.042** Testar leitura e escrita com cada perfil e acesso anônimo.
+- [ ] **1.043** Testar restauração dos registros e retomada do robô após indisponibilidade.
+
+**Aceite do conjunto.** Usar uma página real por fonte, repetir o lote e comparar contagem e conteúdo. Registrar falha induzida, tempo de recuperação e eventual perda.
+
+### Relevância e abrangência
+
+- [ ] **1.044** Cadastrar categorias e subcategorias editáveis.
+- [ ] **1.045** Importar vocabulário inicial de obras civis, infraestrutura e serviços urbanos.
+- [ ] **1.046** Permitir termos de inclusão e exclusão por categoria.
+- [ ] **1.047** Versionar critérios de triagem e permitir reclassificar o histórico.
+- [ ] **1.048** Catalogar modalidades e procedimentos por fonte com códigos e vigência.
+- [ ] **1.049** Identificar concorrências, pregões, dispensas, credenciamentos e chamamentos.
+- [ ] **1.050** Tratar registro de preços, concessões, PPPs, pré-qualificação e manifestações de interesse.
+- [ ] **1.051** Separar oportunidades competitivas, diretas, encerradas e futuras.
+- [ ] **1.052** Verificar que a coleta aceita orçamento sigiloso, ausente e qualquer faixa de valor.
+- [ ] **1.053** Verificar por amostra os órgãos municipais, estaduais, federais, militares, empresas públicas e demais entidades, com cadastro aberto.
+
+**Aceite do conjunto.** Validar classificação em editais reais de manutenção predial, pavimentação, limpeza urbana, locação de equipamentos e objetos irrelevantes.
+
+## Fase 2 — Dashboard, oportunidades e participação
+
+### Dashboard
+
+- [x] **2.001** Total de registros conciliado com o catálogo.
+- [x] **2.002** Gráfico por fonte abre o filtro correspondente.
+- [x] **2.003** Gráfico mensal de publicações abre o mês correspondente.
+- [x] **2.004** Ranking de localidades informadas abre a listagem.
+- [x] **2.005** Ranking de modalidades abre a listagem.
+- [ ] **2.006** Criar camada comum de filtros entre indicadores e listagens.
+- [ ] **2.007** Mostrar novas oportunidades de hoje pela primeira observação.
+- [ ] **2.008** Mostrar novas oportunidades da semana.
+- [ ] **2.009** Contar abertas por situação oficial e prazo aplicável.
+- [ ] **2.010** Contar encerradas com situação verificável.
+- [ ] **2.011** Contar oportunidades com alta compatibilidade após Fase 3.
+- [ ] **2.012** Contar prazos próximos com regra configurável.
+- [ ] **2.013** Contar favoritas do usuário.
+- [ ] **2.014** Contar licitações em análise.
+- [ ] **2.015** Contar licitações em participação.
+- [ ] **2.016** Contar licitações vencidas pela empresa.
+- [ ] **2.017** Somar valor das abertas e informar quantas não têm valor disponível.
+- [ ] **2.018** Somar propostas efetivamente apresentadas.
+- [ ] **2.019** Somar contratos conquistados a partir dos valores assinados.
+- [ ] **2.020** Calcular taxa de sucesso com denominador explícito.
+- [ ] **2.021** Permitir visão diária, semanal e anual além da mensal.
+- [ ] **2.022** Exibir evolução financeira e comparação entre períodos.
+- [ ] **2.023** Mostrar quantidade e valor por município de execução confirmado.
+- [ ] **2.024** Criar ranking de órgãos.
+- [ ] **2.025** Exibir distribuição por categoria de serviço.
+- [ ] **2.026** Exibir distribuição por faixa de valor.
+- [ ] **2.027** Exibir distribuição por esfera.
+- [ ] **2.028** Mostrar funil de participação.
+- [ ] **2.029** Mostrar série de vitórias e perdas.
+- [ ] **2.030** Mostrar histórico de oportunidades por primeira observação.
+
+**Aceite do conjunto.** Para cada indicador, confrontar com a consulta detalhada usando o mesmo período, fuso, perfil e filtros. Gráficos devem navegar ao mesmo conjunto. Base histórica H5.
+
+### Oportunidades e filtros
+
+- [x] **2.031** Consultar catálogo paginado por fonte e objeto.
+- [x] **2.032** Acessar o registro oficial de cada item.
+- [x] **2.033** Filtrar catálogo por mês de publicação, modalidade e localidade informada.
+- [x] **2.034** Exibir cards com favoritos locais no monitor PNCP.
+- [ ] **2.035** Criar tabela com ordenação e seleção de colunas.
+- [ ] **2.036** Criar lista compacta.
+- [ ] **2.037** Unificar cards, tabela e lista com os mesmos filtros.
+- [ ] **2.038** Alternar para mapa, calendário e Kanban mantendo a pesquisa.
+- [ ] **2.039** Buscar por número do edital e processo.
+- [ ] **2.040** Filtrar por município de execução, região e UF.
+- [ ] **2.041** Filtrar por órgão e esfera no catálogo unificado.
+- [ ] **2.042** Filtrar por categoria e subcategoria.
+- [ ] **2.043** Filtrar por valores mínimo e máximo no catálogo.
+- [ ] **2.044** Filtrar períodos de publicação, abertura e prazo de proposta separadamente.
+- [ ] **2.045** Filtrar por situação e plataforma de disputa.
+- [ ] **2.046** Filtrar por compatibilidade e prioridade.
+- [ ] **2.047** Filtrar por favoritos, novos e não visualizados.
+- [ ] **2.048** Filtrar por retificação.
+- [ ] **2.049** Filtrar por visita técnica, garantia e atestado com estado desconhecido.
+- [ ] **2.050** Filtrar por status interno e distância.
+- [ ] **2.051** Salvar, nomear e reabrir combinações de filtros por usuário.
+- [ ] **2.052** Migrar favoritos locais por usuário com confirmação de titularidade.
+- [ ] **2.053** Selecionar vários registros e favoritar em lote.
+- [ ] **2.054** Alterar status em lote com histórico.
+- [ ] **2.055** Exportar a seleção e preservar filtros.
+
+**Aceite do conjunto.** Comparar as chaves devolvidas em cada modo; testar filtros combinados, vazio, paginação, retorno do detalhe e persistência em outro dispositivo.
+
+### Detalhe e participação
+
+- [ ] **2.056** Inventariar campos e apresentar número, processo, órgão e identificação da fonte.
+- [ ] **2.057** Apresentar execução, categoria, esfera, modalidade e plataforma.
+- [ ] **2.058** Apresentar valor, publicação, abertura, entrega e prazo de execução com origem.
+- [ ] **2.059** Disponibilizar documentos oficiais por versão para visualizar e baixar.
+- [ ] **2.060** Exibir situação oficial, status interno e última atualização separadamente.
+- [ ] **2.061** Destacar novas, urgentes, retificadas, suspensas e de alta compatibilidade.
+- [ ] **2.062** Criar URL estável por oportunidade pública.
+- [ ] **2.063** Criar abas de visão geral, prazos e histórico de alterações.
+- [ ] **2.064** Conectar abas de análise, habilitação técnica e financeira aos resultados da Fase 3.
+- [ ] **2.065** Conectar abas de orçamento, concorrentes e resultado à Fase 4.
+- [ ] **2.066** Registrar anotações e decisões internas com autoria.
+- [ ] **2.067** Criar tarefas com responsável e vencimento.
+- [ ] **2.068** Vincular oportunidade ao cadastro de Minhas licitações uma única vez.
+- [ ] **2.069** Implementar etapas do Kanban e migração dos status antigos.
+- [ ] **2.070** Movimentar por arrastar e soltar e oferecer ação acessível por teclado.
+- [ ] **2.071** Registrar antes, depois, autor e hora de cada movimentação.
+- [ ] **2.072** Registrar prazos internos, custos e motivo de descarte.
+
+**Aceite do conjunto.** Testar o ciclo do edital à participação, movimentação concorrente, retorno de etapa e reabertura do registro sem perder o checklist existente.
+
+### Mapa, calendário e interface
+
+- [ ] **2.073** Cadastrar sede da empresa com coordenadas e origem.
+- [ ] **2.074** Posicionar marcadores com precisão declarada.
+- [ ] **2.075** Agrupar marcadores e alternar mapa de calor.
+- [ ] **2.076** Exibir quantidade, valor e categorias por município.
+- [ ] **2.077** Aplicar filtro de raio e informar como a distância foi calculada.
+- [ ] **2.078** Abrir detalhe pelo marcador preservando filtros.
+- [ ] **2.079** Criar calendário mensal, semanal e diário.
+- [ ] **2.080** Distinguir abertura de proposta, sessão pública e visita.
+- [ ] **2.081** Exibir esclarecimentos, impugnações, recursos e entregas documentais.
+- [ ] **2.082** Integrar certidões, tarefas e assinaturas com cores e legenda.
+- [ ] **2.083** Organizar menu lateral recolhível dos módulos liberados.
+- [ ] **2.084** Adicionar busca global com permissões.
+- [ ] **2.085** Validar tema claro e escuro e navegação responsiva.
+- [ ] **2.086** Revisar ícones, dicas, foco, contraste e navegação por teclado.
+- [ ] **2.087** Validar estados de carregamento, vazio, erro e confirmação.
+- [ ] **2.088** Medir desempenho do catálogo, mapa e indicadores com volume real.
+
+**Aceite do conjunto.** Comparar cada ponto com sua evidência. Verificar calendário em Brasília, mudança de mês e acesso em celular.
+
+### Notificações e relatórios
+
+- [ ] **2.089** Criar central exclusivamente interna por usuário.
+- [ ] **2.090** Notificar oportunidade nova e prazo próximo.
+- [ ] **2.091** Notificar alteração, retificação, suspensão, cancelamento e reabertura.
+- [ ] **2.092** Notificar resultado e documento a vencer.
+- [ ] **2.093** Notificar erro e recuperação de fonte.
+- [ ] **2.094** Notificar alta aderência após Fase 3.
+- [ ] **2.095** Notificar PCA e vencimento de contrato após Fase 4.
+- [ ] **2.096** Marcar como lida, arquivar e salvar preferências.
+- [ ] **2.097** Impedir alerta duplicado no reprocessamento do mesmo evento.
+- [ ] **2.098** Exportar CSV com acentos, datas, valores e proteção contra fórmulas.
+- [ ] **2.099** Exportar Excel tipado com filtros e colunas selecionadas.
+- [ ] **2.100** Gerar PDF paginado com período, filtros e fontes.
+- [ ] **2.101** Gerar relatórios por período, cidade, órgão e categoria.
+- [ ] **2.102** Gerar relatórios de participação, vitórias, perdas e desempenho.
+- [ ] **2.103** Gerar relatórios de concorrentes, contratos e oportunidades previstas após Fase 4.
+- [ ] **2.104** Gerar relatórios de documentação e acervo após Fase 3.
+
+**Aceite do conjunto.** Comparar totais exportados com o catálogo sob o mesmo perfil. Testar preferências e isolamento das notificações.
+
+## Fase 3 — Inteligência documental e aderência
+
+### Leitura documental com IA
+
+- [ ] **3.001** Indexar edital, termo de referência, projetos, memorial, minuta e anexos.
+- [ ] **3.002** Ler planilhas orçamentárias e cronogramas físico-financeiros.
+- [ ] **3.003** Aplicar OCR a digitalizados e sinalizar qualidade insuficiente.
+- [ ] **3.004** Identificar retificação e invalidar a análise da versão superada.
+- [ ] **3.005** Extrair resumo, objeto e valor.
+- [ ] **3.006** Extrair execução, pagamento, julgamento e regime.
+- [ ] **3.007** Extrair habilitação, atestados e quantitativos mínimos.
+- [ ] **3.008** Extrair CAT, ART, CREA/CAU e responsáveis exigidos.
+- [ ] **3.009** Extrair índices contábeis, patrimônio e capital social mínimos.
+- [ ] **3.010** Extrair garantia de proposta e garantia contratual separadamente.
+- [ ] **3.011** Extrair visita, consórcio e subcontratação.
+- [ ] **3.012** Extrair reajuste, multas, riscos e inexequibilidade.
+- [ ] **3.013** Anexar documento, versão, página ou item e trecho a cada achado.
+- [ ] **3.014** Marcar requisitos ausentes ou duvidosos para conferência.
+- [ ] **3.015** Permitir revisão humana e registrar correções.
+- [ ] **3.016** Aplicar classificação semântica a objetos sem palavras-chave literais.
+- [ ] **3.017** Medir precisão, custo e tempo em amostra revisada.
+
+**Aceite do conjunto.** Confrontar campos com os originais; testar arquivo ilegível, requisito ausente, planilha com várias abas e edital retificado.
+
+### Documentação, acervo e compatibilidade
+
+- [ ] **3.018** Auditar upload, download, edição, validade e acesso no acervo atual.
+- [ ] **3.019** Cadastrar documentos societários, CNPJ, certidões e declarações.
+- [ ] **3.020** Organizar CREA, documentos de responsáveis, balanços e índices.
+- [ ] **3.021** Gerar checklist de habilitação por edital com referência ao documento válido.
+- [ ] **3.022** Cadastrar atestados, CATs e ARTs vinculados a obras e profissionais.
+- [ ] **3.023** Registrar contratante, serviços, unidades, quantidades, datas, valores e comprovantes.
+- [ ] **3.024** Separar capacidade técnico-operacional de acervo técnico-profissional.
+- [ ] **3.025** Comparar unidades e quantitativos sem somar comprovações duplicadas.
+- [ ] **3.026** Exibir lacunas que exigem conferência de engenheiro.
+- [ ] **3.027** Configurar critérios e pesos da nota de 0 a 100.
+- [ ] **3.028** Avaliar objeto, técnica, operação, finanças e localização.
+- [ ] **3.029** Avaliar prazo, documentos, equipe, equipamentos, histórico e riscos.
+- [ ] **3.030** Mostrar cobertura das evidências e contribuição de cada critério.
+- [ ] **3.031** Aplicar faixas 0–24, 25–49, 50–74, 75–89 e 90–100.
+- [ ] **3.032** Versionar avaliação e recalcular após mudança no acervo ou edital.
+
+**Aceite do conjunto.** Reproduzir a pontuação com as evidências disponíveis; diferenciar aderência, habilitação e probabilidade de vitória.
+
+## Fase 4 — Inteligência comercial e viabilidade
+
+### PCA, órgãos, concorrentes e contratos
+
+- [ ] **4.001** Importar PCA com fonte, órgão, município, previsão, prioridade e valor.
+- [ ] **4.002** Versionar alterações de objeto, valor, data e situação.
+- [ ] **4.003** Favoritar previsão e vincular edital posterior mediante evidência.
+- [ ] **4.004** Aplicar categorias e compatibilidade a contratações futuras.
+- [ ] **4.005** Criar perfil por órgão com identificação e links oficiais.
+- [ ] **4.006** Exibir frequência, evolução, categorias e valores licitados e contratados.
+- [ ] **4.007** Vincular PCA, vencedores e contratos ao órgão e gerar rankings.
+- [ ] **4.008** Identificar concorrentes por CNPJ e permitir acompanhamento.
+- [ ] **4.009** Apresentar município, órgãos, categorias, vitórias e valores contratados.
+- [ ] **4.010** Calcular desconto por item ou lote comparável.
+- [ ] **4.011** Calcular frequência e taxa de sucesso apenas com universo conhecido.
+- [ ] **4.012** Integrar resultados públicos à participação interna.
+- [ ] **4.013** Coletar contratos, empresa, vigência, valor inicial e documentos.
+- [ ] **4.014** Versionar aditivos, valor atualizado, prorrogação e situação.
+- [ ] **4.015** Sinalizar proximidade do vencimento e vincular eventual nova contratação.
+
+**Aceite do conjunto.** Conferir um PCA convertido, um lote com desconto comparável e um contrato prorrogado. Expor origem e lacunas.
+
+### Simulação financeira e passagem para obras
+
+- [ ] **4.016** Importar orçamento oficial com validação de unidades e totais.
+- [ ] **4.017** Cruzar itens com referências SINAPI, SICRO e EMOP por competência.
+- [ ] **4.018** Registrar materiais, mão de obra, equipamentos e custos indiretos.
+- [ ] **4.019** Registrar mobilização, desmobilização, BDI e tributos.
+- [ ] **4.020** Registrar garantias, prazo de pagamento e capital de giro.
+- [ ] **4.021** Simular desconto e margem com memória de cálculo.
+- [ ] **4.022** Comparar cenários e versionar a proposta aprovada.
+- [ ] **4.023** Criar obra a partir de uma licitação ganha conforme marco aprovado pela Tyron.
+- [ ] **4.024** Transferir orçamento, cronograma, documentos e dados contratuais.
+- [ ] **4.025** Vincular obra e licitação e testar repetição sem gerar segunda obra.
+
+**Aceite do conjunto.** Validar com orçamento da empresa e simular duas solicitações para converter o mesmo contrato.
+
+## Fase 5 — Expansão das fontes e evolução do produto
+
+### Ampliação contínua e comercialização futura
+
+- [ ] **5.001** Validar TCM-RJ para cobertura municipal da capital.
+- [ ] **5.002** Validar SIGA-RJ.
+- [ ] **5.003** Avaliar portais oficiais e transparência das 92 prefeituras.
+- [ ] **5.004** Avaliar diários municipais.
+- [ ] **5.005** Avaliar Diário Oficial do Estado.
+- [ ] **5.006** Avaliar Diário Oficial da União.
+- [ ] **5.007** Avaliar Portal de Compras Públicas.
+- [ ] **5.008** Avaliar BLL Compras.
+- [ ] **5.009** Avaliar Licitanet.
+- [ ] **5.010** Avaliar BNC.
+- [ ] **5.011** Avaliar Licitações-e.
+- [ ] **5.012** Avaliar Petronect para Petrobras e Transpetro.
+- [ ] **5.013** Avaliar portais próprios dos demais órgãos priorizados pelas lacunas.
+- [ ] **5.014** Ordenar integrações pelo ganho de cobertura e pela confiabilidade.
+- [ ] **5.015** Preparar inclusão de outras UFs com fontes e parâmetros próprios.
+- [ ] **5.016** Projetar isolamento por construtora para eventual oferta por assinatura.
+- [ ] **5.017** Testar separação entre empresas para documentos, acervo, notas, simulações e usuários.
+- [ ] **5.018** Avaliar licenciamento, custos e modelo de assinatura antes da comercialização.
+
+**Aceite do conjunto.** Para cada fonte: registrar condições de acesso, amostra real, identidade, cobertura e limites; depois abrir itens de conector, teste, conciliação e operação. Comercialização depende de decisão expressa da Tyron.
+
+## Referências para aceite funcional
+
+**Segmentos.** Na carga inicial de categorias, verificar construção, reformas, ampliações, demolições, terraplanagem, pavimentação, recapeamento, drenagem, saneamento, redes de água e esgoto, urbanização, infraestrutura, escolas, hospitais, unidades de saúde, praças e quadras. Incluir manutenção predial, preventiva e corretiva, elétrica, hidráulica, iluminação e energia solar. Nos serviços urbanos, incluir limpeza, varrição, capina, roçada, poda, jardinagem, paisagismo, resíduos, canais e contenção de encostas. Incluir locação de máquinas, engenharia, arquitetura, fiscalização, gerenciamento, topografia, geotecnia, conservação, sinalização e mão de obra operacional.
+
+**Navegação solicitada.** Dashboard, oportunidades, mapa, inteligência artificial, minhas licitações, calendário, PCA, órgãos, municípios, concorrentes, contratos públicos, documentação, acervo, relatórios, notificações, fontes e configurações. Liberar o acesso a cada módulo junto com sua funcionalidade testada.
+
+**Fluxo do Kanban.** Nova oportunidade → Favoritada → Em análise → Aguardando decisão → Análise técnica → Análise financeira → Preparação de documentação → Elaboração de orçamento → Proposta preparada → Proposta enviada → Em disputa → Em habilitação → Em recurso → Aguardando resultado. Resultados previstos: vencida, perdida ou descartada. Contrato assinado é um marco próprio. Validar saltos e retornos necessários com a equipe.
+
+**Documentação.** Conferir contrato social, CNPJ, certidões municipais, estaduais, federais, trabalhistas e judiciais, FGTS, CREA, balanços, índices contábeis, responsáveis técnicos e declarações. Registrar órgão emissor, titular, validade e arquivo aplicável.
+
+## Diário de execução
+
+| Registro | Escopo e ambiente | O que foi feito e como foi verificado | Erro, correção ou pendência |
+| --- | --- | --- | --- |
+| H1 · 11/12/2026 | 1.001–1.004 · Produção | PNCP paginado com autenticação, persistência e cron; primeira execução confirmada pelo domínio oficial com 1.121 registros. Commits 90a269f e d200d2b. | HTTP 429 exigiu espaçamento e retentativa; timeout de 105 s em produção levou ao ajuste de região e duração. |
+| H2 · 11/12/2026 | 1.005–1.006 · Supabase | Migração 0019 iniciou 1.121 versões. Reaplicar a mesma coleta manteve a contagem, verificada por asserção. Commit 0630139. | O período anterior à primeira observação não está disponível nesta trilha. |
+| H3 · 11/12/2026 | 1.007–1.013 · Produção | Migração 0020. Compras: 603 linhas em 19 páginas. TCE: 5.134 em 11 páginas. Conferidas 1.711 repetições idênticas na segunda leitura do TCE. Catálogo identificou 246 correspondências por controle PNCP. Commit 6a65493. | A consulta exploratória de 455 registros foi de dispensas (código 6); a descrição anterior de pregão foi corrigida. Os testes de concorrência e falha induzida continuam abertos. |
+| H4 · 11/12/2026 | 1.001, consulta e permissões · Supabase e Vercel | Consulta como usuário autenticado sem perfil autorizado retornou zero registros; repetição da rotina diária reconheceu cargas existentes. | Ainda falta testar a matriz completa de perfis, inclusive escrita. |
+| H5 · 11/12/2026 | Fase 2, indicadores e catálogo · Produção | Migração 0021. Comparados 28 resultados do dashboard com consultas equivalentes do catálogo; zero divergências sobre 4.894 registros. TypeScript e ESLint aprovados. Commit e214fc6. | O gráfico geográfico usa a localidade informada pela fonte. Indicadores comerciais dependem do vínculo com a participação da Tyron. |
+| H6 · 11/12/2026 | Cobertura territorial · Pesquisa | Confirmada unidade em Brasília e execução no Palácio Gustavo Capanema, no Rio, a partir do objeto do contrato oficial. [Contrato no PNCP](https://pncp.gov.br/app/contratos/01264142000129/2026/40) | Busca nacional por texto no Compras.gov.br retornou HTTP 504. O exemplo orienta o teste; a incorporação automática continua aberta. |
+| H7 · 11/12/2026 | Organização do projeto · Repositório | Especificação desdobrada nas cinco fases; itens concluídos associados às evidências anteriores; protocolo de retomada incluído em AGENTS.md. | Próximo item 1.014. |
+
+**Modelo para a próxima entrada:** data e ID · estado · alteração/ambiente · teste e resultado · erro e tratamento (ou nenhum observado) · limitação/bloqueio · próximo ID e justificativa.
