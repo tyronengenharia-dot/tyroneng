@@ -111,7 +111,7 @@ export default function MonitoramentoPage() {
         </header>
 
         <section aria-label="Filtros" className="grid gap-4 rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:grid-cols-2">
-          <label className="space-y-1 text-sm">Municípios
+          <label className="space-y-1 text-sm">Municípios da unidade compradora
             <input className={campo} placeholder="Separe por vírgulas" value={filtros.cidade}
               onChange={e => alterarFiltro('cidade', e.target.value)} />
           </label>
@@ -148,7 +148,7 @@ export default function MonitoramentoPage() {
         <ul className="space-y-3">
           {resultados.map(item => (
             <li key={item.id} className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-              <p className="text-xs text-zinc-400">{item.municipio} · {item.orgao} · {item.modalidade}</p>
+              <p className="text-xs text-zinc-400">Unidade compradora: {item.municipio} · {item.orgao} · {item.modalidade}</p>
               <h2 className="text-sm font-medium">{item.objeto}</h2>
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-zinc-300">
                 <span>{item.valor === null ? 'Valor indisponível' : moeda.format(item.valor)}</span>

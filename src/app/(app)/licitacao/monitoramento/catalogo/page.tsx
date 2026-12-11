@@ -50,7 +50,10 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
       <p>{catalogo.count?.toLocaleString('pt-BR')} registros encontrados</p>
       {catalogo.data?.length === 0 && <p>Nenhum registro nesta página.</p>}
       <ul className="space-y-3">{catalogo.data?.slice(0,tamanho).map(item => <li key={item.chave} className="space-y-2 rounded border border-zinc-800 p-4">
-        <p className="text-sm text-zinc-400">{item.fontes.join(' · ')} · Localidade da fonte: {item.dados.municipio} · {item.dados.modalidade}</p>
+        <p className="text-sm text-zinc-400">{item.fontes.join(' · ')} · {item.dados.modalidade}</p>
+        {item.municipio_unidade && <p className="text-sm">Município da unidade compradora: {item.municipio_unidade}</p>}
+        {item.ente_informante && <p className="text-sm">Ente informante (TCE-RJ): {item.ente_informante}</p>}
+        <p className="text-sm">Município de execução: {item.municipios_execucao?.join(', ') || 'A confirmar'}</p>
         <p>{item.dados.objeto}</p><p className="text-sm">{item.dados.orgao}</p>
         <a className={link} href={item.dados.link} target="_blank" rel="noreferrer">Consultar fonte oficial ↗</a>
       </li>)}</ul>
