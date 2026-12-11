@@ -2,13 +2,13 @@
 
 ## Ponto de retomada — 11/12/2026
 
-**Próxima ação: 1.018 — registrar localização incerta e permitir confirmação humana com autoria.** Validar permissões, registro do responsável e trilha de revisão.
+**Próxima ação: 1.019 — testar a busca nacional por obras executadas no RJ.** Usar lotes pequenos, janela delimitada e tempo máximo por requisição; registrar duração, cobertura, amostra e eventuais falhas.
 
-**Entrega desta rodada:** item 1.017 concluído no catálogo de produção. Evidência e testes registrados em H11.
+**Entrega desta rodada:** item 1.018 publicado no catálogo. Testes e limites registrados em H12.
 
 | Fase | Itens entregues | Itens abertos |
 | --- | ---: | ---: |
-| 1. Dados, integrações e monitoramento | 17 | 36 |
+| 1. Dados, integrações e monitoramento | 18 | 35 |
 | 2. Dashboard, oportunidades e participação | 9 | 95 |
 | 3. Inteligência documental e aderência | 0 | 32 |
 | 4. Inteligência comercial e viabilidade | 0 | 25 |
@@ -57,7 +57,7 @@
 - [x] **1.015** Associar cada município à divisão regional adotada e documentar a referência.
 - [x] **1.016** Separar município da unidade, ente informante e município de execução no modelo.
 - [x] **1.017** Guardar múltiplos locais por certame com trecho, documento, página ou item e data de verificação.
-- [ ] **1.018** Registrar localização incerta e permitir confirmação humana com autoria.
+- [x] **1.018** Registrar localização incerta e permitir confirmação humana com autoria.
 - [ ] **1.019** Testar estratégia nacional em lotes pequenos com janela e tempo limite.
 - [ ] **1.020** Validar uma contratação de unidade externa ao RJ com execução documentada no estado.
 - [ ] **1.021** Incluir o caso validado no catálogo e nos filtros de execução.
@@ -368,5 +368,6 @@
 | H9 · 11/12/2026 | 1.015 · Supabase de produção | Migração 0023. Adotada a [Divisão Regional do Brasil de 2017](https://www.ibge.gov.br/geociencias/organizacao-do-territorio/estrutura-territorial/15778-divisoes-regionais-do-brasil.html). Cada município referencia uma região imediata e, por ela, uma região intermediária. Nas duas aplicações, os 92 vínculos, códigos e nomes coincidiram com a API do IBGE: 14 regiões imediatas e 5 intermediárias. | Nenhum erro observado. Próximo: 1.016, distinguir local da unidade, ente informante e execução. |
 | H10 · 11/12/2026 | 1.016 · Supabase e site de produção | Migração 0024 e commit 04025fc. Conferidos 4.894 certames: 1.478 com município da unidade e 3.416 com ente informante. Nenhum vínculo de execução presumido. Teste com dois municípios para uma versão passou e foi revertido. TypeScript, ESLint e deploy aprovados. | Corrigidos um parêntese na consulta de conferência e uma linha em branco na migração. Próximo: 1.017, guardar evidência documental de cada local. |
 | H11 · 11/12/2026 | 1.017 · Supabase e site de produção | Migração 0025 e commit 930b7d8. Conferidos documento, trecho, data, página 2, item 3.1 e SHA-256 do edital 003/2026 de Paty do Alferes. Uma comprovação real em 4.894 certames. Testes revertidos validaram dois locais, rejeição sem página ou item e retirada da evidência antiga após troca de versão. TypeScript, ESLint e deploy aprovados. | Nenhum erro funcional observado. Próximo: 1.018, revisão humana com autoria. |
+| H12 · 11/12/2026 | 1.018 · Supabase e catálogo de produção | Migração 0026, commit c3481b5. Perfis admin e gestor podem indicar, confirmar com evidência ou descartar com justificativa. Histórico por versão com autores e datas. No banco, transação revertida verificou autoria, duplicata, decisão repetida, versão superada, prova obrigatória, descarte e bloqueio sem perfil. TypeScript, ESLint e deploy aprovados. Rota sem sessão redirecionou ao login. | Nenhum erro observado. A submissão autenticada foi testada pelas funções do banco; a interação visual com uma conta da equipe não foi verificada. Próximo: 1.019, busca nacional delimitada. |
 
 **Modelo para a próxima entrada:** data e ID · estado · alteração/ambiente · teste e resultado · erro e tratamento (ou nenhum observado) · limitação/bloqueio · próximo ID e justificativa.
