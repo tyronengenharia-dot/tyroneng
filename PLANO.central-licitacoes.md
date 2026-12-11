@@ -25,10 +25,17 @@ A migração 0019 preserva a primeira observação e as alterações dos campos 
 ## Validação inicial de fontes
 
 - PNCP já tem coleta diária em produção. O histórico introduzido guarda os campos usados pelo monitor. A coleta de documentos e eventos oficiais é uma entrega adicional.
-- Compras.gov.br retornou 455 registros em 46 páginas na consulta de pregão eletrônico entre 1 e 10 de dezembro de 2026 com UF RJ. A API exige modalidade e intervalo de publicação. Essa amostra pode incluir compras também publicadas no PNCP. [Documentação oficial](https://dadosabertos.compras.gov.br/swagger-ui/index.html)
+- Compras.gov.br retornou 455 registros em 46 páginas na consulta de dispensas (código 6 do Compras.gov.br) entre 1 e 10 de dezembro de 2026 com UF RJ. A API exige modalidade e intervalo de publicação. Essa amostra pode incluir compras também publicadas no PNCP. [Documentação oficial](https://dadosabertos.compras.gov.br/swagger-ui/index.html)
 - TCE-RJ retornou registros com ente, unidade, processo, número do edital, publicação, homologação, objeto e valor. Uma resposta de amostra trouxe registros históricos mesmo com parâmetro de limite. Validar a paginação e particionamento efetivamente aceitos antes de agendar cargas. A cobertura municipal do Tribunal exclui a capital. [API oficial](https://dados.tcerj.tc.br/api/v1/docs) · [Jurisdição](https://www.tcerj.tc.br/portalnovo/pagina/portal_de_dados_do_tce_rj)
 - TCM-RJ, SIGA-RJ, diários, portais municipais e privados ainda exigem validação de acesso, granularidade e cobertura. A capital deve ter verificação própria também quando houver editais dela no PNCP.
 
 ## Ordem de liberação
 
 Entregar primeiro ingestão com evidência por registro, histórico, identidade e recuperação de falhas. Em seguida, abrir dashboard e CRM usando as mesmas consultas e chaves. Introduzir análise documental após estabelecer versionamento dos anexos e permissões. Aprovar cada fase com uma amostra de licitações reais, inclusive fontes sobrepostas, orçamento sigiloso, alteração de prazo e dados ausentes.
+## Entrega dos coletores complementares em 11/12/2026
+
+O catálogo em /licitacao/monitoramento/catalogo permite consultar registros históricos e atuais por objeto e fonte, paginar os resultados e acessar a fonte oficial. O registro de execuções mostra páginas, linhas lidas, conclusão e erro. A rotina complementar tem agendamento diário às 11h UTC. Cada página confirma versões e cursor na mesma transação. Uma execução interrompida retoma o cursor persistido na próxima chamada.
+
+Compras.gov.br consulta uma janela móvel de sete dias de publicação, por UF da unidade e pelos códigos configurados no coletor. O TCE-RJ percorre o exercício corrente por deslocamento. Abrangência histórica de anos anteriores, cadastro configurável de modalidades e cobertura por local de execução continuam pendentes. O catálogo reúne PNCP e Compras.gov.br pelo controle oficial quando presente. O TCE-RJ conserva seu identificador próprio e o link para a página de dados de onde veio o registro.
+
+Na primeira carga complementar, o Compras.gov.br entregou 603 linhas em 19 páginas e o TCE-RJ entregou 5.134 em 11 páginas. A consulta ao catálogo identificou 246 certames com mais de uma fonte. Os totais incluem diferentes modalidades, objetos e situações.

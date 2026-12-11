@@ -1,0 +1,49 @@
+import Link from 'next/link'
+import { createSupabaseServer } from '@/lib/supabaseServer'
+
+const tamanho = 25
+const link = 'text-blue-300 hover:underline'
+type Consulta = { pagina?: string; fonte?: string; busca?: string }
+
+export default async function Catalogo({ searchParams }: { searchParams: Promise<Consulta> }) {
+  const params = await searchParams
+  const pagina = Math.max(1, Math.min(100000, Number.parseInt(params.pagina ?? '1') || 1))
+  const busca = (params.busca ?? '').trim().slice(0,160)
+  const fontes = ['PNCP','Compras.gov.br','TCE-RJ']
+  const fonte = fontes.includes(params.fonte ?? '') ? params.fonte! : ''
+  const db = await createSupabaseServer()
+  let consulta = db.from('licitacao_catalogo').select('*').order('atualizada',{ascending:false}).order('chave')
+  if (busca) consulta = consulta.ilike('dados->>objeto',`%${busca}%`)
+  if (fonte) consulta = consulta.contains('fontes',[fonte])
+  const [catalogo, historico] = await Promise.all([
+    consulta.range((pagina-1)*tamanho,pagina*tamanho),
+    db.from('licitacao_coletas').select('id,fonte,referencia,lidos,paginas,erro,concluida').order('id',{ascending:false}).limit(10),
+  ])
+  const destino = (numero: number) => '?' + new URLSearchParams({ busca, fonte, pagina: String(numero) })
+  return <main className="min-h-screen space-y-5 bg-black p-6 text-zinc-100">
+    <Link className={link} href="/licitacao/monitoramento">← Monitoramento</Link>
+    <h1 className="text-2xl font-semibold">Catálogo de licitações</h1>
+    <details className="rounded border border-zinc-700 p-3"><summary>Execuções de Compras.gov.br e TCE-RJ</summary>
+      {historico.error && <p>Falha ao consultar as execuções.</p>}
+      {historico.data?.length === 0 && <p>Aguardando a primeira execução.</p>}
+      {historico.data?.map(r => <p key={r.id} className="mt-2 text-sm">{r.referencia} · {r.fonte} · {r.lidos} registros lidos em {r.paginas} páginas · {r.concluida ? 'Concluída' : r.erro || 'Em processamento'}</p>)}
+    </details>
+    <form className="flex flex-wrap items-end gap-3">
+      <label>Objeto<input name="busca" defaultValue={busca} maxLength={160} className="block rounded bg-zinc-800 px-3 py-2" /></label>
+      <label>Fonte<select name="fonte" defaultValue={fonte} className="block rounded bg-zinc-800 px-3 py-2">
+        <option value="">Todas</option>{fontes.map(item => <option key={item}>{item}</option>)}
+      </select></label><button className="rounded bg-blue-700 px-4 py-2">Pesquisar</button>
+    </form>
+    {catalogo.error ? <p role="alert">Falha ao consultar o catálogo.</p> : <>
+      {catalogo.data?.length === 0 && <p>Nenhum registro nesta página.</p>}
+      <ul className="space-y-3">{catalogo.data?.slice(0,tamanho).map(item => <li key={item.chave} className="space-y-2 rounded border border-zinc-800 p-4">
+        <p className="text-sm text-zinc-400">{item.fontes.join(' · ')} · {item.dados.municipio} · {item.dados.modalidade}</p>
+        <p>{item.dados.objeto}</p><p className="text-sm">{item.dados.orgao}</p>
+        <a className={link} href={item.dados.link} target="_blank" rel="noreferrer">Consultar fonte oficial ↗</a>
+      </li>)}</ul>
+      <nav className="flex gap-4">{pagina>1 && <Link className={link} href={destino(pagina-1)}>Anterior</Link>}
+        Página {pagina}{(catalogo.data?.length ?? 0)>tamanho && <Link className={link} href={destino(pagina+1)}>Próxima</Link>}</nav>
+    </>}
+  </main>
+}
+
