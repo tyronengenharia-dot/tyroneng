@@ -82,7 +82,7 @@ export async function coletarPncp(agora = new Date()): Promise<ColetaPncp> {
   const dataLimite = new Date(agora.getTime() + 90 * 86_400_000)
   const dataFinal = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' })
     .format(dataLimite).replaceAll('-', '')
-  const signal = AbortSignal.timeout(105_000)
+  const signal = AbortSignal.timeout(275_000)
   const primeira = await consultarPagina(dataFinal, 1, signal)
   const oportunidades = new Map<string, Oportunidade>()
 

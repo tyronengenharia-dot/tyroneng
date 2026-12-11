@@ -2,7 +2,8 @@ import { createClient } from '@supabase/supabase-js'
 import { coletarPncp } from '@/lib/pncp'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 
-export const maxDuration = 120
+export const maxDuration = 300
+export const preferredRegion = 'gru1'
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET
