@@ -23,14 +23,14 @@ const CAMINHOS_ANTIGOS = new Set([
   'propostas', 'referencias', 'relatorios', 'servicos',
 ])
 
-// Páginas do site público (brief 6.1). `/obras/<uuid>` NÃO é do site: é link
-// antigo do admin e continua redirecionando.
-// TODO Fase 2: incluir '/obras' quando a página de portfólio existir (até lá,
-// `/obras` segue indo para /admin/obras, como antes).
+// Páginas do site público (brief 6.1). `/obras` é o portfólio (2.06); mas
+// `/obras/<uuid>` e `/obras/nova` NÃO são do site: são links antigos do admin e
+// continuam redirecionando.
 const ROTAS_SITE = [
-  '/como-funciona', '/arquitetura', '/reformas', '/construcao',
+  '/como-funciona', '/obras', '/arquitetura', '/reformas', '/construcao',
   '/comercial', '/sobre', '/contato', '/privacidade',
 ]
+const OBRAS_DO_ADMIN = new Set(['nova'])
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const PAPEIS_EQUIPE = ['admin', 'gestor', 'funcionario']
 
@@ -99,7 +99,7 @@ export async function proxy(request: NextRequest) {
   const primeiro = segmentos[1] ?? ''
 
   // Links antigos de obra do admin (/obras/<uuid>/...) → /admin/obras/<uuid>/...
-  if (primeiro === 'obras' && UUID.test(segmentos[2] ?? '')) {
+  if (primeiro === 'obras' && (UUID.test(segmentos[2] ?? '') || OBRAS_DO_ADMIN.has(segmentos[2] ?? ''))) {
     return NextResponse.redirect(new URL(`${ADMIN}${pathname}${search}`, request.url), 307)
   }
 
@@ -114,6 +114,8 @@ export async function proxy(request: NextRequest) {
 
     // Para os demais, o comportamento de antes do site.
     if (pathname === '/') return NextResponse.redirect(new URL(ADMIN, request.url), 307)
+    // `/obras` continua levando ao admin, como antes do site; páginas de case dão 404
+    if (pathname === '/obras') return NextResponse.redirect(new URL(`${ADMIN}/obras${search}`, request.url), 307)
     return NextResponse.rewrite(new URL('/_site-desligado', request.url), { status: 404 })
   }
 

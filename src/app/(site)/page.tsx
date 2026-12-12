@@ -10,7 +10,7 @@ import { Contador } from '@/components/site/Contador'
 import { FotoFundo } from '@/components/site/FotoFundo'
 import { ObraAberta } from '@/components/site/ObraAberta'
 import { Parceiros } from '@/components/site/Parceiros'
-import { Pendente, Valor } from '@/components/site/Pendente'
+import { Valor } from '@/components/site/Pendente'
 import { TextoQueAcende } from '@/components/site/TextoQueAcende'
 import { CASES, DEPOIMENTOS } from '@/content/cases'
 import { EMPRESA } from '@/content/empresa'
@@ -51,7 +51,7 @@ export default function Home() {
         </div>
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(180deg,rgba(13,14,16,0.55)_0%,rgba(13,14,16,0.1)_35%,rgba(13,14,16,0.75)_100%)]"
+          className="absolute inset-0 bg-[linear-gradient(180deg,rgba(13,14,16,0.6)_0%,rgba(13,14,16,0.15)_24%,rgba(13,14,16,0.5)_40%,rgba(13,14,16,0.58)_58%,rgba(13,14,16,0.88)_100%),linear-gradient(90deg,rgba(13,14,16,0.55)_0%,rgba(13,14,16,0.2)_55%,rgba(13,14,16,0)_100%)]"
         />
         <Container className="relative flex h-full flex-col justify-end pb-28 md:pb-14">
           <p className="aparecer sobrelinha text-texto-escuro-3">Engenharia e arquitetura · alto padrão</p>
@@ -278,8 +278,8 @@ export default function Home() {
               data-revelar
               className="group mt-20 block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-papel md:mt-28"
             >
-              <div className="relative flex aspect-[4/5] items-center justify-center overflow-hidden bg-grafite-2 p-4 text-center sm:aspect-[16/9]">
-                <Pendente>foto profissional da obra entregue, horizontal</Pendente>
+              <div className="relative aspect-[4/5] overflow-hidden bg-grafite-2 sm:aspect-[16/9]">
+                <FotoFundo foto={magari.foto} veu="nenhum" sizes="(min-width: 1280px) 1200px, 100vw" />
               </div>
               <div className="mt-8 grid gap-8 md:grid-cols-[1fr_auto] md:items-end">
                 <div>
@@ -306,7 +306,14 @@ export default function Home() {
                       ),
                     },
                     { t: 'Aditivos', v: <Valor v={magari.aditivosPct} /> },
-                    { t: 'Área', v: <Valor v={magari.areaM2} /> },
+                    {
+                      t: 'Área',
+                      v: (
+                        <>
+                          <Valor v={magari.areaM2} /> m²
+                        </>
+                      ),
+                    },
                   ].map(d => (
                     <div key={d.t}>
                       <dt className="sobrelinha text-[10px] text-texto-escuro-2">{d.t}</dt>

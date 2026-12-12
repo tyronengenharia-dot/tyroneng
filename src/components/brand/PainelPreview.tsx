@@ -11,11 +11,13 @@ export type EtapaPreview = {
 }
 export type KpiPreview = { label: string; valor: string }
 /** Parte do painel em destaque (as outras ficam esmaecidas) — usado no site para contar o painel por capítulos */
-export type RegiaoPainel = 'avanco' | 'financeiro' | 'cronograma' | 'diario' | 'documentos'
+export type RegiaoPainel = 'avanco' | 'financeiro' | 'cronograma' | 'diario' | 'documentos' | 'decisao'
 
 export type PainelPreviewProps = {
   /** true no site público e na demonstração: mostra "EXEMPLO" */
   exemplo?: boolean
+  /** texto do rótulo quando `exemplo` (padrão: "Painel do cliente · exemplo") */
+  rotuloExemplo?: string
   /** sombra profunda + contorno sutil — só no hero (revisão de 11/12/2026; antes, sombra laranja) */
   destaque?: boolean
   atualizadoEm: string
@@ -33,6 +35,8 @@ export type PainelPreviewProps = {
     thumbAlt?: string
   }
   documentos?: string[]
+  /** "Aguardando sua decisão" (brief 8.4): alteração com impacto em custo e prazo */
+  decisao?: { titulo: string; impacto: string }
   foco?: RegiaoPainel[]
   className?: string
 }
@@ -56,7 +60,7 @@ export function PainelPreview(p: PainelPreviewProps) {
       )}
     >
       <div className="flex flex-wrap justify-between gap-2 font-mono text-xs uppercase tracking-[0.08em] text-texto-escuro-2">
-        <span>{p.exemplo ? 'Painel do cliente · exemplo' : 'Painel do cliente'}</span>
+        <span>{p.exemplo ? (p.rotuloExemplo ?? 'Painel do cliente · exemplo') : 'Painel do cliente'}</span>
         <span>Atualizado {p.atualizadoEm}</span>
       </div>
 
@@ -164,6 +168,25 @@ export function PainelPreview(p: PainelPreviewProps) {
           ))}
         </ul>
       ) : null}
+
+      {p.decisao && (
+        <div className={cn('mt-5 border-l-2 border-sinal bg-grafite-2 px-4 py-3.5', realce('decisao'))}>
+          <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-texto-escuro-2">
+            Aguardando sua decisão
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div>
+              <div className="text-sm font-semibold">{p.decisao.titulo}</div>
+              <div className="mt-0.5 font-mono text-xs text-areia">{p.decisao.impacto}</div>
+            </div>
+            {/* ilustração: no portal real são botões com confirmação */}
+            <div aria-hidden="true" className="flex gap-2 font-mono text-xs">
+              <span className="border border-aco px-2.5 py-1.5 text-areia">Recusar</span>
+              <span className="bg-papel px-2.5 py-1.5 text-grafite">Aprovar</span>
+            </div>
+          </div>
+        </div>
+      )}
     </figure>
   )
 }

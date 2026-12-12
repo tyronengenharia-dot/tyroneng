@@ -15,7 +15,7 @@ function ativo(pathname: string, href: string) {
 
 // Páginas que abrem com foto escura em tela cheia: o cabeçalho começa
 // transparente, com logo branco, e fica sólido ao rolar.
-const COM_FOTO_NO_TOPO = new Set(['/'])
+const comFotoNoTopo = (p: string) => p === '/' || /^\/obras\/[^/]+$/.test(p)
 
 const ITENS = [
   ...MENU.flatMap(item => ('filhos' in item ? item.filhos : [item])),
@@ -90,7 +90,7 @@ export function SiteHeader() {
     }
   }, [aberto])
 
-  const escuro = COM_FOTO_NO_TOPO.has(pathname) && !rolou
+  const escuro = comFotoNoTopo(pathname) && !rolou
   const foco = escuro
     ? 'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-papel'
     : 'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-grafite'

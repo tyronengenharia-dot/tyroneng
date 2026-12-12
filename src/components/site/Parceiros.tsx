@@ -1,8 +1,14 @@
 import Image from 'next/image'
 import { LinhaDeCota } from '@/components/brand/LinhaDeCota'
 import { Section } from '@/components/brand/Section'
-import { PARCEIROS, ROTULO_CATEGORIA, type CategoriaParceiro, type Parceiro } from '@/content/parceiros'
-import { Pendente } from './Pendente'
+import {
+  AVISO_PARCEIROS,
+  PARCEIROS,
+  ROTULO_CATEGORIA,
+  type CategoriaParceiro,
+  type Parceiro,
+} from '@/content/parceiros'
+import { Valor } from './Pendente'
 
 function Marca({ p }: { p: Parceiro }) {
   const conteudo = p.logo ? (
@@ -36,6 +42,9 @@ export function Parceiros() {
     .map(c => ({ c, itens: PARCEIROS.filter(p => p.categoria === c) }))
     .filter(g => g.itens.length > 0)
 
+  // lista vazia e sem aviso: a seção não aparece
+  if (categorias.length === 0 && !AVISO_PARCEIROS) return null
+
   return (
     <Section aria-labelledby="titulo-parceiros" className="border-b border-concreto py-24 md:py-36">
       <div data-revelar className="mx-auto max-w-[40em] text-center">
@@ -50,7 +59,7 @@ export function Parceiros() {
 
       {categorias.length === 0 ? (
         <div className="mt-14 border border-dashed border-cinza p-8 text-center">
-          <Pendente>lista de parceiros, fornecedores e marcas, com logos</Pendente>
+          {AVISO_PARCEIROS && <Valor v={AVISO_PARCEIROS} />}
         </div>
       ) : (
         <div className="mt-16 space-y-12">

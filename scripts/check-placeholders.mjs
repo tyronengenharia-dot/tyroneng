@@ -13,8 +13,15 @@ import { fileURLToPath } from 'node:url'
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const pastas = ['src/app/(site)', 'src/components/site', 'src/content']
-const ignorar = new Set(['src/content/pendente.ts', 'src/components/site/Pendente.tsx'])
-const padrao = /PENDENTE\(\s*['"`]([^'"`]+)|<Pendente>([^<]*)</g
+// Ignorados: as definições dos marcadores e o componente que só desenha o marcador
+// de um dado que vem de src/content (o dado em si é contado lá).
+const ignorar = new Set([
+  'src/content/pendente.ts',
+  'src/components/site/Pendente.tsx',
+  'src/components/site/FotoFundo.tsx',
+])
+// REFERENCIA( marca foto que não é obra da Tyron (src/content/fotos.ts)
+const padrao = /(?:PENDENTE|REFERENCIA)\(\s*['"`]([^'"`]+)|<Pendente>([^<]*)</g
 
 function arquivos(dir) {
   const abs = path.join(raiz, dir)
@@ -28,10 +35,12 @@ function arquivos(dir) {
 
 const achados = []
 for (const rel of pastas.flatMap(arquivos)) {
-  const linhas = fs.readFileSync(path.join(raiz, rel), 'utf8').split(/\r?\n/)
-  linhas.forEach((linha, i) => {
-    for (const m of linha.matchAll(padrao)) achados.push(`${rel}:${i + 1}  [${(m[1] ?? m[2]).trim()}]`)
-  })
+  // Lê o arquivo inteiro: o formatador pode quebrar `PENDENTE(` e o texto em linhas diferentes.
+  const texto = fs.readFileSync(path.join(raiz, rel), 'utf8')
+  for (const m of texto.matchAll(padrao)) {
+    const linha = texto.slice(0, m.index).split('\n').length
+    achados.push(`${rel}:${linha}  [${(m[1] ?? m[2]).trim().replace(/\s+/g, ' ')}]`)
+  }
 }
 
 const ligado = process.env.SITE_PUBLICO === '1'

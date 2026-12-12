@@ -73,12 +73,13 @@ function Escolha({
   )
 }
 
-export function FormularioOrcamento() {
+/** `tipoInicial`: tipo de obra já marcado quando o cliente vem de uma página de serviço (`/contato?tipo=…`). */
+export function FormularioOrcamento({ tipoInicial }: { tipoInicial?: string } = {}) {
   const [estado, acao, enviando] = useActionState<EstadoOrcamento, FormData>(enviarOrcamento, {})
   const origemRef = useRef<HTMLInputElement>(null)
   const abertoRef = useRef<HTMLInputElement>(null)
   const erros = estado.erros ?? {}
-  const v = estado.valores ?? {}
+  const v = estado.valores ?? (tipoInicial ? { tipo_obra: tipoInicial } : {})
 
   // Preenche os campos ocultos direto no DOM (não é estado de tela).
   useEffect(() => {

@@ -5,7 +5,7 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 ## Ponto de retomada — 11/12/2026
 
 **Fases 1 e 1.5 (exceto 1.5.02b/1.5.03) prontas; 0027/0028 aplicadas.** O Rodrigo vai commitar e juntar a branch na `main` por conta própria. Até isso, produção (`main` em `f7b7e20`) segue com `/propostas` e `/acervotecnico` quebrados (código antigo × banco fechado).
-**Fase 2 em andamento:** layout, home, `/contato`, `/privacidade`, `/admin/leads` e parceiros prontos, atrás da chave `SITE_PUBLICO`. Formulário testado ponta a ponta (grava + e-mail). **Falta o Rodrigo:** aplicar `0030_leads_guarda.sql`; ativar o CallMeBot e pôr `CALLMEBOT_TELEFONE`/`CALLMEBOT_APIKEY`; conferir na Vercel as mesmas variáveis do `.env.local` (formato `NOME=valor`, sem `;`). `0030` aplicada. **Direção visual revisada (2.04c)** a pedido do Rodrigo ("site antigo é mais sofisticado"): home, header, rodapé, contato no novo estilo; aguarda OK dele e 3 fotos de obra (`src/content/fotos.ts`). **2ª revisão (2.04d)**: home "editorial" que se revela ao rolar. Versões anteriores fora do git: `scratchpad/versao-A` e `versao-B`. **Próximo ID: 2.05** (`/como-funciona`), já no estilo novo.
+**Fase 2 em andamento:** layout, home, `/contato`, `/privacidade`, `/admin/leads` e parceiros prontos, atrás da chave `SITE_PUBLICO`. Formulário testado ponta a ponta (grava + e-mail). **Falta o Rodrigo:** aplicar `0030_leads_guarda.sql`; ativar o CallMeBot e pôr `CALLMEBOT_TELEFONE`/`CALLMEBOT_APIKEY`; conferir na Vercel as mesmas variáveis do `.env.local` (formato `NOME=valor`, sem `;`). `0030` aplicada. **Direção visual revisada (2.04c)** a pedido do Rodrigo ("site antigo é mais sofisticado"): home, header, rodapé, contato no novo estilo; aguarda OK dele e 3 fotos de obra (`src/content/fotos.ts`). **2ª revisão (2.04d)**: home "editorial" que se revela ao rolar. Versões anteriores fora do git: `scratchpad/versao-A` e `versao-B`. 2.05 `/como-funciona` e 2.06 `/obras` + case pronto. 2.07 páginas de serviço prontas (falta só conferir o topo na prévia). **Próximo ID: 2.08** (`/sobre`). **Decisão pendente do Rodrigo:** arquiteto(a) responsável com CAU (e registro da Tyron no CAU) para vender arquitetura.
 
 ## Decisões tomadas
 
@@ -36,6 +36,7 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 | 11/12/2026 | Logo do site: PNGs transparentes (preto e branco) recortados de `public/logofundobranco.jpg`, sem redesenho, em `public/brand/`. Trocar pelos vetores oficiais quando chegarem. |
 | 11/12/2026 | Nome do painel: **Obra Aberta**. Logo do guindaste mantido sem alteração. |
 | 11/12/2026 | 2ª revisão ("minimalista, diferencial, que dê curiosidade e prenda"): abertura só com o título; cabeçalho mínimo (logo · Pedir orçamento · Menu) que some ao rolar para baixo; menu em tela cheia; manifesto que acende palavra por palavra; o painel contado em 4 capítulos com o painel parado e a parte da vez em destaque; riscos "riscados" por uma linha laranja; método numa linha de cota que se desenha; itálico fino em palavras de destaque; grão de filme nos fundos escuros. Tudo respeita "reduzir movimento" e funciona sem JS. |
+| 11/12/2026 | As fotos da capa (living) e do detalhe (porta + travertino) são **referências**, não obra da Tyron. Ficam só na prévia, marcadas com `REFERENCIA(` em `src/content/fotos.ts`; o build com `SITE_PUBLICO=1` falha enquanto houver uma. Antes de ligar: fotos reais de obra entregue nesse mesmo clima. |
 | 11/12/2026 | Direção visual "mais sofisticada" (amigos preferiram o site antigo): o site mantém a estrutura útil (painel, método, números, formulário) e adota a linguagem do antigo: foto escura em tela cheia no topo, títulos finos (Archivo 300), rótulos em caixa alta espaçada, mais respiro, laranja só em detalhes (traços, ícones, sublinhado do menu), botões grafite/papel de cantos retos, entrada suave das seções (respeita "reduzir movimento"). Foto profissional de obra passa a ser requisito para ligar o site. |
 
 ## Decisões pendentes (perguntar antes da parte afetada)
@@ -92,17 +93,18 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 - [x] **2.04b** Seção de parceiros na home (aguarda a lista).
 - [x] **2.04c** Revisão visual (home, header transparente sobre a foto, rodapé, botões, `LinhaDeCota`, formulário). Vagas de foto em `src/content/fotos.ts` (hero, projeto e obra, painel) com pendência visível.
 - [x] **2.04d** 2ª revisão da home (`ObraAberta`, `TextoQueAcende`, `Contador`, menu em tela cheia, `PainelPreview` com `foco`). Archivo itálico carregado.
-- [ ] **2.05** `/como-funciona` (método + `#painel` demo + FAQ).
-- [ ] **2.06** `/obras` (portfólio) + `/obras/[slug]` (template de case) — aí incluir `/obras` em `ROTAS_SITE` no proxy.
-- [ ] **2.07** `/arquitetura`, `/reformas`, `/construcao`, `/comercial`.
+- [x] **2.05** `/como-funciona`: método (4 etapas com "o que você recebe"), `#painel` demo interativa (`DemoPainel`, abas WAI-ARIA, rótulo "Obra de demonstração · dados fictícios", bloco "Aguardando sua decisão" novo no `PainelPreview`), contrato e pagamentos (Contratado · Pago · Aditivos), FAQ em `<details>` + JSON-LD `FAQPage`.
+- [x] **2.06** `/obras` (portfólio com filtro Residencial · Comercial · Arquitetura) + `/obras/[slug]` (template do brief 6.5: capa, ficha técnica, desafio, solução, galeria antes/durante/depois, números, depoimento opcional, CTA). `/obras` incluída em `ROTAS_SITE`; `/obras/<uuid>` e `/obras/nova` seguem para o admin.
+- [x] **2.07** `/arquitetura`, `/reformas`, `/construcao`, `/comercial`: modelo único `PaginaServico` + conteúdo em `src/content/servicos.ts`.
 - [ ] **2.08** `/sobre` (`/privacidade` já feita em 2.04).
 - [ ] **2.09** SEO: `sitemap.ts`, `robots.ts`, OG por página (`next/og`), redirect `/home` → `/`, favicon.
 - [ ] **2.10** Auditoria: Lighthouse mobile (LCP < 2,5 s, CLS < 0,1), teclado, contraste, zero pendências → ligar `SITE_PUBLICO` só com OK do Rodrigo.
 
-**Conteúdo que só o Rodrigo tem (bloqueia ligar o site):** 3 fotos profissionais de obra entregue para a home (topo horizontal ≥ 2400 px; vertical de detalhe/acabamento; obra em andamento organizada); Magari Cucina (lista abaixo); lista de parceiros com logos; vetores oficiais do logo (os PNGs atuais vêm do JPG). Depoimentos: opcionais.
+**Conteúdo que só o Rodrigo tem (bloqueia ligar o site):** 3 fotos profissionais de obra entregue para a home, substituindo as 2 referências atuais (topo horizontal ≥ 2400 px; vertical de detalhe/acabamento; obra em andamento organizada); Magari Cucina (lista abaixo); lista de parceiros com logos; vetores oficiais do logo (os PNGs atuais vêm do JPG). Depoimentos: opcionais.
 
 **Magari Cucina — o que mandar:**
-1. Autorização por escrito do dono (nome do restaurante, fotos, números; e depoimento, se houver).
+1. Autorização por escrito do dono (nome do restaurante, fotos, números; e depoimento, se houver). Campo `autorizacao` em `src/content/cases.ts`: enquanto for `PENDENTE`, o site não liga.
+   - Também: bairro do restaurante e uma frase de abertura do case (ex.: "restaurante de 180 m² em Icaraí, entregue para a inauguração").
 2. Números: área (m²); escopo (o que foi feito, em 1–2 linhas); data de início e de entrega; prazo previsto e realizado (semanas); aditivos em % do contratado (ou “sem aditivos”).
 3. Fotos: 8–15 da obra pronta (mínimo 2000 px no lado maior, horizontal e vertical, de dia, ambiente arrumado; salão, cozinha, fachada, detalhes de acabamento); 3–6 de antes/durante, de preferência do mesmo ângulo das finais. Fotos originais da câmera, não enviadas pelo WhatsApp (ele comprime). Por link do Google Drive ou WeTransfer.
 4. Texto (pode ser tópico solto, eu escrevo): o desafio (prazo da inauguração? obra com vizinho? instalação de cozinha industrial?), 2–3 decisões técnicas, o que saiu do plano e como foi resolvido.
@@ -182,3 +184,34 @@ Conforme seção 13 do brief (domínio, painel v1, painel v2, admin + portfólio
 - Erro meu corrigido: rodei o Prettier sem config do projeto e ele trocou aspas/ponto e vírgula em 8 arquivos do site e no `PainelPreview`; reformatado com o estilo do projeto (aspas simples, sem `;`, 120 colunas).
 - Testes: `tsc`, lint e build ok. Capturas no Chrome headless (servidor local com `SITE_PUBLICO=1`, porta 3200, encerrado) em 1440×900 e 390×844: sem rolagem horizontal, 1 H1, capítulos trocam o destaque do painel, riscos riscados, linha do método desenhada, menu em tela cheia abre. Contador e menu: teclado (Esc, foco preso, volta ao botão) implementado, não testado com leitor de tela.
 - Observação: na prévia, a faixa amarela empurra a abertura no celular; sem a faixa (site ligado) cabe.
+
+### 11/12/2026 — Fase 2 (fotos da capa e do detalhe)
+- Recebidas 2 fotos: living (2000×1126) → capa; porta ripada + travertino (1947×2000) → "Projeto e obra". Convertidas para JPEG q90 em `public/site/fotos/` (`capa-living.jpg`, `detalhe-porta-travertino.jpg`); o Next serve AVIF/WebP no tamanho de cada tela.
+- Capa é clara no centro (sofá) → véu escuro reforçado na faixa do texto. Contraste medido na captura (pior caso, p95 do fundo): título 6,7:1, rótulo pequeno 4,6:1 (antes do ajuste: 4,2:1).
+- Pendência aberta: origem/autorização das fotos (ver "Decisões pendentes" 2). Falta a foto do painel (obra em andamento).
+
+### 11/12/2026 — Fase 2 (fotos são referência)
+- Rodrigo confirmou: as 2 fotos são referências. Criado `REFERENCIA(motivo, foto)` em `fotos.ts`: na prévia aparece "[foto de referência · …]" sobre a foto; `check-placeholders` conta como pendência.
+- Erro encontrado e corrigido no `check-placeholders`: componentes que só desenham o marcador (`FotoFundo`, a seção de parceiros e o card do case na home) tinham o texto do marcador no código e seriam contados para sempre — o site nunca poderia ser ligado. Marcadores movidos para `src/content` (`cases.ts` ganhou `foto`; `parceiros.ts` ganhou `AVISO_PARCEIROS`, que vira `null` ao preencher a lista; com lista vazia e `null`, a seção some). `FotoFundo` ignorado pelo script. `CASE_RECENTE` (sem uso desde a 2ª revisão) removido.
+- Testes: `tsc`, lint, `npm run build` ok; `SITE_PUBLICO=1 check-placeholders` → sai com erro e lista 10 pendências, todas em `src/content` (Magari 6, fotos 3, parceiros 1). Prévia mostra os 2 marcadores de referência.
+
+### 11/12/2026 — Fase 2 (2.05 `/como-funciona`)
+- Fonte: brief 6.4 (método, demo, FAQ) e 8.2/8.4 (contrato, "Aguardando sua decisão"). Respostas do FAQ do brief adaptadas ao contrato por medição. "O que você recebe" só com itens já ditos no brief/home (nada inventado). Pergunta sobre a data do painel só aparece se a data não for pendente.
+- `PainelPreview`: props `rotuloExemplo` e `decisao` (região `decisao` para o foco). Demo: "Troca do porcelanato da sala · +R$ 2.300 · +2 dias" — fictício e rotulado.
+- Testes: `tsc`, lint do site e `npm run build` ok (rota estática). Capturas 1440×900 e 390×844: sem rolagem horizontal, 1 H1. Abas: seta ↓ → Cronograma, End → Aprovações, `aria-selected` correto, 5 partes esmaecidas e o bloco de decisão em destaque. JSON-LD `FAQPage` presente. Sem login, site desligado: `/como-funciona` → 404; com `SITE_PUBLICO=1` → 200.
+- Nota de teste: no Chrome sem janela, os elementos com fade de entrada às vezes saem invisíveis na captura (foto antes de a animação terminar); na prévia real a opacidade é 1.
+
+### 12/12/2026 — Fase 2 (2.06 `/obras` + case)
+- `Case` ampliado (brief 6.5): `tipo` (filtro), `autorizacao`, `bairro`, `resumo`, `escopo`, `desafio`, `solucao`, `galeria {antes, durante, depois}`, `creditoFotos?`, `depoimento?`. Magari com 12 campos `PENDENTE` (eram 6). `areaM2` guarda só o número; "m²" vem da tela (home, cartão, ficha).
+- `/obras`: título "Obra boa mostra *número.*", filtro com contagem e `aria-pressed` (tipos sem obra ficam desabilitados), cartão `CartaoCase` com ficha Prazo · Aditivos · Área; com nº ímpar de obras a primeira ocupa a largura toda.
+- `/obras/[slug]`: `generateStaticParams` + `dynamicParams = false` (slug inexistente → 404). Header transparente sobre a capa, como na home. Responsável técnico na ficha vem de `EMPRESA.engenheiro`.
+- Proxy: `/obras` no site. Site ligado: `/obras` 200, `/obras/magari-cucina` 200, `/obras/nao-existe` 404, `/obras/nova` e `/obras/<uuid>/editar` → 307 admin. Site desligado, sem login: `/obras` → 307 `/admin/obras` (como antes), case → 404. Reformatar o proxy com prettier mexia no arquivo todo; restaurado do HEAD e aplicadas só as 3 mudanças.
+- Testes: `tsc`, lint do site e build ok. Capturas 1440×900 e 390×844 sem rolagem horizontal, 1 H1. Filtro: Residencial e Arquitetura desabilitados (00), Comercial filtra e anuncia "1 obra". Correção: no bloco "Em números" os valores grandes se sobrepunham → fonte menor e quebra dentro da coluna.
+- `check-placeholders` com site ligado: 16 pendências (Magari 12, fotos 3, parceiros 1).
+
+### 12/12/2026 — Fase 2 (2.07 páginas de serviço)
+- Modelo único `PaginaServico` (abertura · o que está incluído · destaque · "Em toda obra da Tyron" · obras do tipo · outros serviços · CTA) + JSON-LD `Service`. Conteúdo só do brief (Apêndice A, 4.1–4.3, 7, 9). Destaques: arquitetura "um contrato, um cronograma, um painel"; reformas NBR 16280; construção "decisões com data"; comercial "prazo e inauguração" (com o case Magari).
+- `/contato?tipo=arquitetura|construcao|comercial` já marca o tipo de obra (valor validado contra `TIPOS_OBRA`); `/contato` passou a ser dinâmica.
+- **CAU:** quem vende arquitetura mostra o responsável com registro no CAU (brief 9). Com a arquiteta fora do site, ficou `ARQUITETO_RESPONSAVEL = PENDENTE(...)`, mostrado em `/arquitetura` e na linha "Arquitetura:" das demais. Isso bloqueia a publicação até o Rodrigo decidir.
+- **Correção no `check-placeholders`:** ele lia linha a linha e não via `PENDENTE(` quebrado em duas linhas pelo formatador (o marcador do CAU passava). Agora lê o arquivo inteiro: 17 pendências.
+- Testes: `tsc`, lint do site e build ok; 4 rotas com 200 (site ligado); preseleção do tipo conferida no HTML; capturas 1440×900 (comercial, arquitetura) e 390×844 (reformas) sem rolagem horizontal, 1 H1. Pendente: conferir o topo das 4 páginas na prévia real (na captura sem janela, a animação de entrada estava no meio).

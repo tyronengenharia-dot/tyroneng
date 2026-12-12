@@ -1,3 +1,5 @@
+import { PENDENTE, type Pendente } from './pendente'
+
 // Parceiros comerciais exibidos no site (pedido do Rodrigo em 11/12/2026):
 // empresas que trabalham junto, fornecedores e marcas usadas nas obras.
 // Só nomes reais enviados pelo Rodrigo. Logo: arquivo em /public/site/parceiros/
@@ -24,3 +26,8 @@ export const ROTULO_CATEGORIA: Record<CategoriaParceiro, string> = {
 }
 
 export const PARCEIROS: Parceiro[] = []
+
+// Enquanto a lista estiver vazia, a seção mostra este marcador na prévia (e trava
+// a publicação). Ao preencher PARCEIROS, troque por null; com a lista vazia e
+// null, a seção some.
+export const AVISO_PARCEIROS: Pendente | null = PENDENTE('lista de parceiros, fornecedores e marcas, com logos')
