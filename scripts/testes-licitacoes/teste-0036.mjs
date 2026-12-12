@@ -5,7 +5,7 @@
 // malformados injetados.
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { MIGRACOES_BASE, carregarTs, criarBanco, cliente, clienteAnterior0036, simularFontes, comoUsuario, contar, migracao, ADMIN } from './apoio.mjs'
+import { MIGRACOES_BASE, carregarTs, criarBanco, clienteAnterior0037 as cliente, clienteAnterior0036, simularFontes, comoUsuario, contar, migracao, ADMIN } from './apoio.mjs'
 
 const repo = process.argv[2]
 const D = JSON.parse(readFileSync('dados.json', 'utf8'))
@@ -60,7 +60,7 @@ console.log(`primeira execução medida: TCE-RJ ${tce1.inseridos} novos e ${tce1
 const M = copia()
 M.pncp[0].objetoCompra += ' (retificado)'
 M.pncp[60].valorTotalEstimado = 123456.78
-M.pncp[120].numeroControlePNCP = '12345678000199-1-000999/2026'   // identificador novo
+M.pncp[120].numeroControlePNCP = '12345678000195-1-000999/2026'   // identificador novo (CNPJ válido)
 M.pncp[10].numeroControlePNCP = 'controle-quebrado'               // rejeitado
 M.pncp[70].objetoCompra = ''                                      // rejeitado
 M.pncp[71].situacaoCompraId = null                                // rejeitado
@@ -81,7 +81,7 @@ assert.deepEqual({ inseridos: pncp.inseridos, alterados: pncp.alterados, rejeita
 assert.equal(pncp.lidos, 197); assert.equal(pncp.repetidos, 197 - 3)
 const compras = await execucao('Compras.gov.br', '2026-12-12')
 assert.deepEqual({ inseridos: compras.inseridos, alterados: compras.alterados, rejeitados: compras.rejeitados, rejeicoes: compras.rejeicoes },
-  { inseridos: 0, alterados: 1, rejeitados: 2, rejeicoes: { 'identificador ausente': 1, 'objeto ausente': 1 } })
+  { inseridos: 0, alterados: 1, rejeitados: 2, rejeicoes: { 'identificador inválido': 1, 'objeto ausente': 1 } })
 const tce = await execucao('TCE-RJ', '2026-12-12')
 assert.equal(tce.rejeitados, 1); assert.deepEqual(tce.rejeicoes, { 'identificação insuficiente': 1 })
 assert.equal(tce.alterados + tce.inseridos, 1); assert.equal(tce.lidos, D.tce.length - 1)

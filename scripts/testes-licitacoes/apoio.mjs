@@ -101,16 +101,17 @@ export function cliente(db) {
   }
 }
 
-/**
- * Cliente como o código publicado antes da 0036, que não envia p_rejeicoes. Os testes
- * de migrações anteriores usam este, porque o coletor atual exige a 0036.
- */
-export function clienteAnterior0036(db) {
+/** Cliente que não envia os parâmetros indicados, como o código publicado antes deles. */
+function clienteSem(db, parametros) {
   const c = cliente(db)
   const rpc = c.rpc
-  c.rpc = (nome, args = {}) => rpc(nome, Object.fromEntries(Object.entries(args).filter(([k]) => k !== 'p_rejeicoes')))
+  c.rpc = (nome, args = {}) => rpc(nome, Object.fromEntries(Object.entries(args).filter(([k]) => !parametros.includes(k))))
   return c
 }
+/** Como o código anterior à 0036 (sem p_rejeicoes nem p_ajustes); o coletor atual exige a 0037. */
+export const clienteAnterior0036 = db => clienteSem(db, ['p_rejeicoes', 'p_ajustes'])
+/** Como o código anterior à 0037 (sem p_ajustes). */
+export const clienteAnterior0037 = db => clienteSem(db, ['p_ajustes'])
 
 /**
  * Substitui fetch pelas respostas reais em cache. `falhas` permite injetar erros:

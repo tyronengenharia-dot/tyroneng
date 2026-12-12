@@ -37,7 +37,7 @@ const dataHora = new Intl.DateTimeFormat('pt-BR', {
 const campo = 'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100'
 const botao = 'rounded-lg border border-zinc-700 px-3 py-2 text-sm hover:bg-zinc-800 disabled:opacity-50'
 
-function dataBrasilia(texto?: string) {
+function dataBrasilia(texto?: string | null) {
   if (!texto) return NaN
   return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(texto) ? texto : texto + '-03:00')
 }
@@ -46,7 +46,7 @@ function dominio(endereco: string) {
   try { return new URL(endereco).hostname } catch { return 'link externo' }
 }
 
-function formatarData(texto?: string) {
+function formatarData(texto?: string | null) {
   const data = dataBrasilia(texto)
   return Number.isFinite(data) ? dataHora.format(data) : '—'
 }

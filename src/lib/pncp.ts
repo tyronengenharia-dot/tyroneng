@@ -1,4 +1,5 @@
 import { setTimeout as aguardar } from 'node:timers/promises'
+import { Validacao, cnpjValido, preenchido } from './licitacaoValidacao'
 
 // Campos comuns ao PNCP e ao Compras.gov.br (src/lib/coletasComplementares.ts).
 // Mudar um nome aqui exige ajustar o recálculo em licitacao_recalcular_oportunidades.
@@ -10,9 +11,10 @@ export interface Oportunidade {
   municipio: string
   modalidade: string
   valor: number | null
-  publicada: string
-  abertura: string
-  prazo: string
+  // Nulos quando a fonte envia data impossível (1.027); o banco já tratava esse caso como nulo.
+  publicada: string | null
+  abertura: string | null
+  prazo: string | null
   link: string
   /** Situação oficial: 1 divulgada, 2 revogada, 3 anulada, 4 suspensa. Nula em registros anteriores a 1.055. */
   situacaoId: number | null
@@ -80,20 +82,18 @@ export function endereco(valor: unknown): string | null {
   return limpo && /^https?:\/\/\S+$/i.test(limpo) ? limpo : null
 }
 
-/** Contagem de registros descartados por motivo, registrada em cada página confirmada (1.026). */
-export type Rejeicoes = Record<string, number>
-
-export function rejeitar(rejeicoes: Rejeicoes, motivo: string) {
-  rejeicoes[motivo] = (rejeicoes[motivo] ?? 0) + 1
-}
-
-function normalizar(registro: Contratacao): Oportunidade | string {
+// Rejeições e ajustes por motivo (1.026/1.027): src/lib/licitacaoValidacao.ts.
+function normalizar(registro: Contratacao, v: Validacao): Oportunidade | null {
   const id = registro.numeroControlePNCP
   const partes = /^(\d{14})-1-(\d+)\/(\d{4})$/.exec(String(id ?? ''))
   // A situação oficial é guardada: suspensas, revogadas e anuladas não são descartadas.
-  if (!partes) return 'identificador inválido'
-  if (!Number.isInteger(registro.situacaoCompraId)) return 'situação ausente'
-  if (!registro.objetoCompra) return 'objeto ausente'
+  if (!partes) { v.rejeitar('identificador inválido'); return null }
+  if (!cnpjValido(partes[1])) { v.rejeitar('CNPJ inválido no identificador'); return null }
+  if (!Number.isInteger(registro.situacaoCompraId)) { v.rejeitar('situação ausente'); return null }
+  if (!preenchido(registro.objetoCompra)) { v.rejeitar('objeto ausente'); return null }
+  if (!registro.orgaoEntidade || typeof registro.orgaoEntidade !== 'object'
+    || !registro.unidadeOrgao || typeof registro.unidadeOrgao !== 'object') { v.rejeitar('órgão ausente'); return null }
+  const valor = v.valor(registro.valorTotalEstimado)
 
   const [, cnpj, sequencial, ano] = partes
   return {
@@ -103,10 +103,10 @@ function normalizar(registro: Contratacao): Oportunidade | string {
     cnpj,
     municipio: registro.unidadeOrgao.municipioNome,
     modalidade: registro.modalidadeNome,
-    valor: (registro.valorTotalEstimado ?? 0) > 0 ? registro.valorTotalEstimado : null,
-    publicada: registro.dataPublicacaoPncp,
-    abertura: registro.dataAberturaProposta,
-    prazo: registro.dataEncerramentoProposta,
+    valor: valor && valor > 0 ? valor : null,
+    publicada: v.data(registro.dataPublicacaoPncp, 'publicação'),
+    abertura: v.data(registro.dataAberturaProposta, 'abertura'),
+    prazo: v.data(registro.dataEncerramentoProposta, 'prazo'),
     link: `https://pncp.gov.br/app/editais/${cnpj}/${ano}/${Number(sequencial)}`,
     situacaoId: registro.situacaoCompraId,
     situacao: texto(registro.situacaoCompraNome),
@@ -123,7 +123,7 @@ function normalizar(registro: Contratacao): Oportunidade | string {
     instrumento: texto(registro.tipoInstrumentoConvocatorioNome),
     plataforma: endereco(registro.linkSistemaOrigem),
     informacaoComplementar: texto(registro.informacaoComplementar),
-    atualizadaFonte: texto(registro.dataAtualizacaoGlobal) ?? texto(registro.dataAtualizacao),
+    atualizadaFonte: v.data(texto(registro.dataAtualizacaoGlobal) ?? texto(registro.dataAtualizacao), 'atualização'),
   }
 }
 
@@ -166,13 +166,12 @@ export async function paginaPncp(referencia: string, pagina: number, signal: Abo
   // Espaçamento entre páginas exigido pelo limite de taxa do PNCP (H1).
   if (pagina > 1) await aguardar(2100, undefined, { signal })
   const resultado = await consultarPagina(dataFinal, pagina, signal)
+  const validacao = new Validacao()
   const itens: Oportunidade[] = []
-  const rejeicoes: Rejeicoes = {}
   for (const registro of resultado.data) {
-    const item = registro && typeof registro === 'object' ? normalizar(registro) : 'registro não é objeto'
-    if (typeof item === 'string') rejeitar(rejeicoes, item)
-    else itens.push(item)
+    const item = registro && typeof registro === 'object' ? normalizar(registro, validacao) : (validacao.rejeitar('registro não é objeto'), null)
+    if (item) itens.push(item)
   }
-  return { itens, totalPaginas: resultado.totalPaginas, rejeicoes }
+  return { itens, totalPaginas: resultado.totalPaginas, rejeicoes: validacao.rejeicoes, ajustes: validacao.ajustes }
 }
 

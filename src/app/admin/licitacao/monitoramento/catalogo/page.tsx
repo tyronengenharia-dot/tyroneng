@@ -8,6 +8,9 @@ const tamanho = 25
 const link = 'text-blue-300 hover:underline'
 const caixa = 'block rounded bg-zinc-800 px-3 py-2'
 const numero = (n: number | null) => n?.toLocaleString('pt-BR') ?? '—'
+type Contagem = Record<string, number> | null
+const soma = (c: Contagem) => Object.values(c ?? {}).reduce((a, b) => a + b, 0)
+const motivos = (c: Contagem) => Object.entries(c ?? {}).map(([motivo, n]) => `${motivo}: ${n}`).join(' · ')
 // Campos do filtro comum sem controle próprio nesta tela; preservados ao pesquisar.
 const preservados = ['situacao', 'uf', 'esfera', 'publicadaDe', 'publicadaAte', 'prazoDe', 'prazoAte']
 // Colunas de licitacao_consulta devolvidas por licitacao_filtrar.
@@ -32,7 +35,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     .order('atualizada', { ascending: false }).order('chave')
   const [catalogo, historico] = await Promise.all([
     consulta.range((pagina-1)*tamanho,pagina*tamanho),
-    db.from('licitacao_coletas').select('id,fonte,referencia,lidos,paginas,erro,concluida,inseridos,alterados,repetidos,rejeitados,rejeicoes')
+    db.from('licitacao_coletas').select('id,fonte,referencia,lidos,paginas,erro,concluida,inseridos,alterados,repetidos,rejeitados,rejeicoes,ajustes')
       .order('id',{ascending:false}).limit(15),
   ])
   const registros = ((catalogo.data ?? []) as RegistroCatalogo[]).slice(0,tamanho)
@@ -55,19 +58,22 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
       {historico.data?.length === 0 && <p>Aguardando a primeira execução.</p>}
       {!!historico.data?.length && <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-sm">
         <thead className="text-zinc-400"><tr>
-          {['Referência','Fonte','Páginas','Lidos','Novos','Alterados','Repetidos','Rejeitados','Situação'].map(t => <th key={t} className="px-2 py-1 font-normal">{t}</th>)}
+          {['Referência','Fonte','Páginas','Lidos','Novos','Alterados','Repetidos','Rejeitados','Campos descartados','Situação'].map(t => <th key={t} className="px-2 py-1 font-normal">{t}</th>)}
         </tr></thead>
         <tbody>{historico.data.map(r => <tr key={r.id} className="border-t border-zinc-800">
           <td className="px-2 py-1">{r.referencia}</td><td className="px-2 py-1">{r.fonte}</td>
           <td className="px-2 py-1">{numero(r.paginas)}</td><td className="px-2 py-1">{numero(r.lidos)}</td>
           {/* 1.026: contagens nulas são de execuções anteriores à medição. */}
           {r.inseridos === null
-            ? <td colSpan={4} className="px-2 py-1 text-zinc-500">Não medido</td>
+            ? <td colSpan={5} className="px-2 py-1 text-zinc-500">Não medido</td>
             : <>
               <td className="px-2 py-1">{numero(r.inseridos)}</td><td className="px-2 py-1">{numero(r.alterados)}</td>
               <td className="px-2 py-1">{numero(r.repetidos)}</td>
               <td className="px-2 py-1">{numero(r.rejeitados)}{r.rejeitados > 0 && <span className="block text-xs text-amber-300">
-                {Object.entries(r.rejeicoes as Record<string, number>).map(([motivo, n]) => `${motivo}: ${n}`).join(' · ')}</span>}</td>
+                {motivos(r.rejeicoes)}</span>}</td>
+              {/* 1.027: campo inválido descartado, registro mantido. */}
+              <td className="px-2 py-1">{r.ajustes === null ? '—' : soma(r.ajustes)}{soma(r.ajustes) > 0 && <span className="block text-xs text-amber-300">
+                {motivos(r.ajustes)}</span>}</td>
             </>}
           <td className="px-2 py-1">{r.concluida ? 'Concluída' : r.erro || 'Em processamento'}</td>
         </tr>)}</tbody>
