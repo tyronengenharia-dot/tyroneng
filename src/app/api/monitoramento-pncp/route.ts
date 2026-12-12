@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { sincronizarFonte } from '@/lib/coletasComplementares'
 import { filtroParaBanco, lerFiltro } from '@/lib/licitacaoFiltros'
 import { createSupabaseServer } from '@/lib/supabaseServer'
+import { COLUNAS_SITUACAO } from '@/components/licitacoes/SituacaoColetas'
 
 export const maxDuration = 300
 export const preferredRegion = 'gru1'
@@ -38,10 +39,14 @@ export async function GET(request: Request) {
   // Propostas PNCP com prazo aberto, lidas da tabela única do catálogo (1.054/1.056),
   // com o filtro comum da URL aplicado no banco (2.006).
   const filtro = filtroParaBanco(lerFiltro(new URL(request.url).searchParams))
-  const { data, error } = await supabase.rpc('licitacao_monitor_pncp', { p_filtro: filtro })
+  const [{ data, error }, situacao] = await Promise.all([
+    supabase.rpc('licitacao_monitor_pncp', { p_filtro: filtro }),
+    // 1.034: situação da coleta PNCP, para o aviso de dados desatualizados.
+    supabase.from('licitacao_coletas_situacao').select(COLUNAS_SITUACAO).eq('fonte', 'PNCP'),
+  ])
   if (error || !data) {
     console.error('Falha ao ler o monitor do PNCP', error)
     return Response.json({ erro: 'A coleta salva está indisponível.' }, { status: 503 })
   }
-  return Response.json(data)
+  return Response.json({ ...data, coletas: situacao.data ?? [] })
 }

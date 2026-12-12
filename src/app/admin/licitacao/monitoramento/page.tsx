@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import type { ColetaPncp } from '@/lib/pncp'
+import { AvisoColetas, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { filtroParaParams, lerFiltro, linkComFiltro } from '@/lib/licitacaoFiltros'
 import {
   desfavoritar, favoritar, importarFavoritos, lerPreferencia, listarFavoritos, salvarPreferencia,
@@ -52,7 +53,7 @@ function formatarData(texto?: string | null) {
 }
 
 export default function MonitoramentoPage() {
-  const [coleta, setColeta] = useState<ColetaPncp>()
+  const [coleta, setColeta] = useState<ColetaPncp & { coletas?: SituacaoColeta[] }>()
   const [filtros, setFiltros] = useState(filtrosIniciais)
   const [favoritos, setFavoritos] = useState<string[]>([])
   const [somenteFavoritos, setSomenteFavoritos] = useState(false)
@@ -209,6 +210,8 @@ export default function MonitoramentoPage() {
           </label>
           <p className="text-xs text-zinc-400 sm:text-right">Filtros e favoritos salvos na sua conta.</p>
         </section>
+
+        {coleta?.coletas && <AvisoColetas situacoes={coleta.coletas} fontes={['PNCP']} />}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p role="status" className="text-sm text-zinc-300">

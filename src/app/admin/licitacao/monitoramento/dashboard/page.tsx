@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { createSupabaseServer } from '@/lib/supabaseServer'
+import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import {
   descreverFiltro, filtroParaBanco, lerFiltro, linkComFiltro, type FiltroLicitacoes,
 } from '@/lib/licitacaoFiltros'
@@ -23,13 +24,18 @@ export default async function DashboardLicitacoes({ searchParams }: { searchPara
   const filtro = lerFiltro(await searchParams)
   const ativos = descreverFiltro(filtro)
   const db = await createSupabaseServer()
-  const {data,error} = await db.rpc('indicadores_licitacoes', { p_filtro: filtroParaBanco(filtro) })
+  const [{data,error}, situacao] = await Promise.all([
+    db.rpc('indicadores_licitacoes', { p_filtro: filtroParaBanco(filtro) }),
+    db.from('licitacao_coletas_situacao').select(COLUNAS_SITUACAO),
+  ])
   const indicadores: Indicador[] = data ?? []
   const total = indicadores.find(i => i.dimensao === 'total')?.quantidade
   return <main className="min-h-screen bg-black p-5 text-zinc-100 md:p-8">
     <div className="mx-auto max-w-6xl space-y-6">
       <Link href="/admin/licitacao/monitoramento" className="text-sm text-blue-300 hover:underline">← Monitoramento</Link>
       <h1 className="text-2xl font-semibold">Dashboard de licitações</h1>
+      {/* 1.034: aviso quando alguma fonte não está em dia; falha na consulta não bloqueia os indicadores. */}
+      <AvisoColetas situacoes={(situacao.data ?? []) as unknown as SituacaoColeta[]} />
       {ativos.length > 0 && <p className="text-sm text-zinc-400">
         Filtros: {ativos.join(' · ')} · <Link href="/admin/licitacao/monitoramento/dashboard" className="text-blue-300 hover:underline">Limpar</Link>
       </p>}

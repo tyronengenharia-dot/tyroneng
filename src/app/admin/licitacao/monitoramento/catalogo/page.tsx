@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { createSupabaseServer } from '@/lib/supabaseServer'
+import { COLUNAS_SITUACAO, QuadroColetas, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import {
   FONTES, descreverFiltro, filtroParaBanco, filtroParaParams, lerFiltro,
 } from '@/lib/licitacaoFiltros'
@@ -33,10 +34,11 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
   // Mesmo filtro do dashboard e do monitor, aplicado no banco por licitacao_filtrar (2.006).
   const consulta = db.rpc('licitacao_filtrar', { p_filtro: filtroParaBanco(filtro) }, { count: 'exact' })
     .order('atualizada', { ascending: false }).order('chave')
-  const [catalogo, historico] = await Promise.all([
+  const [catalogo, historico, situacao] = await Promise.all([
     consulta.range((pagina-1)*tamanho,pagina*tamanho),
     db.from('licitacao_coletas').select('id,fonte,referencia,lidos,paginas,erro,concluida,inseridos,alterados,repetidos,rejeitados,rejeicoes,ajustes')
       .order('id',{ascending:false}).limit(15),
+    db.from('licitacao_coletas_situacao').select(COLUNAS_SITUACAO),
   ])
   const registros = ((catalogo.data ?? []) as RegistroCatalogo[]).slice(0,tamanho)
   const chavesComLocal = registros.filter(item => item.municipios_execucao?.length).map(item => item.chave)
@@ -53,6 +55,11 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     <Link className={link} href={'/admin/licitacao/monitoramento/dashboard' + (url.size ? '?' + url : '')}>
       Dashboard {ativos.length ? 'com estes filtros' : 'de licitações'} →
     </Link>
+    <section aria-labelledby="situacao-coletas" className="space-y-2">
+      <h2 id="situacao-coletas" className="font-semibold">Situação das coletas</h2>
+      {situacao.error ? <p role="alert">Falha ao consultar a situação das coletas.</p>
+        : <QuadroColetas situacoes={(situacao.data ?? []) as unknown as SituacaoColeta[]} />}
+    </section>
     <details className="rounded border border-zinc-700 p-3"><summary>Execuções das coletas</summary>
       {historico.error && <p>Falha ao consultar as execuções.</p>}
       {historico.data?.length === 0 && <p>Aguardando a primeira execução.</p>}
