@@ -43,3 +43,6 @@ node_modules
 
 .vercel
 .env*
+
+# Fotos originais de obra (pesadas; as versões do site ficam em public/site/obras/)
+/MAGARI/

@@ -2,17 +2,17 @@
 
 ## Ponto de retomada — 11/12/2026
 
-**Próxima ação: 1.019 — testar a busca nacional por obras executadas no RJ.** Usar lotes pequenos, janela delimitada e tempo máximo por requisição; registrar duração, cobertura, amostra e eventuais falhas.
+**Roteiro revisado aprovado em 12/12/2026; marco M1 em andamento.** **1.054 aguarda aplicação em produção:** aplicar `supabase/migrations/0031_licitacao_oportunidades.sql` no Supabase da Tyron (`zlxsaxevmnscdqmbfkpr`) e conferir as contagens contra H5 (consulta e indicadores iguais antes e depois). O conector Supabase desta sessão aponta para outro projeto; a aplicação depende da equipe pelo SQL Editor ou de reconectar o conector à conta da Tyron. Item independente que pode avançar: **1.055 — normalizador PNCP completo**.
 
-**Entrega desta rodada:** item 1.018 publicado no catálogo. Testes e limites registrados em H12.
+**Entrega desta rodada:** migração 0031 e reversão, testadas em PGlite com dados reais (H14). Banco de produção ainda não alterado.
 
 | Fase | Itens entregues | Itens abertos |
 | --- | ---: | ---: |
-| 1. Dados, integrações e monitoramento | 18 | 35 |
-| 2. Dashboard, oportunidades e participação | 9 | 95 |
-| 3. Inteligência documental e aderência | 0 | 32 |
+| 1. Dados, integrações e monitoramento | 18 | 40 |
+| 2. Dashboard, oportunidades e participação | 9 | 98 |
+| 3. Inteligência documental e aderência | 0 | 34 |
 | 4. Inteligência comercial e viabilidade | 0 | 25 |
-| 5. Expansão das fontes e evolução do produto | 0 | 18 |
+| 5. Expansão das fontes e evolução do produto | 0 | 22 |
 
 ## Como usar este arquivo a cada rodada
 
@@ -30,6 +30,60 @@
 - **TCE-RJ.** Exercício corrente, páginas por deslocamento e limite. A capital requer acompanhamento próprio. O município ou ente informado pela fonte e o local de execução são campos distintos. [API oficial](https://dados.tcerj.tc.br/api/v1/docs)
 - **Aplicação.** Next.js, TypeScript, Tailwind e Supabase. Aproveitar o cadastro interno de licitações, disputa, status, checklist e os módulos já existentes de agenda, acervo, propostas, orçamento, referências, contratos e obras. A existência dessas telas não comprova integração entre elas.
 
+
+## Revisão do roteiro — proposta de 12/12/2026 (aguardando aprovação da Tyron)
+
+Esta seção não altera IDs nem caixas. Ela reordena a execução em marcos verticais (cada marco entrega algo utilizável) e acrescenta itens que faltavam para a visão original: um robô que encontra, filtra, resume e avisa, sem abrir órgão por órgão. Aprovada, ela passa a definir a ordem de execução; a numeração das fases continua valendo como catálogo.
+
+### Diagnóstico (código e APIs conferidos em 12/12/2026)
+
+1. **Dois caminhos de dados.** O monitor lê um JSON único em `monitoramento_pncp` e filtra no navegador; o catálogo e o dashboard leem visões que fazem `DISTINCT ON` sobre todo o histórico de `licitacao_versoes_fonte` a cada consulta. Toda tela nova construída sobre isso seria refeita, e o custo das visões cresce a cada coleta.
+2. **O coletor PNCP descarta campos que o plano pretende obter depois.** A resposta de `/contratacoes/proposta` já traz código IBGE da unidade, esfera e poder do órgão (2.027, 2.041), situação oficial, `dataAtualizacao` (1.038 sem reconciliação), SRP e amparo legal (1.050), modo de disputa, link do sistema de origem (plataforma, 2.045), processo e número (2.039) e informação complementar. O filtro `situacaoCompraId === 1` descarta suspensas sem registro (1.039).
+3. **Volume medido.** 1.198 contratações com proposta aberta no RJ e 26.446 no Brasil (prazo até 90 dias). A coleta nacional para achar execução no RJ (1.019) cabe no executor com cursor já existente, em várias execuções do cron.
+4. **Documentos sem raspagem.** `/api/pncp/v1/orgaos/{cnpj}/compras/{ano}/{seq}/arquivos` lista edital e anexos com URL de download, e `/itens` lista os itens. É a entrada da Fase 3.
+5. **Fontes têm papéis diferentes.** PNCP e Compras.gov.br servem para oportunidades abertas; TCE-RJ é majoritariamente prestação de contas (histórico, órgãos, concorrentes). O indicador principal do dashboard hoje soma tudo (4.894 registros) e não diz quantas oportunidades relevantes estão abertas.
+6. **Dependências invertidas.** Filtros por categoria, compatibilidade, alertas e o dashboard dependem da relevância (1.044–1.047) e da IA (Fase 3), mas essas vêm depois de 95 itens da Fase 2. Favoritos e filtros em `localStorage` já têm migração prevista (2.052): retrabalho garantido se a tela crescer antes.
+7. **Lacunas frente à visão original.** Não há alerta por e-mail ou WhatsApp (2.089 é só interno), nem entrada de convites privados, Sistema S e estatais, nem envio manual de um PDF de edital para análise. A busca textual do site do PNCP (`/api/search`) não respondeu daqui e não é documentada: não deve ser base de coleta.
+8. **Modelo interno separado.** `licitacoes` (Minhas licitações, checklist, disputa) não tem vínculo com o catálogo, e o status tem 5 valores contra as 14 etapas do Kanban proposto.
+
+### Marcos de execução
+
+| Marco | Entrega visível | IDs (existentes e novos) |
+| --- | --- | --- |
+| **M1 · Base única** | Monitor, catálogo e dashboard leem a mesma tabela; favoritos e filtros por usuário | 1.054, 1.055, 1.056, 1.025, 1.026, 1.027, 1.033, 1.034, 1.038, 1.039, 2.006, 2.052 |
+| **M2 · Robô de relevância** | Oportunidades classificadas por categoria com motivo; novas de hoje e da semana; cobertura nacional com execução provável no RJ | 1.044–1.047, 1.049, 1.051, 1.019, 1.057, 2.007, 2.008 |
+| **M3 · Central visual** | Dashboard com gráficos e mapa, cards e tabela, detalhe com documentos, calendário de prazos | 1.058, 2.009, 2.012, 2.013, 2.017, 2.024–2.027, 2.035, 2.037, 2.039–2.045, 2.047, 2.051, 2.056–2.063, 2.074–2.076, 2.079, 2.080, 2.087, 2.098 |
+| **M4 · Alertas** | Resumo diário por e-mail; aviso imediato no celular; preferências por usuário | 2.089, 2.090, 2.091, 2.096, 2.097, 2.105, 2.106, 2.107 |
+| **M5 · IA no edital** | Resumo, requisitos com página e trecho, ponto de atenção e nota de compatibilidade | 3.001, 3.003, 3.004–3.015, 3.017, 3.019–3.021, 3.027–3.031, 3.033, 3.034, 2.011, 2.046, 2.094 |
+| **M6 · Participação** | Kanban ligado a Minhas licitações, tarefas, notas e histórico | 2.066–2.071, 2.014–2.016, 2.028, 3.022–3.026 |
+| **M7 · Inteligência e expansão** | Fontes privadas e municipais; concorrentes, contratos, PCA, orçamento | 5.019–5.022, Fase 4, demais itens da Fase 5 |
+
+**Adiados sem perda.** 1.020–1.024, 1.028–1.032, 1.035–1.037, 1.040–1.043 passam para um bloco de robustez depois do M3, salvo regressão observada. Os itens restantes da Fase 2 (modos mapa/Kanban na mesma pesquisa, exportações Excel e PDF, relatórios) seguem depois do M6.
+
+### Itens novos
+
+- [ ] **1.054** · migração pronta e testada localmente; falta aplicar em produção e comparar com H5 · Criar tabela de estado corrente (uma linha por chave, colunas tipadas, `tsvector` em português sem acento, primeira e última observação), gravada na mesma transação que as versões. Recriar `licitacao_catalogo` e `licitacao_consulta` sobre ela mantendo as colunas atuais e comparar contagens com H5.
+- [ ] **1.055** Ampliar o normalizador PNCP com os campos do item 2 do diagnóstico e guardar a situação oficial em vez de descartar.
+- [ ] **1.056** Migrar o PNCP para o executor com cursor de `licitacao_coletas` e aposentar `monitoramento_pncp` após paridade de contagem.
+- [ ] **1.057** Detectar município fluminense citado no objeto de certames de fora do RJ e marcar como execução provável, enviando à revisão de 1.018.
+- [ ] **1.058** Importar a malha municipal do RJ (IBGE) para o mapa coroplético.
+- [ ] **2.105** Enviar resumo diário por e-mail com novas oportunidades relevantes e prazos próximos.
+- [ ] **2.106** Enviar alerta imediato por WhatsApp (API oficial, mensagens modelo) ou canal alternativo decidido pela Tyron.
+- [ ] **2.107** Configurar por usuário categorias, valor mínimo, regiões e canais dos alertas.
+- [ ] **3.033** Analisar edital enviado manualmente (PDF ou link) pelo mesmo fluxo de IA.
+- [ ] **3.034** Definir limite mensal de custo da IA, cache por SHA-256 do documento e análise automática só acima de uma relevância mínima.
+- [ ] **5.019** Cadastrar oportunidade privada ou de convite com anexos e passá-la pelo mesmo fluxo.
+- [ ] **5.020** Ler convites recebidos em caixa de e-mail dedicada e criar oportunidades para revisão.
+- [ ] **5.021** Avaliar portais do Sistema S no RJ, estatais e grandes compradores privados com cadastro de fornecedor.
+- [ ] **5.022** Avaliar diários oficiais municipais (inclusive Querido Diário) para municípios que ainda não publicam no PNCP.
+
+### Decisões que dependem da Tyron
+
+1. Aprovar esta ordem de marcos (próximo ID passaria a ser 1.054).
+2. Kanban: reduzir as 14 etapas a 7 colunas com subetapa (Nova → Triagem → Em análise → Preparando proposta → Enviada → Disputa/habilitação → Resultado)?
+3. Canal de alerta imediato: WhatsApp oficial (exige verificação da empresa na Meta e tem custo por mensagem) ou começar só por e-mail.
+4. Abrangência: só RJ, ou RJ mais estados vizinhos.
+5. Teto mensal de gasto com IA.
 
 ## Fase 1 — Dados, integrações e monitoramento
 
@@ -369,5 +423,7 @@
 | H10 · 11/12/2026 | 1.016 · Supabase e site de produção | Migração 0024 e commit 04025fc. Conferidos 4.894 certames: 1.478 com município da unidade e 3.416 com ente informante. Nenhum vínculo de execução presumido. Teste com dois municípios para uma versão passou e foi revertido. TypeScript, ESLint e deploy aprovados. | Corrigidos um parêntese na consulta de conferência e uma linha em branco na migração. Próximo: 1.017, guardar evidência documental de cada local. |
 | H11 · 11/12/2026 | 1.017 · Supabase e site de produção | Migração 0025 e commit 930b7d8. Conferidos documento, trecho, data, página 2, item 3.1 e SHA-256 do edital 003/2026 de Paty do Alferes. Uma comprovação real em 4.894 certames. Testes revertidos validaram dois locais, rejeição sem página ou item e retirada da evidência antiga após troca de versão. TypeScript, ESLint e deploy aprovados. | Nenhum erro funcional observado. Próximo: 1.018, revisão humana com autoria. |
 | H12 · 11/12/2026 | 1.018 · Supabase e catálogo de produção | Migração 0026, commit c3481b5. Perfis admin e gestor podem indicar, confirmar com evidência ou descartar com justificativa. Histórico por versão com autores e datas. No banco, transação revertida verificou autoria, duplicata, decisão repetida, versão superada, prova obrigatória, descarte e bloqueio sem perfil. TypeScript, ESLint e deploy aprovados. Rota sem sessão redirecionou ao login. | Nenhum erro observado. A submissão autenticada foi testada pelas funções do banco; a interação visual com uma conta da equipe não foi verificada. Próximo: 1.019, busca nacional delimitada. |
+| H13 · 12/12/2026 | Revisão do roteiro · Repositório e APIs públicas | Lidos coletores, rotas, telas e migrações 0018–0026. Consultas reais ao PNCP: 1.198 abertas no RJ, 26.446 no Brasil; `/arquivos` e `/itens` responderam com edital e itens; campos úteis hoje descartados identificados. Proposta de sete marcos e 14 itens novos registrada na seção de revisão. | `/api/search` do PNCP não respondeu (tempo esgotado) e foi descartada como base. Uma consulta seguida retornou sem `data`, provável limite de taxa. Pendente: aprovação da Tyron. Próximo: 1.054 se aprovado; senão 1.019. |
+| H14 · 12/12/2026 | 1.054 · parcial · PGlite local (Postgres 17) | Roteiro aprovado. Migração 0031 e `.down`: tabelas `licitacao_fonte_atual` e `licitacao_oportunidades` mantidas por gatilho de instrução na mesma transação das versões; colunas tipadas (CNPJ, valor, publicação, abertura, encerramento em Brasília), primeira observação e `tsvector` sem acento. As visões catálogo, consulta, fontes de revisão e evidências foram recriadas com as mesmas colunas. Teste `scripts/testes-licitacoes/teste-0031.mjs` com migrações 0018–0026 e amostra real (200 PNCP, 100 Compras.gov.br, 500 TCE-RJ): visões antigas e novas idênticas linha a linha antes e depois da migração, após novas coletas (retificação, item novo, mudança de chave por controle PNCP, repetição sem alteração), após coleta como `service_role`, após 20 mil versões extras, após reversão e após reaplicação; indicadores iguais. Contagem do catálogo com 20 mil versões extras: 7 ms contra 117 ms nas visões antigas. Perfil admin vê tudo; usuário sem perfil vê zero; anônimo é negado; escrita direta e recálculo são bloqueados para usuário autenticado. ESLint aprovado no teste. | O primeiro teste achou certames conciliados sem prazo: a versão mais recente vinha do Compras.gov.br sem esse campo. Corrigido: campos tipados ausentes são completados pela fonte mais recente que os tenha. O conector Supabase da sessão aponta para outro projeto e não foi usado. Pendente: aplicar 0031 em produção e comparar com H5. Próximo: aplicação da 0031; em paralelo, 1.055. |
 
 **Modelo para a próxima entrada:** data e ID · estado · alteração/ambiente · teste e resultado · erro e tratamento (ou nenhum observado) · limitação/bloqueio · próximo ID e justificativa.

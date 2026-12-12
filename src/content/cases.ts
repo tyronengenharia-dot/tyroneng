@@ -1,5 +1,5 @@
 import type { Foto } from './fotos'
-import { PENDENTE, type Pendente } from './pendente'
+import type { Pendente } from './pendente'
 
 type Texto = string | Pendente
 
@@ -15,8 +15,6 @@ export type Case = {
   categoria: string
   cidade: string
   ano: string
-  /** Autorização por escrito do cliente para nome, fotos e números. Sem ela, o case não vai ao ar. */
-  autorizacao: true | Pendente
   bairro: Texto
   /** Frase de abertura do case (ex.: "restaurante de alto padrão em Niterói, entregue para a inauguração") */
   resumo: Texto
@@ -44,6 +42,13 @@ export type Case = {
   depoimento?: Depoimento
 }
 
+const f = (arquivo: string, largura: number, altura: number, alt: string): Foto => ({
+  src: `/site/obras/magari/${arquivo}.jpg`,
+  alt,
+  largura,
+  altura,
+})
+
 // Enviado pelo Rodrigo em 12/12/2026. Ajustes só de escrita (palavra "obra" que
 // faltava, crase, pontuação): o Leonardo precisa aprovar esta versão.
 const DEPOIMENTO_MAGARI: Depoimento = {
@@ -61,7 +66,8 @@ export const CASES: Case[] = [
     categoria: 'Restaurante',
     cidade: 'Niterói',
     ano: '2026',
-    autorizacao: PENDENTE('autorização por escrito do Magari Cucina (nome, números, fotos e depoimento)'),
+    // Autorização: Leonardo (sócio), por WhatsApp em 12/12/2026, uso total em marketing
+    // do nome e das fotos do Magari (print guardado com o Rodrigo).
     // Dados enviados pelo Rodrigo em 12/12/2026. Obra de 01/05/2026 a 07/12/2026
     // (entrega prevista para 01/12/2026).
     bairro: 'Icaraí',
@@ -78,8 +84,61 @@ export const CASES: Case[] = [
       'Toda reforma é um tiro no escuro: você vê a maquiagem por fora, mas não o que está escondido atrás de cada parede. Num prédio antigo, mais ainda. Era preciso transformar essa edificação num ambiente extremamente limpo e organizado para uma cozinha industrial, sem demolir nem danificar detalhes construtivos que precisavam ficar.',
     solucao:
       'Toda a elétrica foi refeita para acompanhar o aumento de carga da cozinha, e todas as instalações hidrossanitárias foram refeitas. Os detalhes construtivos originais foram protegidos e reaproveitados durante a obra. Com o projeto da Balsa Arquitetura bem resolvido, não houve nenhum aditivo de contrato; a entrega saiu 6 dias depois da data prevista.',
-    foto: PENDENTE('foto profissional da obra entregue, horizontal'),
-    galeria: PENDENTE('fotos de antes, durante e da obra pronta'),
+    // Fotos provisórias, do celular do Rodrigo (12/12/2026), até chegarem as do
+    // fotógrafo profissional. Originais em /MAGARI (fora do git); versões do site
+    // sem metadados em /public/site/obras/magari/. As de "depois" têm só 960 px.
+    foto: {
+      src: '/site/obras/magari/capa-fachada.jpg',
+      alt: 'Fachada do Magari Cucina, sobrado de esquina pintado de verde, com portas e janelas de esquadria escura',
+      largura: 2400,
+      altura: 3200,
+      posicao: 'center 60%',
+    },
+    galeria: {
+      antes: [
+        f(
+          'antes-fachada',
+          1125,
+          2000,
+          'Antes: o sobrado da esquina com a fachada descascada e as portas de enrolar fechadas',
+        ),
+        f('antes-demolicao', 1500, 2000, 'Antes: demolição interna, com entulho de tijolos no salão'),
+        f('antes-parede-tijolos', 1500, 2000, 'Antes: parede de tijolos antiga revelada durante a demolição'),
+      ],
+      durante: [
+        f(
+          'durante-cozinha',
+          1500,
+          2000,
+          'Durante: cozinha industrial com piso e paredes revestidos em cerâmica branca',
+        ),
+        {
+          ...f('durante-forno', 1125, 2000, 'Durante: forno de pizza instalado e revestido com pastilhas'),
+          posicao: 'center 75%',
+        },
+        f('durante-pendentes', 1125, 2000, 'Durante: luminárias pendentes no pé-direito duplo, ainda com andaime'),
+        f('durante-forro', 1500, 2000, 'Durante: forro decorativo em relevo no corredor'),
+        f('durante-cobertura', 1125, 2000, 'Durante: estrutura metálica e cobertura de vidro do terraço'),
+        f('durante-piso', 1500, 2000, 'Durante: assentamento do piso cerâmico'),
+      ],
+      depois: [
+        f('depois-salao', 960, 1280, 'Depois: salão com mesas redondas, escada de madeira e o bar ao fundo'),
+        f('depois-parede-tijolos', 960, 1280, 'Depois: mesa junto à parede de tijolos antiga, mantida aparente'),
+        f(
+          'depois-pendentes',
+          960,
+          1280,
+          'Depois: pendentes de vidro, forro em relevo e jardineira sobre a parede de tijolos',
+        ),
+        f('depois-bar', 960, 1280, 'Depois: bar com bancada de pedra escura e prateleira de garrafas iluminada'),
+        f(
+          'depois-mezanino',
+          960,
+          1280,
+          'Depois: salão visto do mezanino, com mesa redonda de pedra e plantas pendentes',
+        ),
+      ],
+    },
     depoimento: DEPOIMENTO_MAGARI,
   },
 ]

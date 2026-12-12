@@ -1,4 +1,4 @@
-import { PENDENTE, type Pendente } from './pendente'
+import type { Pendente } from './pendente'
 
 export type Foto = {
   src: string
@@ -22,7 +22,7 @@ export function REFERENCIA(substituirPor: string, foto: Omit<Foto, 'referencia'>
 // Só fotos de obra entregue, com qualidade profissional (brief 5.6): mínimo de
 // 2000 px no lado maior, nada de imagem comprimida pelo WhatsApp, alt descritivo
 // e autorização do cliente. Arquivos em /public/site/fotos/.
-export const FOTOS: Record<'hero' | 'projetoEObra' | 'painel', Foto | Pendente> = {
+export const FOTOS: Record<'hero' | 'projetoEObra', Foto | Pendente> = {
   /** Fundo do topo da home: ambiente pronto, luz quente */
   // Obra da Tyron (fotos enviadas pelo Rodrigo em 12/12/2026). Vertical: no
   // computador a foto é cortada na horizontal, centrada nas poltronas e no sofá.
@@ -40,6 +40,4 @@ export const FOTOS: Record<'hero' | 'projetoEObra' | 'painel', Foto | Pendente> 
     largura: 1500,
     altura: 2000,
   },
-  /** Fundo da seção do painel: obra em andamento, organizada, equipe com EPI */
-  painel: PENDENTE('foto de obra em andamento, organizada, com equipe de EPI'),
 }

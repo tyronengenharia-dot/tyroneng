@@ -50,6 +50,7 @@ function Galeria({ titulo, fotos }: { titulo: string; fotos: Foto[] }) {
               fill
               sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
               className="object-cover"
+              style={f.posicao ? { objectPosition: f.posicao } : undefined}
             />
           </li>
         ))}
@@ -136,11 +137,6 @@ export default async function PaginaCase({ params }: { params: Promise<{ slug: s
           <p className="aparecer mt-8 max-w-[34em] text-xl font-light leading-[1.6] text-texto-escuro-3">
             <Valor v={c.resumo} />
           </p>
-          {ehPendente(c.autorizacao) && (
-            <p className="aparecer mt-6">
-              <Valor v={c.autorizacao} />
-            </p>
-          )}
         </Container>
       </section>
 
