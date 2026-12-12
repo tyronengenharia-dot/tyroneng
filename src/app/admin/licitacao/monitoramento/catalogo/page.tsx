@@ -7,6 +7,7 @@ import {
 const tamanho = 25
 const link = 'text-blue-300 hover:underline'
 const caixa = 'block rounded bg-zinc-800 px-3 py-2'
+const numero = (n: number | null) => n?.toLocaleString('pt-BR') ?? '—'
 // Campos do filtro comum sem controle próprio nesta tela; preservados ao pesquisar.
 const preservados = ['situacao', 'uf', 'esfera', 'publicadaDe', 'publicadaAte', 'prazoDe', 'prazoAte']
 // Colunas de licitacao_consulta devolvidas por licitacao_filtrar.
@@ -31,7 +32,8 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     .order('atualizada', { ascending: false }).order('chave')
   const [catalogo, historico] = await Promise.all([
     consulta.range((pagina-1)*tamanho,pagina*tamanho),
-    db.from('licitacao_coletas').select('id,fonte,referencia,lidos,paginas,erro,concluida').order('id',{ascending:false}).limit(10),
+    db.from('licitacao_coletas').select('id,fonte,referencia,lidos,paginas,erro,concluida,inseridos,alterados,repetidos,rejeitados,rejeicoes')
+      .order('id',{ascending:false}).limit(15),
   ])
   const registros = ((catalogo.data ?? []) as RegistroCatalogo[]).slice(0,tamanho)
   const chavesComLocal = registros.filter(item => item.municipios_execucao?.length).map(item => item.chave)
@@ -51,7 +53,25 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     <details className="rounded border border-zinc-700 p-3"><summary>Execuções das coletas</summary>
       {historico.error && <p>Falha ao consultar as execuções.</p>}
       {historico.data?.length === 0 && <p>Aguardando a primeira execução.</p>}
-      {historico.data?.map(r => <p key={r.id} className="mt-2 text-sm">{r.referencia} · {r.fonte} · {r.lidos} registros lidos em {r.paginas} páginas · {r.concluida ? 'Concluída' : r.erro || 'Em processamento'}</p>)}
+      {!!historico.data?.length && <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-sm">
+        <thead className="text-zinc-400"><tr>
+          {['Referência','Fonte','Páginas','Lidos','Novos','Alterados','Repetidos','Rejeitados','Situação'].map(t => <th key={t} className="px-2 py-1 font-normal">{t}</th>)}
+        </tr></thead>
+        <tbody>{historico.data.map(r => <tr key={r.id} className="border-t border-zinc-800">
+          <td className="px-2 py-1">{r.referencia}</td><td className="px-2 py-1">{r.fonte}</td>
+          <td className="px-2 py-1">{numero(r.paginas)}</td><td className="px-2 py-1">{numero(r.lidos)}</td>
+          {/* 1.026: contagens nulas são de execuções anteriores à medição. */}
+          {r.inseridos === null
+            ? <td colSpan={4} className="px-2 py-1 text-zinc-500">Não medido</td>
+            : <>
+              <td className="px-2 py-1">{numero(r.inseridos)}</td><td className="px-2 py-1">{numero(r.alterados)}</td>
+              <td className="px-2 py-1">{numero(r.repetidos)}</td>
+              <td className="px-2 py-1">{numero(r.rejeitados)}{r.rejeitados > 0 && <span className="block text-xs text-amber-300">
+                {Object.entries(r.rejeicoes as Record<string, number>).map(([motivo, n]) => `${motivo}: ${n}`).join(' · ')}</span>}</td>
+            </>}
+          <td className="px-2 py-1">{r.concluida ? 'Concluída' : r.erro || 'Em processamento'}</td>
+        </tr>)}</tbody>
+      </table></div>}
     </details>
     <form className="flex flex-wrap items-end gap-3">
       {preservados.map(nome => url.get(nome) && <input key={nome} type="hidden" name={nome} value={url.get(nome)!} />)}

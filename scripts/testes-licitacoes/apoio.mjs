@@ -102,6 +102,17 @@ export function cliente(db) {
 }
 
 /**
+ * Cliente como o código publicado antes da 0036, que não envia p_rejeicoes. Os testes
+ * de migrações anteriores usam este, porque o coletor atual exige a 0036.
+ */
+export function clienteAnterior0036(db) {
+  const c = cliente(db)
+  const rpc = c.rpc
+  c.rpc = (nome, args = {}) => rpc(nome, Object.fromEntries(Object.entries(args).filter(([k]) => k !== 'p_rejeicoes')))
+  return c
+}
+
+/**
  * Substitui fetch pelas respostas reais em cache. `falhas` permite injetar erros:
  * função (url) => status HTTP a devolver, ou nulo para responder normalmente.
  */

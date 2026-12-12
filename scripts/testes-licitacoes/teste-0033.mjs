@@ -3,7 +3,7 @@
 //   node teste-0033.mjs C:/Projetos/TyronGestão
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { MIGRACOES_BASE, ADMIN, SEM_PERFIL, carregarTs, criarBanco, cliente, simularFontes, contar,
+import { MIGRACOES_BASE, ADMIN, SEM_PERFIL, carregarTs, criarBanco, clienteAnterior0036, simularFontes, contar,
   comoUsuario, criarReferencia, compararComReferencia, migracao } from './apoio.mjs'
 
 const repo = process.argv[2]
@@ -25,7 +25,7 @@ function antigoPncp(r) {
 const blob = D.pncp.map(antigoPncp).filter(Boolean)
 await db.query('select public.salvar_coleta_pncp($1,$2)', ['2026-12-11T10:00:00Z', JSON.stringify(blob)])
 simularFontes(D)
-for (const fonte of ['Compras.gov.br', 'TCE-RJ']) assert.equal((await sincronizarFonte(cliente(db), fonte, '2026-12-11')).estado, 'concluída')
+for (const fonte of ['Compras.gov.br', 'TCE-RJ']) assert.equal((await sincronizarFonte(clienteAnterior0036(db), fonte, '2026-12-11')).estado, 'concluída')
 
 const aberto = prazo => Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/.test(prazo) ? prazo : prazo + '-03:00') > Date.now()
 const monitor = sub => comoUsuario(db, sub, 'authenticated', async () =>
@@ -50,14 +50,14 @@ console.log(`paridade de leitura: ${idsBlob.length} oportunidades abertas iguais
 const versoesAntes = await contar(db, `select count(*)::int n from public.licitacao_versoes_fonte where fonte='PNCP'`)
 let falhou = false
 simularFontes(D, { falhas: u => u.hostname === 'pncp.gov.br' && u.searchParams.get('pagina') === '3' && !falhou ? (falhou = true, 500) : null })
-await assert.rejects(sincronizarFonte(cliente(db), 'PNCP', '2026-12-12'), /HTTP 500/)
+await assert.rejects(sincronizarFonte(clienteAnterior0036(db), 'PNCP', '2026-12-12'), /HTTP 500/)
 const parada = (await db.query(`select cursor, paginas, lidos, erro, concluida from public.licitacao_coletas where fonte='PNCP'`)).rows[0]
 assert.deepEqual(parada.cursor, { pagina: 3 }); assert.equal(parada.paginas, 2); assert.equal(parada.lidos, 100)
 assert.match(parada.erro, /HTTP 500/); assert.equal(parada.concluida, null)
 console.log(`falha na página 3: cursor preservado em ${JSON.stringify(parada.cursor)}, ${parada.lidos} registros confirmados, erro registrado`)
 
 const chamadas = simularFontes(D)
-assert.equal((await sincronizarFonte(cliente(db), 'PNCP', '2026-12-13')).estado, 'concluída')
+assert.equal((await sincronizarFonte(clienteAnterior0036(db), 'PNCP', '2026-12-13')).estado, 'concluída')
 assert.deepEqual(chamadas.map(u => u.searchParams.get('pagina')), ['3', '4'])
 assert.equal(chamadas[0].searchParams.get('dataFinal'), '20270312') // referência da execução original + 90 dias
 const fim = (await db.query(`select referencia, paginas, lidos, erro, concluida from public.licitacao_coletas where fonte='PNCP'`)).rows[0]
@@ -68,7 +68,7 @@ console.log('retomada pela página 3 com a referência original; 200 versões no
 
 // Mesma referência no mesmo dia não abre segunda execução.
 const repeticao = simularFontes(D)
-assert.equal((await sincronizarFonte(cliente(db), 'PNCP', '2026-12-12')).estado, 'já iniciada')
+assert.equal((await sincronizarFonte(clienteAnterior0036(db), 'PNCP', '2026-12-12')).estado, 'já iniciada')
 assert.equal(repeticao.length, 0)
 
 // ── Monitor depois da coleta pelo executor ──────────────────────────────────

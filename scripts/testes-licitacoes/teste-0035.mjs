@@ -4,7 +4,7 @@
 // Os dados são os registros reais em cache, gravados pelos coletores do projeto.
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { MIGRACOES_BASE, ADMIN, SEM_PERFIL, carregarTs, criarBanco, cliente, simularFontes,
+import { MIGRACOES_BASE, ADMIN, SEM_PERFIL, carregarTs, criarBanco, clienteAnterior0036, simularFontes,
   comoUsuario, migracao } from './apoio.mjs'
 
 const repo = process.argv[2]
@@ -17,7 +17,7 @@ const db = await criarBanco(repo, [...MIGRACOES_BASE, '0031_licitacao_oportunida
   '0033_pncp_executor_monitor.sql', '0034_licitacao_favoritos_preferencias.sql'])
 simularFontes(D)
 for (const fonte of ['PNCP', 'Compras.gov.br', 'TCE-RJ'])
-  assert.equal((await sincronizarFonte(cliente(db), fonte, '2026-12-12')).estado, 'concluída')
+  assert.equal((await sincronizarFonte(clienteAnterior0036(db), fonte, '2026-12-12')).estado, 'concluída')
 
 const como = (sub, fn, papel = 'authenticated') => comoUsuario(db, sub, papel, fn)
 const linhas = async (sql, p) => (await db.query(sql, p)).rows

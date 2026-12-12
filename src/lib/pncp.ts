@@ -80,11 +80,20 @@ export function endereco(valor: unknown): string | null {
   return limpo && /^https?:\/\/\S+$/i.test(limpo) ? limpo : null
 }
 
-function normalizar(registro: Contratacao): Oportunidade | null {
+/** Contagem de registros descartados por motivo, registrada em cada página confirmada (1.026). */
+export type Rejeicoes = Record<string, number>
+
+export function rejeitar(rejeicoes: Rejeicoes, motivo: string) {
+  rejeicoes[motivo] = (rejeicoes[motivo] ?? 0) + 1
+}
+
+function normalizar(registro: Contratacao): Oportunidade | string {
   const id = registro.numeroControlePNCP
-  const partes = /^(\d{14})-1-(\d+)\/(\d{4})$/.exec(id)
+  const partes = /^(\d{14})-1-(\d+)\/(\d{4})$/.exec(String(id ?? ''))
   // A situação oficial é guardada: suspensas, revogadas e anuladas não são descartadas.
-  if (!partes || !Number.isInteger(registro.situacaoCompraId) || !registro.objetoCompra) return null
+  if (!partes) return 'identificador inválido'
+  if (!Number.isInteger(registro.situacaoCompraId)) return 'situação ausente'
+  if (!registro.objetoCompra) return 'objeto ausente'
 
   const [, cnpj, sequencial, ano] = partes
   return {
@@ -157,7 +166,13 @@ export async function paginaPncp(referencia: string, pagina: number, signal: Abo
   // Espaçamento entre páginas exigido pelo limite de taxa do PNCP (H1).
   if (pagina > 1) await aguardar(2100, undefined, { signal })
   const resultado = await consultarPagina(dataFinal, pagina, signal)
-  const itens = resultado.data.map(normalizar).filter((item): item is Oportunidade => item !== null)
-  return { itens, totalPaginas: resultado.totalPaginas, rejeitados: resultado.data.length - itens.length }
+  const itens: Oportunidade[] = []
+  const rejeicoes: Rejeicoes = {}
+  for (const registro of resultado.data) {
+    const item = registro && typeof registro === 'object' ? normalizar(registro) : 'registro não é objeto'
+    if (typeof item === 'string') rejeitar(rejeicoes, item)
+    else itens.push(item)
+  }
+  return { itens, totalPaginas: resultado.totalPaginas, rejeicoes }
 }
 

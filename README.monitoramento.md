@@ -5,7 +5,7 @@ Acesse **Licitações → Monitoramento** como administrador ou gestor. O painel
 ## Como os dados chegam
 
 - `/api/monitoramento-pncp` (cron diário às 10h UTC) coleta o PNCP; `/api/coletas-complementares` (11h UTC) coleta Compras.gov.br e TCE-RJ. As três fontes usam o mesmo executor com cursor (`src/lib/coletasComplementares.ts`): cada página e suas versões são confirmadas na mesma transação, e uma execução interrompida é retomada da última página confirmada na chamada seguinte.
-- As execuções ficam em `licitacao_coletas` (páginas, registros lidos, erro e conclusão). O histórico fica em `licitacao_versoes_fonte`, e o estado corrente de cada certame em `licitacao_oportunidades`.
+- As execuções ficam em `licitacao_coletas` (páginas, registros lidos, erro e conclusão) com a contagem de novos, alterados, repetidos e rejeitados por motivo, calculada na mesma transação de cada página; a tabela aparece em **Catálogo → Execuções das coletas**. Um registro malformado é rejeitado e contado sem derrubar a página. O histórico fica em `licitacao_versoes_fonte`, e o estado corrente de cada certame em `licitacao_oportunidades`.
 - O painel lê `licitacao_monitor_pncp(p_filtro)`. A tabela `monitoramento_pncp` é legado e não é mais gravada.
 
 ## Filtros
