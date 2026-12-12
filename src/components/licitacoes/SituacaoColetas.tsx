@@ -1,5 +1,6 @@
 // 1.034 · Situação das coletas por fonte, lida de licitacao_coletas_situacao (migração 0038).
 // Sem estado nem efeitos: serve a componentes de servidor (catálogo, dashboard) e ao monitor.
+import type { ReactNode } from 'react'
 
 export type EstadoColeta = 'em_dia' | 'em_andamento' | 'atrasada' | 'erro' | 'parada' | 'sem_coleta'
 
@@ -66,8 +67,8 @@ function resumo(s: SituacaoColeta) {
   return `Atualizada há ${duracao(s.defasagem_segundos)}`
 }
 
-/** Quadro completo por fonte (catálogo). */
-export function QuadroColetas({ situacoes }: { situacoes: SituacaoColeta[] }) {
+/** Quadro completo por fonte (catálogo). `acao` acrescenta um controle a cada cartão (o botão do 1.033). */
+export function QuadroColetas({ situacoes, acao }: { situacoes: SituacaoColeta[]; acao?: (fonte: string) => ReactNode }) {
   return <div className="grid gap-3 md:grid-cols-3">{situacoes.map(s => {
     const estado = ESTADOS[s.estado] ?? ESTADOS.sem_coleta
     return <section key={s.fonte} aria-label={`Coleta ${s.fonte}`} className={`space-y-1 rounded-lg border p-4 text-sm ${estado.cor}`}>
@@ -81,6 +82,7 @@ export function QuadroColetas({ situacoes }: { situacoes: SituacaoColeta[] }) {
       </dl>}
       {s.pendente_desde && s.estado !== 'erro' && s.estado !== 'parada' &&
         <p className="text-xs text-zinc-300">Execução de {s.pendente_referencia} em andamento: {s.pendente_paginas} páginas desde {quando(s.pendente_desde)}</p>}
+      {acao?.(s.fonte)}
     </section>
   })}</div>
 }

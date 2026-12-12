@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 import { COLUNAS_SITUACAO, QuadroColetas, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
+import { BotaoSincronizar } from '@/components/licitacoes/BotaoSincronizar'
 import {
   FONTES, descreverFiltro, filtroParaBanco, filtroParaParams, lerFiltro,
 } from '@/lib/licitacaoFiltros'
@@ -58,7 +59,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     <section aria-labelledby="situacao-coletas" className="space-y-2">
       <h2 id="situacao-coletas" className="font-semibold">Situação das coletas</h2>
       {situacao.error ? <p role="alert">Falha ao consultar a situação das coletas.</p>
-        : <QuadroColetas situacoes={(situacao.data ?? []) as unknown as SituacaoColeta[]} />}
+        : <QuadroColetas situacoes={(situacao.data ?? []) as unknown as SituacaoColeta[]} acao={fonte => <BotaoSincronizar fonte={fonte} />} />}
     </section>
     <details className="rounded border border-zinc-700 p-3"><summary>Execuções das coletas</summary>
       {historico.error && <p>Falha ao consultar as execuções.</p>}
