@@ -1,5 +1,7 @@
 import { setTimeout as aguardar } from 'node:timers/promises'
 
+// Campos comuns ao PNCP e ao Compras.gov.br (src/lib/coletasComplementares.ts).
+// Mudar um nome aqui exige ajustar o recálculo em licitacao_recalcular_oportunidades.
 export interface Oportunidade {
   id: string
   objeto: string
@@ -12,6 +14,25 @@ export interface Oportunidade {
   abertura: string
   prazo: string
   link: string
+  /** Situação oficial: 1 divulgada, 2 revogada, 3 anulada, 4 suspensa. Nula em registros anteriores a 1.055. */
+  situacaoId: number | null
+  situacao: string | null
+  /** F federal, E estadual, M municipal, D distrital, N não informada. */
+  esfera: string | null
+  poder: string | null
+  uf: string | null
+  codigoIbge: number | null
+  unidade: string | null
+  processo: string | null
+  numeroCompra: string | null
+  srp: boolean | null
+  amparoLegal: string | null
+  modoDisputa: string | null
+  instrumento: string | null
+  /** Sistema onde ocorre a disputa, quando informado pelo órgão. */
+  plataforma: string | null
+  informacaoComplementar: string | null
+  atualizadaFonte: string | null
 }
 
 export interface ColetaPncp {
@@ -22,20 +43,48 @@ export interface ColetaPncp {
 interface Contratacao {
   numeroControlePNCP: string
   objetoCompra: string
-  orgaoEntidade: { cnpj: string; razaoSocial: string }
-  unidadeOrgao: { municipioNome: string }
+  orgaoEntidade: { cnpj: string; razaoSocial: string; esferaId?: string | null; poderId?: string | null }
+  unidadeOrgao: { municipioNome: string; codigoIbge?: string | number | null; ufSigla?: string | null; nomeUnidade?: string | null }
   modalidadeNome: string
   valorTotalEstimado: number | null
   dataPublicacaoPncp: string
   dataAberturaProposta: string
   dataEncerramentoProposta: string
   situacaoCompraId: number
+  situacaoCompraNome?: string | null
+  processo?: string | null
+  numeroCompra?: string | null
+  srp?: boolean | null
+  amparoLegal?: { nome?: string | null } | null
+  modoDisputaNome?: string | null
+  tipoInstrumentoConvocatorioNome?: string | null
+  linkSistemaOrigem?: string | null
+  informacaoComplementar?: string | null
+  dataAtualizacao?: string | null
+  dataAtualizacaoGlobal?: string | null
+}
+
+export function texto(valor: unknown): string | null {
+  if (typeof valor !== 'string' && typeof valor !== 'number') return null
+  const limpo = String(valor).trim()
+  return limpo || null
+}
+
+export function codigoIbge(valor: unknown): number | null {
+  const numero = Number(valor)
+  return Number.isInteger(numero) && numero >= 1000000 && numero <= 9999999 ? numero : null
+}
+
+export function endereco(valor: unknown): string | null {
+  const limpo = texto(valor)
+  return limpo && /^https?:\/\/\S+$/i.test(limpo) ? limpo : null
 }
 
 function normalizar(registro: Contratacao): Oportunidade | null {
   const id = registro.numeroControlePNCP
   const partes = /^(\d{14})-1-(\d+)\/(\d{4})$/.exec(id)
-  if (!partes || registro.situacaoCompraId !== 1 || !registro.objetoCompra) return null
+  // A situação oficial é guardada: suspensas, revogadas e anuladas não são descartadas.
+  if (!partes || !Number.isInteger(registro.situacaoCompraId) || !registro.objetoCompra) return null
 
   const [, cnpj, sequencial, ano] = partes
   return {
@@ -50,6 +99,22 @@ function normalizar(registro: Contratacao): Oportunidade | null {
     abertura: registro.dataAberturaProposta,
     prazo: registro.dataEncerramentoProposta,
     link: `https://pncp.gov.br/app/editais/${cnpj}/${ano}/${Number(sequencial)}`,
+    situacaoId: registro.situacaoCompraId,
+    situacao: texto(registro.situacaoCompraNome),
+    esfera: texto(registro.orgaoEntidade.esferaId),
+    poder: texto(registro.orgaoEntidade.poderId),
+    uf: texto(registro.unidadeOrgao.ufSigla),
+    codigoIbge: codigoIbge(registro.unidadeOrgao.codigoIbge),
+    unidade: texto(registro.unidadeOrgao.nomeUnidade),
+    processo: texto(registro.processo),
+    numeroCompra: texto(registro.numeroCompra),
+    srp: typeof registro.srp === 'boolean' ? registro.srp : null,
+    amparoLegal: texto(registro.amparoLegal?.nome),
+    modoDisputa: texto(registro.modoDisputaNome),
+    instrumento: texto(registro.tipoInstrumentoConvocatorioNome),
+    plataforma: endereco(registro.linkSistemaOrigem),
+    informacaoComplementar: texto(registro.informacaoComplementar),
+    atualizadaFonte: texto(registro.dataAtualizacaoGlobal) ?? texto(registro.dataAtualizacao),
   }
 }
 
@@ -78,31 +143,21 @@ async function consultarPagina(dataFinal: string, pagina: number, signal: AbortS
   return resultado
 }
 
-export async function coletarPncp(agora = new Date()): Promise<ColetaPncp> {
-  const dataLimite = new Date(agora.getTime() + 90 * 86_400_000)
-  const dataFinal = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' })
-    .format(dataLimite).replaceAll('-', '')
-  const signal = AbortSignal.timeout(275_000)
-  const primeira = await consultarPagina(dataFinal, 1, signal)
-  const oportunidades = new Map<string, Oportunidade>()
-
-  function adicionar(registros: Contratacao[]) {
-    for (const registro of registros) {
-      const oportunidade = normalizar(registro)
-      if (oportunidade) oportunidades.set(oportunidade.id, oportunidade)
-    }
-  }
-
-  adicionar(primeira.data)
-  for (let pagina = 2; pagina <= primeira.totalPaginas; pagina++) {
-    await aguardar(2100, undefined, { signal })
-    const resultado = await consultarPagina(dataFinal, pagina, signal)
-    adicionar(resultado.data)
-  }
-
-  return {
-    atualizada: agora.toISOString(),
-    oportunidades: [...oportunidades.values()].sort((a, b) => (a.prazo ?? '').localeCompare(b.prazo ?? '')),
-  }
+/**
+ * Uma página de propostas abertas no RJ com encerramento até 90 dias depois da
+ * data de referência (AAAA-MM-DD, Brasília). Usada pelo executor com cursor de
+ * src/lib/coletasComplementares.ts; a referência fixa mantém a mesma consulta
+ * quando uma execução é retomada.
+ */
+export async function paginaPncp(referencia: string, pagina: number, signal: AbortSignal) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(referencia)) throw new Error('Referência inválida para o PNCP.')
+  const limite = new Date(referencia + 'T12:00:00Z')
+  limite.setUTCDate(limite.getUTCDate() + 90)
+  const dataFinal = limite.toISOString().slice(0, 10).replaceAll('-', '')
+  // Espaçamento entre páginas exigido pelo limite de taxa do PNCP (H1).
+  if (pagina > 1) await aguardar(2100, undefined, { signal })
+  const resultado = await consultarPagina(dataFinal, pagina, signal)
+  const itens = resultado.data.map(normalizar).filter((item): item is Oportunidade => item !== null)
+  return { itens, totalPaginas: resultado.totalPaginas, rejeitados: resultado.data.length - itens.length }
 }
 

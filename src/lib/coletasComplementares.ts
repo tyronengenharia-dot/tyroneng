@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { codigoIbge, paginaPncp, texto } from './pncp'
 
-type Fonte = 'Compras.gov.br' | 'TCE-RJ'
+export type Fonte = 'PNCP' | 'Compras.gov.br' | 'TCE-RJ'
 type Cursor = { inicio?: number; modalidade?: number; pagina?: number }
 type Registro = Record<string, string | number | boolean | null>
 
@@ -54,14 +55,29 @@ async function paginaCompras(referencia: string, cursor: Cursor, signal: AbortSi
     if (!r.idCompra || !r.objetoCompra) throw new Error('Registro Compras.gov.br sem identificação.')
     const controle = String(r.numeroControlePNCP ?? '')
     const partes = /^(\d{14})-1-(\d+)\/(\d{4})$/.exec(controle)
+    const situacaoId = Number(r.situacaoCompraIdPncp)
+    // Mesmos nomes de campo do normalizador PNCP (src/lib/pncp.ts).
     return { id: String(r.idCompra), controlePncp: partes ? controle : null, objeto: r.objetoCompra,
       municipio: r.unidadeOrgaoMunicipioNome, orgao: r.orgaoEntidadeRazaoSocial, modalidade: r.modalidadeNome,
-      publicada: r.dataPublicacaoPncp, prazo: r.dataEncerramentoPropostaPncp, valor: r.valorTotalEstimado,
+      publicada: r.dataPublicacaoPncp, abertura: r.dataAberturaPropostaPncp, prazo: r.dataEncerramentoPropostaPncp,
+      valor: r.valorTotalEstimado, cnpj: /^\d{14}$/.test(String(r.orgaoEntidadeCnpj ?? '')) ? r.orgaoEntidadeCnpj : null,
+      situacaoId: Number.isInteger(situacaoId) && situacaoId > 0 ? situacaoId : null,
+      situacao: texto(r.situacaoCompraNomePncp), esfera: texto(r.orgaoEntidadeEsferaId), poder: texto(r.orgaoEntidadePoderId),
+      uf: texto(r.unidadeOrgaoUfSigla), codigoIbge: codigoIbge(r.unidadeOrgaoCodigoIbge), unidade: texto(r.unidadeOrgaoNomeUnidade),
+      processo: texto(r.processo), numeroCompra: texto(r.numeroCompra), srp: typeof r.srp === 'boolean' ? r.srp : null,
+      amparoLegal: texto(r.amparoLegalNome), modoDisputa: texto(r.modoDisputaNomePncp), instrumento: texto(r.tipoInstrumentoConvocatorioNome),
+      plataforma: null, informacaoComplementar: texto(r.informacaoComplementar), atualizadaFonte: texto(r.dataAtualizacaoPncp),
       original: r, link: partes ? `https://pncp.gov.br/app/editais/${partes[1]}/${partes[3]}/${Number(partes[2])}` : url.href }
   })
   const proximo = pagina < resposta.totalPaginas ? { modalidade: indice, pagina: pagina + 1 }
     : indice + 1 < modalidades.length ? { modalidade: indice + 1, pagina: 1 } : null
   return { itens, proximo }
+}
+
+async function paginaPncpCursor(referencia: string, cursor: Cursor, signal: AbortSignal) {
+  const pagina = cursor.pagina ?? 1
+  const { itens, totalPaginas } = await paginaPncp(referencia, pagina, signal)
+  return { itens, proximo: pagina < totalPaginas ? { pagina: pagina + 1 } : null }
 }
 
 export async function sincronizarFonte(db: SupabaseClient, fonte: Fonte, referencia: string) {
@@ -79,7 +95,8 @@ export async function sincronizarFonte(db: SupabaseClient, fonte: Fonte, referen
   const signal = AbortSignal.timeout(255_000)
   try {
     while (!signal.aborted) {
-      const pagina = fonte === 'TCE-RJ' ? await paginaTce(execucao.referencia, cursor, signal)
+      const pagina = fonte === 'PNCP' ? await paginaPncpCursor(execucao.referencia, cursor, signal)
+        : fonte === 'TCE-RJ' ? await paginaTce(execucao.referencia, cursor, signal)
         : await paginaCompras(execucao.referencia, cursor, signal)
       const salvo = await db.rpc('confirmar_pagina_licitacoes', {
         p_id: execucao.id, p_cursor: cursor, p_proximo: pagina.proximo, p_itens: pagina.itens,

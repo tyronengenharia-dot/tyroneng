@@ -1,11 +1,34 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ColetaPncp } from '@/lib/pncp'
+import {
+  desfavoritar, favoritar, importarFavoritos, lerPreferencia, listarFavoritos, salvarPreferencia,
+} from '@/services/licitacaoPreferenciasService'
 
 const termosEngenharia = 'obras, engenharia, reforma, construção, pavimentação, drenagem, saneamento, urbanização, infraestrutura, manutenção predial, instalações elétricas, instalações hidráulicas'
 const filtrosIniciais = { cidade: '', orgao: '', termos: termosEngenharia, minimo: '' }
+type Filtros = typeof filtrosIniciais
+const CONTEXTO = 'monitor_pncp'
+// Chaves usadas antes do 2.052, quando tudo ficava só no navegador.
+const LOCAL_FILTROS = 'tyron-pncp-filtros'
+const LOCAL_FAVORITOS = 'tyron-pncp-favoritos'
+
+function validarFiltros(valor: unknown): Filtros | null {
+  if (!valor || typeof valor !== 'object') return null
+  const v = valor as Record<string, unknown>
+  const texto = (chave: keyof Filtros) => typeof v[chave] === 'string' ? (v[chave] as string).slice(0, 2000) : filtrosIniciais[chave]
+  return { cidade: texto('cidade'), orgao: texto('orgao'), termos: texto('termos'), minimo: texto('minimo') }
+}
+
+function lerLocal(chave: string): unknown {
+  try { return JSON.parse(localStorage.getItem(chave) ?? 'null') } catch { return null }
+}
+
+function apagarLocal(chave: string) {
+  try { localStorage.removeItem(chave) } catch {}
+}
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const dataHora = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo',
@@ -22,6 +45,10 @@ function dataBrasilia(texto?: string) {
   return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(texto) ? texto : texto + '-03:00')
 }
 
+function dominio(endereco: string) {
+  try { return new URL(endereco).hostname } catch { return 'link externo' }
+}
+
 function formatarData(texto?: string) {
   const data = dataBrasilia(texto)
   return Number.isFinite(data) ? dataHora.format(data) : '—'
@@ -36,23 +63,42 @@ export default function MonitoramentoPage() {
   const [carregando, setCarregando] = useState(true)
   const [tentativa, setTentativa] = useState(0)
   const [agora, setAgora] = useState(0)
+  // Favoritos que existiam só neste navegador e aguardam confirmação de titularidade.
+  const [favoritosLocais, setFavoritosLocais] = useState<string[]>([])
+  const [aviso, setAviso] = useState('')
+  const [contaCarregada, setContaCarregada] = useState(false)
+  const salvarFiltrosEm = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => {
-    try {
-      const salvos = JSON.parse(localStorage.getItem('tyron-pncp-filtros') ?? '{}')
-      const ids = JSON.parse(localStorage.getItem('tyron-pncp-favoritos') ?? '[]')
-      // Lê preferências do navegador depois da hidratação.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setFiltros({
-        cidade: typeof salvos?.cidade === 'string' ? salvos.cidade : filtrosIniciais.cidade,
-        orgao: typeof salvos?.orgao === 'string' ? salvos.orgao : filtrosIniciais.orgao,
-        termos: typeof salvos?.termos === 'string' ? salvos.termos : filtrosIniciais.termos,
-        minimo: typeof salvos?.minimo === 'string' ? salvos.minimo : filtrosIniciais.minimo,
+    let ativo = true
+    Promise.all([listarFavoritos(), lerPreferencia(CONTEXTO)])
+      .then(async ([daConta, preferencia]) => {
+        if (!ativo) return
+        setFavoritos(daConta)
+        const salvos = validarFiltros(preferencia)
+        if (salvos) {
+          setFiltros(salvos)
+        } else {
+          // Primeira visita após o 2.052: filtros do navegador passam para a conta.
+          const locais = validarFiltros(lerLocal(LOCAL_FILTROS))
+          if (locais) {
+            setFiltros(locais)
+            await salvarPreferencia(CONTEXTO, locais)
+          }
+        }
+        apagarLocal(LOCAL_FILTROS)
+        const locais = lerLocal(LOCAL_FAVORITOS)
+        const pendentes = Array.isArray(locais)
+          ? [...new Set(locais.filter((id): id is string => typeof id === 'string' && !daConta.includes(id)))]
+          : []
+        if (pendentes.length) setFavoritosLocais(pendentes)
+        else apagarLocal(LOCAL_FAVORITOS)
+        setContaCarregada(true)
       })
-      if (Array.isArray(ids)) setFavoritos(ids.filter(id => typeof id === 'string'))
-    } catch {
-      // O painel permanece utilizável se o armazenamento local estiver indisponível.
-    }
+      .catch(error => {
+        if (ativo) setAviso(error instanceof Error ? error.message : 'Não foi possível carregar sua conta.')
+      })
+    return () => { ativo = false }
   }, [])
 
   useEffect(() => {
@@ -74,16 +120,37 @@ export default function MonitoramentoPage() {
     return () => abort.abort()
   }, [tentativa])
 
-  function alterarFiltro(chave: keyof typeof filtros, valor: string) {
+  function alterarFiltro(chave: keyof Filtros, valor: string) {
     const novos = { ...filtros, [chave]: valor }
     setFiltros(novos)
-    try { localStorage.setItem('tyron-pncp-filtros', JSON.stringify(novos)) } catch {}
+    // Grava na conta depois que a digitação para; não sobrescreve antes de ler o que já estava salvo.
+    if (!contaCarregada) return
+    clearTimeout(salvarFiltrosEm.current)
+    salvarFiltrosEm.current = setTimeout(() => {
+      salvarPreferencia(CONTEXTO, novos).catch(error => setAviso(error.message))
+    }, 700)
   }
 
   function alternarFavorito(id: string) {
-    const novos = favoritos.includes(id) ? favoritos.filter(item => item !== id) : [...favoritos, id]
-    setFavoritos(novos)
-    try { localStorage.setItem('tyron-pncp-favoritos', JSON.stringify(novos)) } catch {}
+    const marcado = favoritos.includes(id)
+    setFavoritos(atuais => marcado ? atuais.filter(item => item !== id) : [...atuais, id])
+    ;(marcado ? desfavoritar(id) : favoritar(id)).catch(error => {
+      setFavoritos(atuais => marcado ? [...atuais, id] : atuais.filter(item => item !== id))
+      setAviso(error.message)
+    })
+  }
+
+  async function decidirFavoritosLocais(importar: boolean) {
+    try {
+      if (importar) {
+        await importarFavoritos(favoritosLocais)
+        setFavoritos(atuais => [...new Set([...atuais, ...favoritosLocais])])
+      }
+      apagarLocal(LOCAL_FAVORITOS)
+      setFavoritosLocais([])
+    } catch (error) {
+      setAviso(error instanceof Error ? error.message : 'Não foi possível importar os favoritos.')
+    }
   }
 
   const termos = filtros.termos.split(',').map(normalizar).filter(Boolean)
@@ -130,7 +197,7 @@ export default function MonitoramentoPage() {
             <input type="checkbox" checked={somenteFavoritos} onChange={e => setSomenteFavoritos(e.target.checked)} />
             Apenas favoritos
           </label>
-          <p className="text-xs text-zinc-400 sm:text-right">Filtros e favoritos salvos neste navegador.</p>
+          <p className="text-xs text-zinc-400 sm:text-right">Filtros e favoritos salvos na sua conta.</p>
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -143,12 +210,32 @@ export default function MonitoramentoPage() {
           }}>Recarregar</button>
         </div>
 
+        {favoritosLocais.length > 0 && (
+          <section aria-label="Favoritos deste navegador" className="space-y-3 rounded-xl border border-blue-900 bg-blue-950/40 p-4 text-sm">
+            <p>
+              Este navegador guarda {favoritosLocais.length === 1 ? '1 favorito marcado' : `${favoritosLocais.length} favoritos marcados`} antes
+              de os favoritos irem para a conta. Se foram marcados por você, importe-os; se o computador é compartilhado, descarte.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button className={botao} onClick={() => decidirFavoritosLocais(true)}>Importar para minha conta</button>
+              <button className={botao} onClick={() => decidirFavoritosLocais(false)}>Descartar</button>
+            </div>
+          </section>
+        )}
+        {aviso && <p role="alert" className="rounded-lg border border-amber-900 bg-amber-950 p-4 text-sm text-amber-200">{aviso}</p>}
         {erro && <p role="alert" className="rounded-lg border border-red-900 bg-red-950 p-4 text-sm text-red-200">{erro}</p>}
         {coleta && !resultados.length && <p className="rounded-lg border border-zinc-800 p-5 text-sm text-zinc-400">Nenhuma oportunidade com os filtros atuais.</p>}
         <ul className="space-y-3">
           {resultados.map(item => (
             <li key={item.id} className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-              <p className="text-xs text-zinc-400">Unidade compradora: {item.municipio} · {item.orgao} · {item.modalidade}</p>
+              <p className="text-xs text-zinc-400">
+                {item.situacaoId != null && item.situacaoId !== 1 && (
+                  <span className="mr-2 rounded bg-amber-950 px-2 py-0.5 font-medium text-amber-200">
+                    {item.situacao ?? 'Situação ' + item.situacaoId}
+                  </span>
+                )}
+                Unidade compradora: {item.municipio} · {item.orgao} · {item.modalidade}
+              </p>
               <h2 className="text-sm font-medium">{item.objeto}</h2>
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-zinc-300">
                 <span>{item.valor === null ? 'Valor indisponível' : moeda.format(item.valor)}</span>
@@ -158,7 +245,12 @@ export default function MonitoramentoPage() {
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <a href={item.link} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-300 hover:underline">Abrir edital no PNCP ↗</a>
-                <button className={botao} aria-pressed={favoritos.includes(item.id)} onClick={() => alternarFavorito(item.id)}>
+                {item.plataforma && (
+                  <a href={item.plataforma} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-300 hover:underline">
+                    Sistema da disputa ({dominio(item.plataforma)}) ↗
+                  </a>
+                )}
+                <button className={botao} disabled={!contaCarregada} aria-pressed={favoritos.includes(item.id)} onClick={() => alternarFavorito(item.id)}>
                   {favoritos.includes(item.id) ? 'Remover favorito' : 'Favoritar'}
                 </button>
               </div>

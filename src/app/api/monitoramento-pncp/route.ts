@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { coletarPncp } from '@/lib/pncp'
+import { sincronizarFonte } from '@/lib/coletasComplementares'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 
 export const maxDuration = 300
@@ -11,17 +11,14 @@ export async function GET(request: Request) {
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY
     if (!key) return Response.json({ erro: 'Credencial da coleta indisponível.' }, { status: 503 })
 
+    // Mesmo executor com cursor das demais fontes: páginas e versões confirmadas
+    // na mesma transação; uma execução interrompida é retomada na próxima chamada.
+    const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+    const referencia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date())
     try {
-      const coleta = await coletarPncp()
-      const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      })
-      const { error } = await supabase.rpc('salvar_coleta_pncp', {
-        p_atualizada: coleta.atualizada,
-        p_oportunidades: coleta.oportunidades,
-      })
-      if (error) throw error
-      return Response.json({ atualizada: coleta.atualizada, quantidade: coleta.oportunidades.length })
+      return Response.json(await sincronizarFonte(db, 'PNCP', referencia))
     } catch (error) {
       console.error('Falha na coleta do PNCP', error)
       return Response.json({ erro: 'A coleta do PNCP falhou.' }, { status: 502 })
@@ -37,19 +34,11 @@ export async function GET(request: Request) {
     return Response.json({ erro: 'Acesso restrito a administradores e gestores.' }, { status: 403 })
   }
 
-  const { data: coleta, error } = await supabase.from('monitoramento_pncp')
-    .select('atualizada, oportunidades').eq('id', true).maybeSingle()
-  if (coleta) return Response.json(coleta)
-
-  // Permite a primeira consulta antes da execução do cron ou da ativação da migração.
-  if (error && !['42P01', 'PGRST205'].includes(error.code)) {
+  // Propostas PNCP com prazo aberto, lidas da tabela única do catálogo (1.054/1.056).
+  const { data, error } = await supabase.rpc('licitacao_monitor_pncp')
+  if (error || !data) {
+    console.error('Falha ao ler o monitor do PNCP', error)
     return Response.json({ erro: 'A coleta salva está indisponível.' }, { status: 503 })
   }
-  try {
-    return Response.json(await coletarPncp())
-  } catch (error) {
-    console.error('Falha na consulta do PNCP', error)
-    return Response.json({ erro: 'O PNCP está indisponível. Tente novamente.' }, { status: 502 })
-  }
+  return Response.json(data)
 }
-

@@ -1,13 +1,22 @@
 # Monitoramento de licitações
 
-Acesse **Licitações → Monitoramento** como administrador ou gestor. O painel lista oportunidades do PNCP com propostas abertas no RJ e encerramento nos próximos 90 dias. Os filtros de município, órgão/CNPJ, termos e valor mínimo e os favoritos ficam no navegador. Cada item abre o edital oficial no PNCP.
+Acesse **Licitações → Monitoramento** como administrador ou gestor. O painel lista oportunidades do PNCP com propostas abertas no RJ e encerramento nos próximos 90 dias, inclusive suspensas, revogadas e anuladas, com o rótulo da situação oficial. Os filtros de município, órgão/CNPJ, termos e valor mínimo e os favoritos ficam salvos na conta de cada pessoa (`licitacao_preferencias` e `licitacao_favoritos`). Favoritos antigos, que ficavam só no navegador, só passam para a conta se a pessoa confirmar. Cada item abre o edital oficial no PNCP e, quando informado, o sistema onde ocorre a disputa.
 
-## Ativação da coleta diária
+## Como os dados chegam
 
-1. Aplique `supabase/migrations/0018_monitoramento_pncp.sql` no Supabase do projeto.
-2. Configure `SUPABASE_SERVICE_ROLE_KEY` e `CRON_SECRET` como variáveis privadas de produção na Vercel. Use um valor aleatório para o segredo do cron.
-3. Publique o código na Vercel. O `vercel.json` agenda a coleta a partir das 07h no horário de Brasília. Até a primeira coleta persistida, o painel consulta o PNCP ao abrir.
-4. Confira a execução no painel **Cron Jobs** da Vercel e confirme no site a data da coleta e a abertura de um edital. Uma coleta malsucedida preserva o último resultado.
+- `/api/monitoramento-pncp` (cron diário às 10h UTC) coleta o PNCP; `/api/coletas-complementares` (11h UTC) coleta Compras.gov.br e TCE-RJ. As três fontes usam o mesmo executor com cursor (`src/lib/coletasComplementares.ts`): cada página e suas versões são confirmadas na mesma transação, e uma execução interrompida é retomada da última página confirmada na chamada seguinte.
+- As execuções ficam em `licitacao_coletas` (páginas, registros lidos, erro e conclusão). O histórico fica em `licitacao_versoes_fonte`, e o estado corrente de cada certame em `licitacao_oportunidades`.
+- O painel lê `licitacao_monitor_pncp()`. A tabela `monitoramento_pncp` é legado e não é mais gravada.
+
+## Ativação
+
+1. Aplique as migrações de `supabase/migrations` em ordem no Supabase do projeto. Cada uma tem um `.down.sql` de reversão quando aplicável.
+2. Configure `SUPABASE_SERVICE_ROLE_KEY` e `CRON_SECRET` como variáveis privadas de produção na Vercel.
+3. Publique o código. O `vercel.json` agenda as coletas.
+4. Confira as execuções no painel **Cron Jobs** da Vercel e em `licitacao_coletas`.
+
+## Testes
+
+`scripts/testes-licitacoes/` contém testes em PGlite com amostra real das fontes. Veja o cabeçalho de cada arquivo.
 
 [Manual de consultas do PNCP](https://www.gov.br/pncp/pt-br/pncp/manuais/ManualPNCPAPIConsultasVerso1.0.pdf)
-
