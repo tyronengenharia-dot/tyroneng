@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { sincronizarFonte } from '@/lib/coletasComplementares'
+import { filtroParaBanco, lerFiltro } from '@/lib/licitacaoFiltros'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 
 export const maxDuration = 300
@@ -34,8 +35,10 @@ export async function GET(request: Request) {
     return Response.json({ erro: 'Acesso restrito a administradores e gestores.' }, { status: 403 })
   }
 
-  // Propostas PNCP com prazo aberto, lidas da tabela única do catálogo (1.054/1.056).
-  const { data, error } = await supabase.rpc('licitacao_monitor_pncp')
+  // Propostas PNCP com prazo aberto, lidas da tabela única do catálogo (1.054/1.056),
+  // com o filtro comum da URL aplicado no banco (2.006).
+  const filtro = filtroParaBanco(lerFiltro(new URL(request.url).searchParams))
+  const { data, error } = await supabase.rpc('licitacao_monitor_pncp', { p_filtro: filtro })
   if (error || !data) {
     console.error('Falha ao ler o monitor do PNCP', error)
     return Response.json({ erro: 'A coleta salva está indisponível.' }, { status: 503 })

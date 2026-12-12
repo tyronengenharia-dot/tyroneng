@@ -6,7 +6,11 @@ Acesse **Licitações → Monitoramento** como administrador ou gestor. O painel
 
 - `/api/monitoramento-pncp` (cron diário às 10h UTC) coleta o PNCP; `/api/coletas-complementares` (11h UTC) coleta Compras.gov.br e TCE-RJ. As três fontes usam o mesmo executor com cursor (`src/lib/coletasComplementares.ts`): cada página e suas versões são confirmadas na mesma transação, e uma execução interrompida é retomada da última página confirmada na chamada seguinte.
 - As execuções ficam em `licitacao_coletas` (páginas, registros lidos, erro e conclusão). O histórico fica em `licitacao_versoes_fonte`, e o estado corrente de cada certame em `licitacao_oportunidades`.
-- O painel lê `licitacao_monitor_pncp()`. A tabela `monitoramento_pncp` é legado e não é mais gravada.
+- O painel lê `licitacao_monitor_pncp(p_filtro)`. A tabela `monitoramento_pncp` é legado e não é mais gravada.
+
+## Filtros
+
+Monitor, catálogo e dashboard usam o mesmo filtro (`src/lib/licitacaoFiltros.ts`), levado de uma tela a outra pela URL e aplicado no banco por `licitacao_oportunidades_filtradas`. O catálogo lê `licitacao_filtrar(p_filtro)` e o dashboard lê `indicadores_licitacoes(p_filtro)`. Termos, municípios e órgãos aceitam vários valores separados por vírgula; vale qualquer um deles, sem diferenciar acentos e maiúsculas. Fontes exigem todas as indicadas. Datas são contadas pelo dia de Brasília. Um filtro com campo desconhecido ou valor inválido é recusado pelo banco; na URL, valores inválidos são ignorados.
 
 ## Ativação
 

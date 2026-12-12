@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import type { ColetaPncp } from '@/lib/pncp'
+import { filtroParaParams, lerFiltro, linkComFiltro } from '@/lib/licitacaoFiltros'
 import {
   desfavoritar, favoritar, importarFavoritos, lerPreferencia, listarFavoritos, salvarPreferencia,
 } from '@/services/licitacaoPreferenciasService'
@@ -36,10 +37,6 @@ const dataHora = new Intl.DateTimeFormat('pt-BR', {
 const campo = 'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100'
 const botao = 'rounded-lg border border-zinc-700 px-3 py-2 text-sm hover:bg-zinc-800 disabled:opacity-50'
 
-function normalizar(texto: string) {
-  return texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
-}
-
 function dataBrasilia(texto?: string) {
   if (!texto) return NaN
   return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(texto) ? texto : texto + '-03:00')
@@ -60,8 +57,10 @@ export default function MonitoramentoPage() {
   const [favoritos, setFavoritos] = useState<string[]>([])
   const [somenteFavoritos, setSomenteFavoritos] = useState(false)
   const [erro, setErro] = useState('')
-  const [carregando, setCarregando] = useState(true)
   const [tentativa, setTentativa] = useState(0)
+  // Consulta enviada ao servidor (parâmetros do filtro comum) e a que já respondeu.
+  const [consultaAplicada, setConsultaAplicada] = useState<string | null>(null)
+  const [respondida, setRespondida] = useState('')
   const [agora, setAgora] = useState(0)
   // Favoritos que existiam só neste navegador e aguardam confirmação de titularidade.
   const [favoritosLocais, setFavoritosLocais] = useState<string[]>([])
@@ -101,9 +100,24 @@ export default function MonitoramentoPage() {
     return () => { ativo = false }
   }, [])
 
+  // Os filtros da tela viram o filtro comum (2.006) e são aplicados no banco,
+  // pelas mesmas regras do catálogo e do dashboard.
+  const filtroDaTela = lerFiltro({ busca: filtros.termos, municipio: filtros.cidade, orgao: filtros.orgao, valorMin: filtros.minimo })
+  const consulta = filtroParaParams(filtroDaTela).toString()
+  const pronto = contaCarregada || aviso !== ''
+  const chave = `${consultaAplicada}#${tentativa}`
+  const carregando = consultaAplicada === null || respondida !== chave
+
   useEffect(() => {
+    if (!pronto) return
+    const espera = setTimeout(() => setConsultaAplicada(consulta), 400)
+    return () => clearTimeout(espera)
+  }, [consulta, pronto])
+
+  useEffect(() => {
+    if (consultaAplicada === null) return
     const abort = new AbortController()
-    fetch('/api/monitoramento-pncp', { signal: abort.signal })
+    fetch('/api/monitoramento-pncp' + (consultaAplicada ? '?' + consultaAplicada : ''), { signal: abort.signal })
       .then(async resposta => {
         const dados = await resposta.json()
         if (!resposta.ok) throw new Error(dados.erro)
@@ -115,10 +129,10 @@ export default function MonitoramentoPage() {
         if (!abort.signal.aborted) setErro(error.message || 'Falha ao carregar o monitoramento.')
       })
       .finally(() => {
-        if (!abort.signal.aborted) setCarregando(false)
+        if (!abort.signal.aborted) setRespondida(`${consultaAplicada}#${tentativa}`)
       })
     return () => abort.abort()
-  }, [tentativa])
+  }, [consultaAplicada, tentativa])
 
   function alterarFiltro(chave: keyof Filtros, valor: string) {
     const novos = { ...filtros, [chave]: valor }
@@ -153,18 +167,9 @@ export default function MonitoramentoPage() {
     }
   }
 
-  const termos = filtros.termos.split(',').map(normalizar).filter(Boolean)
-  const cidades = filtros.cidade.split(',').map(normalizar).filter(Boolean)
-  const orgaos = filtros.orgao.split(',').map(normalizar).filter(Boolean)
+  // Prazo vencido desde a consulta e favoritos ficam no navegador: desmarcar um favorito tem efeito imediato.
   const resultados = (coleta?.oportunidades ?? []).filter(item =>
-    dataBrasilia(item.prazo) > agora &&
-    (!somenteFavoritos || favoritos.includes(item.id)) &&
-    (!cidades.length || cidades.some(cidade => normalizar(item.municipio).includes(cidade))) &&
-    (!orgaos.length || orgaos.some(orgao =>
-      normalizar(item.orgao).includes(orgao) || orgao.replace(/\D/g, '') === item.cnpj)) &&
-    (!termos.length || termos.some(termo => normalizar(item.objeto).includes(termo))) &&
-    (!Number(filtros.minimo) || (item.valor ?? 0) >= Number(filtros.minimo))
-  )
+    dataBrasilia(item.prazo) > agora && (!somenteFavoritos || favoritos.includes(item.id)))
 
   return (
     <main className="min-h-full bg-black p-4 text-zinc-100 sm:p-8">
@@ -173,8 +178,13 @@ export default function MonitoramentoPage() {
           <Link href="/admin/licitacao" className="text-sm text-blue-300 hover:underline">← Licitações</Link>
           <h1 className="mt-3 text-2xl font-semibold">Monitoramento de licitações</h1>
           <p className="mt-1 text-sm text-zinc-400">PNCP · Rio de Janeiro · Propostas abertas com prazo nos próximos 90 dias</p>
-          <Link href="/admin/licitacao/monitoramento/dashboard" className="mr-4 text-sm text-blue-300 hover:underline">Dashboard de licitações →</Link>
-          <Link href="/admin/licitacao/monitoramento/catalogo" className="text-sm text-blue-300 hover:underline">Catálogo e fontes de coleta →</Link>
+          {/* Os mesmos filtros seguem para o dashboard e o catálogo, que cobrem todas as fontes e prazos. */}
+          <Link href={linkComFiltro('/admin/licitacao/monitoramento/dashboard', filtroDaTela)} className="mr-4 text-sm text-blue-300 hover:underline">
+            Dashboard {consulta ? 'com estes filtros' : 'de licitações'} →
+          </Link>
+          <Link href={linkComFiltro('/admin/licitacao/monitoramento/catalogo', filtroDaTela)} className="text-sm text-blue-300 hover:underline">
+            Catálogo {consulta ? 'com estes filtros' : 'e fontes de coleta'} →
+          </Link>
         </header>
 
         <section aria-label="Filtros" className="grid gap-4 rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:grid-cols-2">
@@ -204,10 +214,7 @@ export default function MonitoramentoPage() {
           <p role="status" className="text-sm text-zinc-300">
             {carregando ? 'Consultando oportunidades…' : coleta && `${resultados.length} oportunidades · Coleta de ${formatarData(coleta.atualizada)}`}
           </p>
-          <button className={botao} disabled={carregando} onClick={() => {
-            setCarregando(true)
-            setTentativa(numero => numero + 1)
-          }}>Recarregar</button>
+          <button className={botao} disabled={carregando} onClick={() => setTentativa(numero => numero + 1)}>Recarregar</button>
         </div>
 
         {favoritosLocais.length > 0 && (

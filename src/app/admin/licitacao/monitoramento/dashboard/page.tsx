@@ -1,5 +1,8 @@
 import Link from 'next/link'
 import { createSupabaseServer } from '@/lib/supabaseServer'
+import {
+  descreverFiltro, filtroParaBanco, lerFiltro, linkComFiltro, type FiltroLicitacoes,
+} from '@/lib/licitacaoFiltros'
 
 const catalogo = '/admin/licitacao/monitoramento/catalogo'
 const grupos = [
@@ -10,18 +13,29 @@ const grupos = [
 ] as const
 interface Indicador { dimensao: string; rotulo: string; quantidade: number }
 
-export default async function DashboardLicitacoes() {
+// Cada barra abre o catálogo com o filtro atual mais o recorte da barra (2.006).
+// Fontes exigem todas as indicadas, então a fonte da barra soma-se às já filtradas.
+function recorte(filtro: FiltroLicitacoes, dimensao: typeof grupos[number][0], rotulo: string): Partial<FiltroLicitacoes> {
+  return dimensao === 'fonte' ? { fontes: [...new Set([...(filtro.fontes ?? []), rotulo])] } : { [dimensao]: rotulo }
+}
+
+export default async function DashboardLicitacoes({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const filtro = lerFiltro(await searchParams)
+  const ativos = descreverFiltro(filtro)
   const db = await createSupabaseServer()
-  const {data,error} = await db.rpc('indicadores_licitacoes')
+  const {data,error} = await db.rpc('indicadores_licitacoes', { p_filtro: filtroParaBanco(filtro) })
   const indicadores: Indicador[] = data ?? []
   const total = indicadores.find(i => i.dimensao === 'total')?.quantidade
   return <main className="min-h-screen bg-black p-5 text-zinc-100 md:p-8">
     <div className="mx-auto max-w-6xl space-y-6">
       <Link href="/admin/licitacao/monitoramento" className="text-sm text-blue-300 hover:underline">← Monitoramento</Link>
       <h1 className="text-2xl font-semibold">Dashboard de licitações</h1>
+      {ativos.length > 0 && <p className="text-sm text-zinc-400">
+        Filtros: {ativos.join(' · ')} · <Link href="/admin/licitacao/monitoramento/dashboard" className="text-blue-300 hover:underline">Limpar</Link>
+      </p>}
       {error ? <p role="alert">Falha ao consultar os indicadores.</p> : <>
-        <Link href={catalogo} className="block rounded-xl border border-zinc-700 bg-zinc-900 p-5 hover:border-blue-500">
-          <span className="block text-sm text-zinc-300">Registros no catálogo</span>
+        <Link href={linkComFiltro(catalogo, filtro)} className="block rounded-xl border border-zinc-700 bg-zinc-900 p-5 hover:border-blue-500">
+          <span className="block text-sm text-zinc-300">Registros no catálogo{ativos.length ? ' com estes filtros' : ''}</span>
           <strong className="text-3xl">{total?.toLocaleString('pt-BR')}</strong>
         </Link>
         <div className="grid gap-4 md:grid-cols-2">{grupos.map(([dimensao,titulo]) => {
@@ -31,7 +45,7 @@ export default async function DashboardLicitacoes() {
           return <section key={dimensao} className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
             <h2 className="mb-3 font-semibold">{titulo}</h2>
             {!linhas.length && <p className="text-sm text-zinc-400">Sem dados disponíveis.</p>}
-            {linhas.map(i=><Link key={i.rotulo} href={catalogo+'?'+new URLSearchParams({[dimensao]:i.rotulo})}
+            {linhas.map(i=><Link key={i.rotulo} href={linkComFiltro(catalogo, filtro, recorte(filtro, dimensao, i.rotulo))}
               className="block rounded px-1 py-2 text-sm hover:bg-zinc-800">
               <span className="flex justify-between gap-3"><span>{i.rotulo}</span><strong>{i.quantidade.toLocaleString('pt-BR')}</strong></span>
               <span className="mt-1 block h-1 rounded bg-zinc-800"><span className="block h-full rounded bg-blue-400" style={{width:`${100*i.quantidade/maior}%`}} /></span>
@@ -44,4 +58,3 @@ export default async function DashboardLicitacoes() {
     </div>
   </main>
 }
-
