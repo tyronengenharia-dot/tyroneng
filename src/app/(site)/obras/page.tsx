@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { seo } from '@/lib/seo'
 import { Button } from '@/components/brand/Button'
 import { Container } from '@/components/brand/Container'
 import { Section } from '@/components/brand/Section'
@@ -10,12 +11,12 @@ import { EMPRESA } from '@/content/empresa'
 import { CTA_ORCAMENTO } from '@/content/navegacao'
 
 // Portfólio (brief 6.1): obras reais e autorizadas, com filtro por tipo.
-export const metadata: Metadata = {
-  title: 'Obras',
-  description:
-    'Obras da Tyron Engenharia e Arquitetura no Rio de Janeiro e em Niterói, cada uma com prazo previsto contra o realizado.',
-  alternates: { canonical: '/obras' },
-}
+export const metadata: Metadata = seo({
+  titulo: 'Obras',
+  descricao:
+    'Obras da Tyron Engenharia no Rio de Janeiro e em Niterói, cada uma com prazo previsto contra o realizado.',
+  caminho: '/obras',
+})
 
 export default function Obras() {
   const e = EMPRESA
@@ -46,7 +47,10 @@ export default function Obras() {
         </Container>
       </section>
 
-      <Section className="pb-28 pt-4 md:pb-40">
+      <Section aria-labelledby="titulo-lista" className="pb-28 pt-4 md:pb-40">
+        <h2 id="titulo-lista" className="sr-only">
+          Obras entregues
+        </h2>
         <Portfolio cases={CASES.map(c => ({ slug: c.slug, tipo: c.tipo }))} cartoes={cartoes} />
       </Section>
 

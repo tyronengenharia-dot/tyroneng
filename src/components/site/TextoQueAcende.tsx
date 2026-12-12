@@ -30,7 +30,8 @@ export function TextoQueAcende({ texto, className }: { texto: string; className?
       if (acesas === ultimo) return
       ultimo = acesas
       spans.forEach((s, i) => {
-        s.style.opacity = i < acesas ? '1' : '0.16'
+        // 0.5: a palavra ainda apagada mantém contraste ≥ 3:1 (texto grande) no claro e no escuro
+        s.style.opacity = i < acesas ? '1' : '0.5'
       })
     }
     function agendar() {

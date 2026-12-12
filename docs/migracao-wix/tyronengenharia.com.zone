@@ -1,0 +1,23 @@
+; Registros de DNS de tyronengenharia.com para importar na Cloudflare
+; (Add a domain → importar zone file; ou DNS → Records → Import and Export).
+; Copiados do DNS público em 12/12/2026 (DNS do Wix). Todos "DNS only" (nuvem cinza).
+$ORIGIN tyronengenharia.com.
+$TTL 3600
+
+; --- E-mail (Zoho) ---
+@                   IN MX  10 mx.zoho.com.
+@                   IN MX  20 mx2.zoho.com.
+@                   IN MX  50 mx3.zoho.com.
+@                   IN TXT "v=spf1 include:zoho.com ~all"
+zmail._domainkey    IN TXT "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC1XMFvZiCJNb2B9SMlPfhG51IPjxHlVoLNtWPvD2eVg+fPn5ZyrkH8E+2493CDbzWe05aSVXfZMjggcx2H3PsqzpIOmFMD82e2iF/QGaV3fOMzKPZn9jJLeC1sij2wSRStejn6gTLhwkVmT+13SOWcdVdIzRgc6dOb/jLQnIQoAQIDAQAB"
+@                   IN TXT "zoho-verification=zb05715293.zmverify.zoho.com"
+
+; --- Verificação do Google (Search Console) ---
+@                   IN TXT "google-site-verification=2xIoolzNFO4NvbrBxBnY0Jww3ECktTWkv0--NleXkh4"
+
+; --- Site do Wix (PROVISÓRIO, até o lançamento do site novo) ---
+; No lançamento: apagar estes 4 e criar os valores que a Vercel mostrar (projeto tyroneng).
+@                   IN A     185.230.63.107
+@                   IN A     185.230.63.171
+@                   IN A     185.230.63.186
+www                 IN CNAME cdn3.wixdns.net.

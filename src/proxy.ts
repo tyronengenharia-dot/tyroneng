@@ -27,7 +27,7 @@ const CAMINHOS_ANTIGOS = new Set([
 // `/obras/<uuid>` e `/obras/nova` NÃO são do site: são links antigos do admin e
 // continuam redirecionando.
 const ROTAS_SITE = [
-  '/como-funciona', '/obras', '/arquitetura', '/reformas', '/construcao',
+  '/como-funciona', '/obras', '/reformas', '/construcao',
   '/comercial', '/sobre', '/contato', '/privacidade',
 ]
 const OBRAS_DO_ADMIN = new Set(['nova'])

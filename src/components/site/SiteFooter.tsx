@@ -5,7 +5,7 @@ import { EMPRESA, enderecoEmUmaLinha } from '@/content/empresa'
 import { Valor } from './Pendente'
 
 const link =
-  'underline-offset-4 hover:text-papel hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-papel'
+  'inline-block py-1 underline-offset-4 hover:text-papel hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-papel'
 const rotulo = 'sobrelinha text-[11px] text-texto-escuro-2'
 
 // Rodapé (brief 6.2). Revisão de 11/12/2026: fundo noite, tipografia fina,
@@ -17,9 +17,9 @@ export function SiteFooter() {
       <Container>
         <div className="grid gap-12 md:grid-cols-[1.2fr_1fr_1fr] md:gap-16">
           <div>
-            <Image src="/brand/tyron-logo-branco.png" alt="Tyron" width={1104} height={923} className="h-16 w-auto" />
+            <Image src="/brand/tyron-logo-branco.png" alt="Tyron" width={77} height={64} className="h-16 w-auto" />
             <p className="mt-6 max-w-[22em] leading-[1.7]">
-              Engenharia e arquitetura para obras particulares de alto padrão.
+              Engenharia para obras particulares de alto padrão, com projetos de escritórios de arquitetura parceiros.
             </p>
           </div>
 

@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { after } from 'next/server'
-import { INVESTIMENTOS, PRAZOS_INICIO, TEM_PROJETO, TIPOS_OBRA } from '@/content/orcamento'
+import { INVESTIMENTOS, PRAZOS_INICIO, TEM_PROJETO, TIPOS_OBRA_FORMULARIO } from '@/content/orcamento'
 import { avisarLeadPorEmail, avisarLeadPorWhatsApp } from '@/lib/avisoLead'
 
 export type EstadoOrcamento = {
@@ -51,7 +51,7 @@ export async function enviarOrcamento(_anterior: EstadoOrcamento, fd: FormData):
   if (v.nome.length < 2) erros.nome = 'Informe seu nome.'
   if (digitos.length < 10 || digitos.length > 13) erros.whatsapp = 'Informe o WhatsApp com DDD, por exemplo (21) 98765-4321.'
   if (v.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) erros.email = 'Confira o e-mail.'
-  if (!valido(TIPOS_OBRA, v.tipo_obra)) erros.tipo_obra = 'Escolha o tipo de obra.'
+  if (!valido(TIPOS_OBRA_FORMULARIO, v.tipo_obra)) erros.tipo_obra = 'Escolha o tipo de obra.'
   if (v.local.length < 2) erros.local = 'Informe o bairro ou a cidade.'
   if (!valido(PRAZOS_INICIO, v.prazo_inicio)) erros.prazo_inicio = 'Escolha quando quer começar.'
   if (!valido(INVESTIMENTOS, v.investimento)) erros.investimento = 'Escolha uma faixa de investimento.'

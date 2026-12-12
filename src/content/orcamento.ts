@@ -6,8 +6,13 @@ export const TIPOS_OBRA = [
   { valor: 'reforma_casa', rotulo: 'Reforma de casa' },
   { valor: 'construcao', rotulo: 'Construção de residência' },
   { valor: 'comercial', rotulo: 'Obra comercial' },
+  // A Tyron não vende mais projeto de arquitetura (12/12/2026). O valor fica aqui
+  // para o admin e os avisos ainda nomearem pedidos antigos; o formulário usa
+  // TIPOS_OBRA_FORMULARIO, sem ele.
   { valor: 'arquitetura', rotulo: 'Projeto de arquitetura' },
 ] as const
+
+export const TIPOS_OBRA_FORMULARIO = TIPOS_OBRA.filter(t => t.valor !== 'arquitetura')
 
 export const PRAZOS_INICIO = [
   { valor: 'ate_1_mes', rotulo: 'Em até 1 mês' },

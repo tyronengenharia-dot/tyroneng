@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { seo } from '@/lib/seo'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowUpRight } from 'lucide-react'
@@ -16,6 +17,7 @@ import { CASES, DEPOIMENTOS } from '@/content/cases'
 import { EMPRESA } from '@/content/empresa'
 import { FOTOS } from '@/content/fotos'
 import { CTA_ORCAMENTO } from '@/content/navegacao'
+import { ESCRITORIOS_PARCEIROS, porExtenso } from '@/content/parceiros'
 import { ehPendente } from '@/content/pendente'
 
 // Copy: brief, Apêndice A, com as adaptações registradas no PLANO.obra-aberta.md.
@@ -23,14 +25,13 @@ import { ehPendente } from '@/content/pendente'
 // abertura só com o título; o resto se revela ao rolar. O diferencial (o painel)
 // é contado em capítulos. Animações respeitam "reduzir movimento".
 
-export const metadata: Metadata = {
-  title: {
-    absolute: `${EMPRESA.nome} | Obras de alto padrão no Rio de Janeiro`,
-  },
-  description:
-    'Projeto de arquitetura e execução de engenharia com o mesmo responsável. Acompanhe cronograma, avanço e documentos da sua obra pelo painel do cliente.',
-  alternates: { canonical: '/' },
-}
+export const metadata: Metadata = seo({
+  titulo: `${EMPRESA.nome} | Obras de alto padrão no Rio de Janeiro`,
+  absoluto: true,
+  descricao:
+    'Reformas, construção e obras comerciais de alto padrão com engenheiro responsável e projetos de escritórios de arquitetura parceiros. Acompanhe cronograma, avanço e documentos pelo painel do cliente.',
+  caminho: '/',
+})
 
 const MANIFESTO =
   'Obra de alto padrão não precisa ser um ato de fé. Na Tyron, quem desenha conversa todo dia com quem executa, e você vê tudo: cada etapa, cada medição, cada foto, do primeiro traço à entrega das chaves.'
@@ -54,7 +55,7 @@ export default function Home() {
           className="absolute inset-0 bg-[linear-gradient(180deg,rgba(13,14,16,0.6)_0%,rgba(13,14,16,0.15)_24%,rgba(13,14,16,0.5)_40%,rgba(13,14,16,0.58)_58%,rgba(13,14,16,0.88)_100%),linear-gradient(90deg,rgba(13,14,16,0.55)_0%,rgba(13,14,16,0.2)_55%,rgba(13,14,16,0)_100%)]"
         />
         <Container className="relative flex h-full flex-col justify-end pb-28 md:pb-14">
-          <p className="aparecer sobrelinha text-texto-escuro-3">Engenharia e arquitetura · alto padrão</p>
+          <p className="aparecer sobrelinha text-texto-escuro-3">Engenharia de obras · alto padrão</p>
           <h1 id="titulo-hero" className="titulo-hero mt-6 md:mt-8">
             <span className="linha-hero">
               <span>Sua obra,</span>
@@ -71,7 +72,7 @@ export default function Home() {
             </p>
             <a
               href="#manifesto"
-              className="sobrelinha flex items-center gap-4 text-[11px] text-texto-escuro-3 hover:text-papel focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-papel"
+              className="sobrelinha flex min-h-11 min-w-11 items-center justify-center gap-4 text-[11px] text-texto-escuro-3 hover:text-papel focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-papel"
             >
               <span className="hidden sm:inline">Role para abrir a obra</span>
               <span className="indicador-rolagem" aria-hidden="true" />
@@ -163,26 +164,26 @@ export default function Home() {
         </ol>
       </Section>
 
-      {/* ── 5. Projeto e obra sob o mesmo teto ──────────────── */}
-      <section aria-labelledby="titulo-teto" className="grid bg-branco lg:grid-cols-2">
+      {/* ── 5. Arquitetura em parceria ───────────────────────── */}
+      <section id="arquitetura" aria-labelledby="titulo-teto" className="grid scroll-mt-24 bg-branco lg:grid-cols-2">
         <div className="relative min-h-[460px] lg:min-h-[820px]">
           <FotoFundo foto={FOTOS.projetoEObra} veu="nenhum" sizes="(min-width: 1024px) 50vw, 100vw" />
         </div>
         <div data-revelar className="flex items-center px-[clamp(20px,6vw,104px)] py-24 lg:py-32">
           <div className="max-w-[32em]">
-            <LinhaDeCota>Projeto e obra sob o mesmo teto</LinhaDeCota>
+            <LinhaDeCota>Arquitetura em parceria</LinhaDeCota>
             <h2 id="titulo-teto" className="titulo-h2 mt-8">
-              Quem desenha conversa <em className="font-extralight italic">todo dia</em> com quem executa.
+              O arquiteto desenha. <em className="font-extralight italic">A Tyron constrói.</em>
             </h2>
             <p className="mt-8 text-lg font-light leading-[1.7] text-aco">
-              Na Tyron, o projeto de arquitetura já nasce compatibilizado com estrutura e instalações, e orçado por
-              etapa. Na obra, cada decisão respeita o projeto. Sem empurra-empurra entre escritório de arquitetura e
-              empreiteiro.
+              A Tyron não faz projeto de arquitetura: trabalhamos em parceria com escritórios de arquitetura e
+              executamos o projeto deles, ou o do seu arquiteto. Antes da obra, o projeto é compatibilizado com
+              estrutura e instalações e orçado por etapa. Na obra, cada decisão respeita o que foi desenhado.
             </p>
             <ul className="mt-12 border-t border-concreto">
               {[
-                'Projeto de arquitetura e interiores (RRT)',
-                'Compatibilização de projetos',
+                'Projeto de escritório parceiro ou do seu arquiteto',
+                'Compatibilização com estrutura e instalações',
                 'Execução com engenheiro responsável (ART)',
                 'Um contrato, um cronograma, um painel',
               ].map(i => (
@@ -193,8 +194,8 @@ export default function Home() {
               ))}
             </ul>
             <p className="mt-10 font-light leading-[1.7] text-aco">
-              <span className="font-medium text-grafite">Já tem arquiteto?</span> Executamos projetos de outros
-              escritórios, e o seu arquiteto acompanha a obra no painel também.
+              <span className="font-medium text-grafite">Ainda não tem arquiteto?</span> Indicamos escritórios
+              parceiros, como {porExtenso(ESCRITORIOS_PARCEIROS)}.
             </p>
           </div>
         </div>
@@ -228,12 +229,12 @@ export default function Home() {
               {
                 n: '02',
                 t: 'Projeto e orçamento por etapa.',
-                d: 'Arquitetura, compatibilização e orçamento detalhado: material, mão de obra e prazo de cada etapa.',
+                d: 'Projeto compatibilizado com estrutura e instalações e orçamento detalhado: material, mão de obra e prazo de cada etapa.',
               },
               {
                 n: '03',
                 t: 'Obra com painel aberto.',
-                d: 'ART registrada (e RRT, quando há projeto de arquitetura). Cronograma, avanço, financeiro e fotos visíveis para você em tempo real.',
+                d: 'ART registrada. Cronograma, avanço, financeiro e fotos visíveis para você em tempo real.',
               },
               {
                 n: '04',
@@ -246,7 +247,7 @@ export default function Home() {
                   aria-hidden="true"
                   className="absolute -top-[5px] left-0 hidden size-[11px] rounded-full border border-grafite/50 bg-papel lg:block"
                 />
-                <span className="block text-[56px] font-extralight leading-none tracking-[-0.03em] text-grafite/30">
+                <span className="block text-[56px] font-extralight leading-none tracking-[-0.03em] text-grafite/50">
                   {p.n}
                 </span>
                 <h3 className="titulo-h3 mt-8">{p.t}</h3>
@@ -339,24 +340,18 @@ export default function Home() {
           {[
             {
               n: '01',
-              href: '/arquitetura',
-              t: 'Arquitetura e interiores',
-              d: 'Projeto completo, do estudo preliminar ao executivo, com acompanhamento da obra.',
-            },
-            {
-              n: '02',
               href: '/reformas',
               t: 'Reformas de alto padrão',
               d: 'Apartamentos e casas, com plano de reforma (NBR 16280), ART/RRT e aprovação no condomínio.',
             },
             {
-              n: '03',
+              n: '02',
               href: '/construcao',
               t: 'Construção de residências',
               d: 'Do terreno à entrega, com orçamento por etapa e painel aberto.',
             },
             {
-              n: '04',
+              n: '03',
               href: '/comercial',
               t: 'Obras comerciais',
               d: 'Restaurantes, lojas, consultórios e escritórios, com prazo amarrado à inauguração.',
@@ -446,7 +441,7 @@ export default function Home() {
           <h2 id="titulo-depoimentos" className="sr-only">
             Depoimentos
           </h2>
-          <ul className="grid gap-16 md:grid-cols-2">
+          <ul className={DEPOIMENTOS.length > 1 ? 'grid gap-16 md:grid-cols-2' : 'max-w-[46em]'}>
             {DEPOIMENTOS.map(d => (
               <li key={d.autor} data-revelar>
                 <blockquote className="text-[clamp(22px,2.4vw,34px)] font-extralight leading-[1.4] tracking-[-0.015em]">

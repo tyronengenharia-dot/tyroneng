@@ -8,7 +8,6 @@ export const SERVICOS_MENU = [
 export const MENU = [
   { href: '/como-funciona', rotulo: 'Como funciona' },
   { href: '/obras', rotulo: 'Obras' },
-  { href: '/arquitetura', rotulo: 'Arquitetura' },
   { rotulo: 'Serviços', filhos: SERVICOS_MENU },
   { href: '/sobre', rotulo: 'Sobre' },
 ] as const

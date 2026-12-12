@@ -4,9 +4,9 @@ import { useState } from 'react'
 import type { Case, TipoCase } from '@/content/cases'
 import { cn } from '@/lib/utils'
 
-const FILTROS: (TipoCase | 'Todas')[] = ['Todas', 'Residencial', 'Comercial', 'Arquitetura']
+const FILTROS: (TipoCase | 'Todas')[] = ['Todas', 'Residencial', 'Comercial']
 
-// Filtro do portfólio (brief 6.1: Residencial · Comercial · Arquitetura).
+// Filtro do portfólio (brief 6.1; Arquitetura saiu em 12/12/2026: a Tyron não vende projeto).
 // Os cartões vêm prontos do servidor; aqui só escolhemos quais mostrar.
 export function Portfolio({
   cases,

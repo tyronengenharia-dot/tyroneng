@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { seo } from '@/lib/seo'
 import { Fragment } from 'react'
 import Image from 'next/image'
 import { notFound } from 'next/navigation'
@@ -28,11 +29,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const c = casePorSlug((await params).slug)
   if (!c) return {}
   const resumo = ehPendente(c.resumo) ? `${c.categoria} em ${c.cidade}` : c.resumo
-  return {
-    title: `${c.nome}: ${resumo}`,
-    description: `${c.nome}, ${c.categoria.toLowerCase()} em ${c.cidade}. Ficha técnica, prazo previsto e realizado, e fotos da obra da Tyron.`,
-    alternates: { canonical: `/obras/${c.slug}` },
-  }
+  return seo({
+    titulo: `${c.nome}: ${resumo}`,
+    descricao: `${c.nome}, ${c.categoria.toLowerCase()} em ${c.cidade}. Ficha técnica, prazo previsto e realizado, e fotos da obra da Tyron.`,
+    caminho: `/obras/${c.slug}`,
+  })
 }
 
 function Galeria({ titulo, fotos }: { titulo: string; fotos: Foto[] }) {
@@ -76,6 +77,7 @@ function Ficha({ c }: { c: Case }) {
       </Fragment>,
     ],
     ['Escopo da Tyron', <Valor key="e" v={c.escopo} />],
+    ...(c.projetoArquitetura ? [['Projeto de arquitetura', c.projetoArquitetura] as [string, React.ReactNode]] : []),
     [
       'Prazo',
       <Fragment key="p">
@@ -163,7 +165,7 @@ export default async function PaginaCase({ params }: { params: Promise<{ slug: s
             { n: '02', t: 'A solução', v: c.solucao },
           ].map(b => (
             <div key={b.n} data-revelar>
-              <span className="block text-[clamp(56px,6vw,96px)] font-extralight leading-none tracking-[-0.04em] text-grafite/25">
+              <span className="block text-[clamp(56px,6vw,96px)] font-extralight leading-none tracking-[-0.04em] text-grafite/50">
                 {b.n}
               </span>
               <h2 className="titulo-h2 mt-8">{b.t}</h2>
@@ -216,7 +218,7 @@ export default async function PaginaCase({ params }: { params: Promise<{ slug: s
               ].map(d => (
                 <div
                   key={d.r}
-                  className="flex min-w-0 flex-col-reverse border-b border-papel/15 py-8 pr-6 lg:border-b-0 lg:border-r lg:last:border-r-0 [&:not(:first-child)]:lg:pl-8"
+                  className="flex min-w-0 flex-col-reverse justify-end border-b border-papel/15 py-8 pr-6 lg:border-b-0 lg:border-r lg:last:border-r-0 [&:not(:first-child)]:lg:pl-8"
                 >
                   <dt className="sobrelinha mt-4 text-[10px] text-texto-escuro-2">{d.r}</dt>
                   <dd className="text-[clamp(36px,3.8vw,60px)] font-extralight leading-[1.05] tracking-[-0.03em] [overflow-wrap:anywhere]">

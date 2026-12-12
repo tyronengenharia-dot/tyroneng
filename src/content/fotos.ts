@@ -5,6 +5,8 @@ export type Foto = {
   alt: string
   largura: number
   altura: number
+  /** Ponto da foto que fica visível quando ela é cortada (CSS object-position), ex.: 'center 60%' */
+  posicao?: string
   /** Preenchido em fotos de REFERÊNCIA (não são obra da Tyron): diz o que deve substituí-la */
   referencia?: string
 }
@@ -21,22 +23,23 @@ export function REFERENCIA(substituirPor: string, foto: Omit<Foto, 'referencia'>
 // 2000 px no lado maior, nada de imagem comprimida pelo WhatsApp, alt descritivo
 // e autorização do cliente. Arquivos em /public/site/fotos/.
 export const FOTOS: Record<'hero' | 'projetoEObra' | 'painel', Foto | Pendente> = {
-  /** Fundo do topo da home: horizontal, ≥ 2400 px, ambiente pronto, luz quente */
-  // Referência enviada pelo Rodrigo em 11/12/2026 (não é obra da Tyron).
-  hero: REFERENCIA('foto real de obra entregue no lugar desta referência (capa)', {
-    src: '/site/fotos/capa-living.jpg',
-    alt: 'Sala de estar com painel de madeira, parede de travertino iluminada, sofá curvo claro e jardim tropical atrás da janela',
-    largura: 2000,
-    altura: 1126,
-  }),
-  /** Seção "Projeto e obra sob o mesmo teto": vertical, detalhe de acabamento ou projeto na obra */
-  // Referência enviada pelo Rodrigo em 11/12/2026 (não é obra da Tyron).
-  projetoEObra: REFERENCIA('foto real de detalhe de acabamento no lugar desta referência', {
-    src: '/site/fotos/detalhe-porta-travertino.jpg',
-    alt: 'Detalhe de porta ripada de madeira com puxador de latão ao lado de pilar revestido em travertino',
-    largura: 1947,
+  /** Fundo do topo da home: ambiente pronto, luz quente */
+  // Obra da Tyron (fotos enviadas pelo Rodrigo em 12/12/2026). Vertical: no
+  // computador a foto é cortada na horizontal, centrada nas poltronas e no sofá.
+  hero: {
+    src: '/site/fotos/sala-estar-escritorio.jpg',
+    alt: 'Sala de estar de escritório com duas poltronas de madeira escura, mesa de centro de mármore, sofá de couro caramelo e estantes com painel ripado de madeira',
+    largura: 1500,
     altura: 2000,
-  }),
+    posicao: 'center 62%',
+  },
+  /** Seção "Arquitetura em parceria": vertical, detalhe de acabamento */
+  projetoEObra: {
+    src: '/site/fotos/detalhe-mesa-marmore.jpg',
+    alt: 'Mesa de centro de mármore marrom com livro e bowl de vidro; ao fundo, poltrona de madeira escura e janela com persiana',
+    largura: 1500,
+    altura: 2000,
+  },
   /** Fundo da seção do painel: obra em andamento, organizada, equipe com EPI */
   painel: PENDENTE('foto de obra em andamento, organizada, com equipe de EPI'),
 }

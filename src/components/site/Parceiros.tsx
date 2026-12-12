@@ -20,7 +20,7 @@ function Marca({ p }: { p: Parceiro }) {
       className="max-h-12 w-auto object-contain opacity-80 grayscale transition group-hover:opacity-100 group-hover:grayscale-0"
     />
   ) : (
-    <span className="text-center font-semibold [font-stretch:108%]">{p.nome}</span>
+    <span className="text-center font-semibold">{p.nome}</span>
   )
   const classe = 'group flex h-24 items-center justify-center bg-branco px-6'
   return p.site ? (
@@ -62,11 +62,11 @@ export function Parceiros() {
           {AVISO_PARCEIROS && <Valor v={AVISO_PARCEIROS} />}
         </div>
       ) : (
-        <div className="mt-16 space-y-12">
+        <div className="mt-16 grid gap-12 lg:grid-cols-2 lg:gap-16">
           {categorias.map(({ c, itens }) => (
             <div key={c}>
               <h3 className="sobrelinha text-aco">{ROTULO_CATEGORIA[c]}</h3>
-              <ul className="mt-4 grid grid-cols-2 gap-px border border-concreto bg-concreto sm:grid-cols-3 lg:grid-cols-5">
+              <ul className="mt-4 grid grid-cols-2 gap-px border border-concreto bg-concreto sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
                 {itens.map(p => (
                   <li key={p.nome}>
                     <Marca p={p} />

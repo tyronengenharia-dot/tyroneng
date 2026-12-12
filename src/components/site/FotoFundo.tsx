@@ -30,7 +30,15 @@ export function FotoFundo({ foto, veu = 'forte', prioridade, sizes = '100vw', cl
         </>
       ) : (
         <>
-          <Image src={foto.src} alt="" fill priority={prioridade} sizes={sizes} className="object-cover" />
+          <Image
+            src={foto.src}
+            alt=""
+            fill
+            priority={prioridade}
+            sizes={sizes}
+            className="object-cover"
+            style={foto.posicao ? { objectPosition: foto.posicao } : undefined}
+          />
           {foto.referencia && (
             <div className="absolute right-4 top-28 z-10 max-w-[70%] text-right">
               <Pendente>foto de referência · {foto.referencia}</Pendente>

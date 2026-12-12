@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { seo } from '@/lib/seo'
 import { Button } from '@/components/brand/Button'
 import { Container } from '@/components/brand/Container'
 import { LinhaDeCota } from '@/components/brand/LinhaDeCota'
@@ -8,18 +9,19 @@ import { Valor } from '@/components/site/Pendente'
 import { TextoQueAcende } from '@/components/site/TextoQueAcende'
 import { EMPRESA } from '@/content/empresa'
 import { CTA_ORCAMENTO } from '@/content/navegacao'
+import { ESCRITORIOS_PARCEIROS, porExtenso } from '@/content/parceiros'
 import { ehPendente } from '@/content/pendente'
 
 // Brief 6.4: método detalhado (o que o cliente recebe em cada etapa) +
 // demonstração do painel (#painel) + FAQ. Linguagem visual da 2ª revisão.
 // Modelo de contrato: preço fechado item a item, pago por medição (decisão de 11/12/2026).
 
-export const metadata: Metadata = {
-  title: 'Como funciona',
-  description:
+export const metadata: Metadata = seo({
+  titulo: 'Como funciona',
+  descricao:
     'O método da Tyron em quatro etapas, do primeiro traço à entrega das chaves, e o painel em que você acompanha cronograma, financeiro, diário e documentos da sua obra.',
-  alternates: { canonical: '/como-funciona' },
-}
+  caminho: '/como-funciona',
+})
 
 const ETAPAS = [
   {
@@ -33,9 +35,8 @@ const ETAPAS = [
     n: '02',
     titulo: 'Projeto e orçamento por etapa.',
     texto:
-      'O projeto de arquitetura nasce compatibilizado com estrutura e instalações. O orçamento sai detalhado por etapa, com preço fechado item a item.',
+      'O projeto de arquitetura, de um escritório parceiro ou do seu arquiteto, é compatibilizado com estrutura e instalações. O orçamento sai detalhado por etapa, com preço fechado item a item.',
     recebe: [
-      'Projeto de arquitetura e interiores (RRT), quando contratado',
       'Compatibilização de projetos',
       'Orçamento por etapa: material, mão de obra e prazo',
       'Em reforma de condomínio: plano de reforma (NBR 16280)',
@@ -47,7 +48,7 @@ const ETAPAS = [
     texto:
       'Com a ART registrada, a obra começa e o painel abre para você. Cada avanço, medição e foto fica visível, e nenhuma alteração entra sem a sua aprovação.',
     recebe: [
-      'ART registrada (e RRT, quando há projeto de arquitetura)',
+      'ART registrada no CREA',
       'Engenheiro responsável com nome e CREA',
       'Cronograma, financeiro e diário com fotos no painel',
       'Alterações com impacto em custo e prazo, para você aprovar',
@@ -85,8 +86,8 @@ function perguntas(e: typeof EMPRESA) {
       r: 'O preço é fechado item a item no orçamento. Você paga por medição: o que foi executado no período é medido e cobrado. No painel você acompanha o valor contratado, o que já foi pago e os aditivos aprovados.',
     },
     {
-      p: 'Vocês executam projeto de outro arquiteto?',
-      r: 'Sim. Executamos projetos de outros escritórios, e o seu arquiteto pode acompanhar a obra pelo painel também.',
+      p: 'Vocês fazem o projeto de arquitetura?',
+      r: `Não. A Tyron executa a obra. O projeto vem do seu arquiteto ou de um escritório parceiro, como ${porExtenso(ESCRITORIOS_PARCEIROS)}, e o arquiteto pode acompanhar a obra pelo painel também.`,
     },
     // só aparece com a data definida (dado pendente não vai para o texto da resposta)
     ...(ehPendente(e.painelDisponivelDesde)
@@ -170,7 +171,7 @@ export default function ComoFunciona() {
               className="grid gap-x-14 gap-y-8 border-b border-grafite/20 py-14 md:py-20 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
             >
               <div className="flex gap-8 md:gap-12">
-                <span className="text-[clamp(56px,7vw,112px)] font-extralight leading-[0.85] tracking-[-0.04em] text-grafite/25">
+                <span className="text-[clamp(56px,7vw,112px)] font-extralight leading-[0.85] tracking-[-0.04em] text-grafite/50">
                   {et.n}
                 </span>
                 <div>

@@ -1,14 +1,16 @@
 import type { Metadata } from 'next'
+import { seo } from '@/lib/seo'
 import { LinhaDeCota } from '@/components/brand/LinhaDeCota'
 import { Section } from '@/components/brand/Section'
 import { Valor } from '@/components/site/Pendente'
 import { EMPRESA, enderecoEmUmaLinha } from '@/content/empresa'
 
-export const metadata: Metadata = {
-  title: 'Política de privacidade',
-  description: 'Como a Tyron Engenharia e Arquitetura trata os dados enviados pelo site, conforme a LGPD.',
-  alternates: { canonical: '/privacidade' },
-}
+export const metadata: Metadata = seo({
+  titulo: 'Política de privacidade',
+  descricao:
+    'Como a Tyron Engenharia trata os dados enviados pelo site, conforme a LGPD.',
+  caminho: '/privacidade',
+})
 
 // Descreve apenas o que o sistema faz de fato (formulário /contato → tabela
 // leads; aviso por e-mail via Resend; hospedagem Vercel; banco Supabase).

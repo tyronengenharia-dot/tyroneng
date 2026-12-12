@@ -5,7 +5,7 @@ type Texto = string | Pendente
 // Fonte única dos dados institucionais do site (nome, endereço e telefone
 // precisam ser idênticos em site, JSON-LD, Google e Instagram — brief 6.8).
 export const EMPRESA = {
-  nome: 'Tyron Engenharia e Arquitetura',
+  nome: 'Tyron Engenharia',
   nomeCurto: 'Tyron',
   url: 'https://tyronengenharia.com',
   cnpj: '40.738.112/0001-69' as Texto,

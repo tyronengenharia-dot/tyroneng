@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useActionState, useEffect, useRef } from 'react'
 import { enviarOrcamento, type EstadoOrcamento } from '@/app/(site)/contato/acoes'
-import { INVESTIMENTOS, PRAZOS_INICIO, TEM_PROJETO, TIPOS_OBRA } from '@/content/orcamento'
+import { INVESTIMENTOS, PRAZOS_INICIO, TEM_PROJETO, TIPOS_OBRA_FORMULARIO } from '@/content/orcamento'
 import { cn } from '@/lib/utils'
 import { lerOrigem } from './RastreioOrigem'
 
@@ -180,7 +180,7 @@ export function FormularioOrcamento({ tipoInicial }: { tipoInicial?: string } = 
       <Escolha
         nome="tipo_obra"
         legenda="Tipo de obra"
-        opcoes={TIPOS_OBRA}
+        opcoes={TIPOS_OBRA_FORMULARIO}
         obrig
         erro={erros.tipo_obra}
         valor={v.tipo_obra}

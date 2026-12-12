@@ -2,7 +2,8 @@ import './globals.css'
 import { Inter } from 'next/font/google'
 import { archivo, plexMono } from './fonts'
 
-const inter = Inter({ subsets: ['latin'] })
+// Fonte do sistema (admin). Sem pré-carga: no site ela não é usada e só roubava banda.
+const inter = Inter({ subsets: ['latin'], preload: false })
 
 export const metadata = {
   title: 'Tyron Engenharia',

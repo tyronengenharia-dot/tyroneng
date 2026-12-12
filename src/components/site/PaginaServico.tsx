@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { seo } from '@/lib/seo'
 import Link from 'next/link'
 import { Button } from '@/components/brand/Button'
 import { Container } from '@/components/brand/Container'
@@ -7,7 +8,8 @@ import { Section } from '@/components/brand/Section'
 import { CASES } from '@/content/cases'
 import { EMPRESA } from '@/content/empresa'
 import { CTA_ORCAMENTO } from '@/content/navegacao'
-import { ARQUITETO_RESPONSAVEL, SERVICOS, type Servico } from '@/content/servicos'
+import { ESCRITORIOS_PARCEIROS, porExtenso } from '@/content/parceiros'
+import { SERVICOS, type Servico } from '@/content/servicos'
 import { CartaoCase } from './CartaoCase'
 import { Valor } from './Pendente'
 import { TextoQueAcende } from './TextoQueAcende'
@@ -17,11 +19,7 @@ import { TextoQueAcende } from './TextoQueAcende'
 // serviços · CTA. O conteúdo fica em src/content/servicos.ts.
 
 export function metadataServico(s: Servico): Metadata {
-  return {
-    title: s.meta.titulo,
-    description: s.meta.descricao,
-    alternates: { canonical: `/${s.slug}` },
-  }
+  return seo({ titulo: s.meta.titulo, descricao: s.meta.descricao, caminho: `/${s.slug}` })
 }
 
 function hrefOrcamento(s: Servico) {
@@ -33,28 +31,9 @@ export function PaginaServico({ s }: { s: Servico }) {
   const cases = CASES.filter(c => s.tiposCase.includes(c.tipo))
   const outros = SERVICOS.filter(x => x.slug !== s.slug)
 
-  // Quem vende arquitetura mostra o responsável com registro no CAU (brief 9);
-  // nas páginas de obra, o projeto de arquitetura também é oferecido.
-  const arquiteto = (
-    <>
-      Arquitetura: <Valor v={ARQUITETO_RESPONSAVEL} />
-    </>
-  )
   const garantias: { t: string; v: React.ReactNode; link?: { href: string; rotulo: string } }[] = [
-    s.responsavel === 'arquiteto'
-      ? { t: 'Quem assina o projeto', v: <Valor v={ARQUITETO_RESPONSAVEL} /> }
-      : {
-          t: 'Quem assina a obra',
-          v: (
-            <>
-              {e.engenheiro.nomeCurto} · {e.engenheiro.registro}
-              <span className="mt-3 block text-base text-aco">{arquiteto}</span>
-            </>
-          ),
-        },
-    s.responsavel === 'arquiteto'
-      ? { t: 'Registro', v: 'RRT em todo projeto, e ART quando a Tyron executa a obra.' }
-      : { t: 'Registro', v: 'ART em toda obra, e RRT quando há projeto de arquitetura.' },
+    { t: 'Quem assina a obra', v: `${e.engenheiro.nomeCurto} · ${e.engenheiro.registro}` },
+    { t: 'Registro', v: 'ART em toda obra.' },
     { t: 'Contrato', v: 'Preço fechado, item a item. Você paga por medição, pelo que foi executado.' },
     {
       t: 'Painel da obra',
@@ -172,7 +151,7 @@ export function PaginaServico({ s }: { s: Servico }) {
                 {g.link && (
                   <Link
                     href={g.link.href}
-                    className="mt-5 block w-fit text-[13px] font-medium uppercase tracking-[0.16em] underline underline-offset-[6px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-grafite"
+                    className="mt-4 block w-fit py-2 text-[13px] font-medium uppercase tracking-[0.16em] underline underline-offset-[6px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-grafite"
                   >
                     {g.link.rotulo} →
                   </Link>
@@ -187,8 +166,9 @@ export function PaginaServico({ s }: { s: Servico }) {
             data-revelar
             className="mt-14 max-w-[40em] border-l-2 border-sinal pl-6 text-lg font-light leading-[1.7] text-aco"
           >
-            <span className="font-medium text-grafite">Já tem arquiteto?</span> Executamos projetos de outros
-            escritórios, e o seu arquiteto acompanha a obra no painel também.
+            <span className="font-medium text-grafite">Projeto de arquitetura?</span> A Tyron não faz projeto: executa.
+            Trabalhamos em parceria com escritórios de arquitetura, como {porExtenso(ESCRITORIOS_PARCEIROS)}, e
+            executamos também o projeto do seu arquiteto, que acompanha a obra de perto.
           </p>
         )}
       </Section>

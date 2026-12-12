@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   title: { default: EMPRESA.nome, template: `%s | ${EMPRESA.nome}` },
   // Enquanto o site está em prévia (só equipe), nada é indexado.
   robots: PUBLICO ? undefined : { index: false, follow: false },
+  twitter: { card: 'summary_large_image' },
 }
 
 // Um só endereço, o mesmo do Google e do Instagram (brief 6.8; decisão de 11/12/2026).
