@@ -5,6 +5,8 @@ import { Archivo, IBM_Plex_Mono } from 'next/font/google'
 export const archivo = Archivo({
   subsets: ['latin'],
   axes: ['wdth'],
+  // itálico para palavras de destaque nos títulos do site (revisão de 11/12/2026)
+  style: ['normal', 'italic'],
   variable: '--font-archivo',
   display: 'swap',
 })

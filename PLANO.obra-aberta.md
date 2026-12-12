@@ -4,8 +4,8 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 
 ## Ponto de retomada — 11/12/2026
 
-**Fase 1 commitada (`7fba1a1`). Fase 1.5: migrations 0027/0028 escritas e NÃO aplicadas; código de servidor já usa a sessão.** 0027 e 0028 APLICADAS pelo Rodrigo em 11/12/2026, mas a `main` (produção) ainda roda o código antigo: `/propostas` e `/acervotecnico` de produção quebram até o merge. **Próximo passo: merge da branch na `main`.** Depois: 1.5.03 (buckets privados) e Fase 2.
-**Próxima ação depois da Fase 1: 1.5 — fechar o banco (RLS + buckets), antes de qualquer login de cliente.**
+**Fases 1 e 1.5 (exceto 1.5.02b/1.5.03) prontas; 0027/0028 aplicadas.** O Rodrigo vai commitar e juntar a branch na `main` por conta própria. Até isso, produção (`main` em `f7b7e20`) segue com `/propostas` e `/acervotecnico` quebrados (código antigo × banco fechado).
+**Fase 2 em andamento:** layout, home, `/contato`, `/privacidade`, `/admin/leads` e parceiros prontos, atrás da chave `SITE_PUBLICO`. Formulário testado ponta a ponta (grava + e-mail). **Falta o Rodrigo:** aplicar `0030_leads_guarda.sql`; ativar o CallMeBot e pôr `CALLMEBOT_TELEFONE`/`CALLMEBOT_APIKEY`; conferir na Vercel as mesmas variáveis do `.env.local` (formato `NOME=valor`, sem `;`). `0030` aplicada. **Direção visual revisada (2.04c)** a pedido do Rodrigo ("site antigo é mais sofisticado"): home, header, rodapé, contato no novo estilo; aguarda OK dele e 3 fotos de obra (`src/content/fotos.ts`). **2ª revisão (2.04d)**: home "editorial" que se revela ao rolar. Versões anteriores fora do git: `scratchpad/versao-A` e `versao-B`. **Próximo ID: 2.05** (`/como-funciona`), já no estilo novo.
 
 ## Decisões tomadas
 
@@ -20,18 +20,27 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 | 11/12/2026 | Papéis novos reaproveitam a coluna existente `profiles.role` (não criar `papel`). |
 | 11/12/2026 | **Modelo de contrato: preço fechado item a item, pago por medição** (como obra pública). Um modelo só: não criar `obras.modelo_contrato` por ora. Financeiro do cliente = Contratado (planilha de venda) · Medido/Pago (boletins de medição) · Aditivos. Nunca mostrar custo planejado, custo real, BDI, margem ou preço de fornecedor. Textos do site sem a variante “por administração”. |
 | 11/12/2026 | **Área de atendimento:** bairros de classe média para cima do Rio de Janeiro e Niterói; outras cidades analisadas caso a caso. No site: “Rio de Janeiro e Niterói”, sem lista de bairros e sem páginas por bairro. |
-| 11/12/2026 | **Endereço único** em site, JSON-LD, Google e Instagram: Avenida Ator José Wilker, 600 — CEP 22775-024, Rio de Janeiro/RJ (atendimento com sala de reunião no condomínio). |
+| 11/12/2026 | **Endereço único** em site, JSON-LD, Google e Instagram: Avenida Ator José Wilker, 600 — Barra Olímpica — CEP 22775-024, Rio de Janeiro/RJ (atendimento com sala de reunião no condomínio). Sem bloco/apartamento. |
+| 11/12/2026 | **Destaque: laranja `#FF5A1F`** (cobre comparado no styleguide e descartado). |
+| 11/12/2026 | **Valores dos cases:** prazo previsto × realizado e aditivos em % do contratado. Nada de R$ sem autorização escrita do cliente. |
+| 11/12/2026 | Site atrás da chave `SITE_PUBLICO=1` (env). Desligado: só equipe logada vê, com faixa “Prévia” e `noindex`; o resto do mundo tem o comportamento antigo (`/` → `/admin`, páginas do site → 404). Ligado: o build roda `scripts/check-placeholders.mjs` e **falha** se restar algum `PENDENTE(...)`/`<Pendente>`. |
+| 11/12/2026 | Dados institucionais numa fonte só: `src/content/empresa.ts`. CREA tirado de Configurações do sistema (`empresa_config.rt_crea` = RJ-2019103029). |
+| 11/12/2026 | Dados do Rodrigo: CNPJ 40.738.112/0001-69; 23 obras entregues; primeiro retorno em até 1 hora (útil); painel disponível a partir de dezembro de 2026; arquiteta Ticiana Andrade (UNIFACS; dados da página about-3 do Wix, reescritos no tom do brief), CAU ainda sem número; faixas de investimento do brief aprovadas. |
+| 11/12/2026 | Pedidos do site gravam por uma função `registrar_lead` (security definer, valida e limita frequência), chamada com a chave pública. Assim não entra chave de serviço do Supabase no projeto, e anon continua sem ler nada. Aviso por e-mail via Resend (API HTTP, sem dependência nova). |
+| 11/12/2026 | Favicon: logo inteiro (sem recorte nem redesenho) sobre o papel, em `src/app/favicon.ico` (16/32/48), `icon.png` (512) e `apple-icon.png` (180). Substituiu o triângulo padrão da Vercel, inclusive no admin. |
+| 11/12/2026 | **Arquiteta fora do site por enquanto** (Rodrigo). Textos ajustados para não prometer arquiteta/CAU/RRT em toda obra: selo “ART em toda obra”; risco 03 só com engenheiro; RRT só “quando há projeto de arquitetura”. Dados guardados para o futuro: Ticiana Andrade, arquiteta e urbanista (UNIFACS), interiores residenciais/comerciais/corporativos; CAU não informado. |
+| 11/12/2026 | Ano de início: 2021. Retrato profissional novo do Rodrigo (`public/site/rodrigo-ramos-retrato.jpg`, 880×1100). Seção “Quem assina” com um responsável e números (23 obras · desde 2021 · ART em toda obra). |
+| 11/12/2026 | **Guarda dos pedidos: 12 meses** para os que não viram obra (status ≠ ganho), apagados pela própria `registrar_lead` a cada pedido novo (0030) — sem agendador. Linhas de lead são pequenas; o objetivo é não acumular dado pessoal sem uso. |
+| 11/12/2026 | **Aviso por WhatsApp via CallMeBot com dados mínimos:** só tipo de obra, bairro e link do sistema (o serviço não é oficial e recebe o texto na URL). E-mail (Resend) leva o pedido completo. |
+| 11/12/2026 | **Parceiros comerciais na home** (pedido do Rodrigo): seção “Com quem a Tyron trabalha.”, lista em `src/content/parceiros.ts` (parceiros, fornecedores, marcas; logo opcional). |
+| 11/12/2026 | Logo do site: PNGs transparentes (preto e branco) recortados de `public/logofundobranco.jpg`, sem redesenho, em `public/brand/`. Trocar pelos vetores oficiais quando chegarem. |
 | 11/12/2026 | Nome do painel: **Obra Aberta**. Logo do guindaste mantido sem alteração. |
+| 11/12/2026 | 2ª revisão ("minimalista, diferencial, que dê curiosidade e prenda"): abertura só com o título; cabeçalho mínimo (logo · Pedir orçamento · Menu) que some ao rolar para baixo; menu em tela cheia; manifesto que acende palavra por palavra; o painel contado em 4 capítulos com o painel parado e a parte da vez em destaque; riscos "riscados" por uma linha laranja; método numa linha de cota que se desenha; itálico fino em palavras de destaque; grão de filme nos fundos escuros. Tudo respeita "reduzir movimento" e funciona sem JS. |
+| 11/12/2026 | Direção visual "mais sofisticada" (amigos preferiram o site antigo): o site mantém a estrutura útil (painel, método, números, formulário) e adota a linguagem do antigo: foto escura em tela cheia no topo, títulos finos (Archivo 300), rótulos em caixa alta espaçada, mais respiro, laranja só em detalhes (traços, ícones, sublinhado do menu), botões grafite/papel de cantos retos, entrada suave das seções (respeita "reduzir movimento"). Foto profissional de obra passa a ser requisito para ligar o site. |
 
 ## Decisões pendentes (perguntar antes da parte afetada)
 
-1. ~~Modelo de contrato~~ → decidido 11/12/2026 (ver tabela acima).
-2. ~~Bairros~~ → decidido 11/12/2026.
-3. ~~Endereço~~ → decidido 11/12/2026. Falta confirmar o **bairro** oficial do CEP 22775-024 e se o número do apartamento/bloco aparece (sugestão: não).
-4. Valores dos cases: recomendação é publicar **prazo previsto × realizado** e **aditivos em %** do contratado, sem R$ absolutos; R$ só com autorização escrita do cliente. Aguardando o Rodrigo — antes do case Magari.
-5. ~~Nome do painel~~ → “Obra Aberta”.
-6. Favicon: logo atual em 32 px ou ícone simplificado — quando chegarem os arquivos do logo.
-7. Laranja `#FF5A1F` × cobre `#B5562F`: comparação lado a lado em `/admin/styleguide`; decidir antes do lançamento do site.
+1. Lista de parceiros/fornecedores/marcas (nome, categoria, logo, site).
 
 ## Achados da Fase 0 (11/12/2026)
 
@@ -74,14 +83,36 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 - Dashboard (`/admin`) mostra 0 obras ativas: a consulta pede `nome, progresso, cidade`, mas a tabela usa `name` e não tem as outras duas. Já acontecia antes da Fase 1.
 - Com a janela estreita, o layout do admin rola na horizontal (sidebar fixa + conteúdo). Já acontecia antes.
 
-### Fase 2 — lembrete
+### Fase 2 — Site público (atrás de `SITE_PUBLICO`)
 
-- Ao criar o `/obras` público, restringir o redirect de `/obras` no `src/proxy.ts` aos caminhos com UUID; trocar o redirect de `/` pela home do site.
-- No layout do site: `body:has([data-area="site"])` (ou equivalente) para trocar o fundo escuro global do `body` pelo papel.
+- [x] **2.01** Chave do site no proxy + `/obras/<uuid>` → admin + checagem de pendências no `build`.
+- [x] **2.02** Layout: header (dropdown Serviços, menu mobile com `aria-expanded`), footer grafite, barra mobile WhatsApp/Orçamento, faixa de prévia, JSON-LD `GeneralContractor`, fundo papel no body.
+- [x] **2.03** Home completa (Apêndice A, adaptada ao contrato por medição).
+- [x] **2.04** `/contato` + `/contato/obrigado` + `/privacidade` + `/admin/leads` + 0029 (aplicada) + 0030 (guarda, **falta aplicar**) + aviso por e-mail (testado) e WhatsApp/CallMeBot (código pronto, **falta ativar**).
+- [x] **2.04b** Seção de parceiros na home (aguarda a lista).
+- [x] **2.04c** Revisão visual (home, header transparente sobre a foto, rodapé, botões, `LinhaDeCota`, formulário). Vagas de foto em `src/content/fotos.ts` (hero, projeto e obra, painel) com pendência visível.
+- [x] **2.04d** 2ª revisão da home (`ObraAberta`, `TextoQueAcende`, `Contador`, menu em tela cheia, `PainelPreview` com `foco`). Archivo itálico carregado.
+- [ ] **2.05** `/como-funciona` (método + `#painel` demo + FAQ).
+- [ ] **2.06** `/obras` (portfólio) + `/obras/[slug]` (template de case) — aí incluir `/obras` em `ROTAS_SITE` no proxy.
+- [ ] **2.07** `/arquitetura`, `/reformas`, `/construcao`, `/comercial`.
+- [ ] **2.08** `/sobre` (`/privacidade` já feita em 2.04).
+- [ ] **2.09** SEO: `sitemap.ts`, `robots.ts`, OG por página (`next/og`), redirect `/home` → `/`, favicon.
+- [ ] **2.10** Auditoria: Lighthouse mobile (LCP < 2,5 s, CLS < 0,1), teclado, contraste, zero pendências → ligar `SITE_PUBLICO` só com OK do Rodrigo.
 
-### Fases 2 a 7
+**Conteúdo que só o Rodrigo tem (bloqueia ligar o site):** 3 fotos profissionais de obra entregue para a home (topo horizontal ≥ 2400 px; vertical de detalhe/acabamento; obra em andamento organizada); Magari Cucina (lista abaixo); lista de parceiros com logos; vetores oficiais do logo (os PNGs atuais vêm do JPG). Depoimentos: opcionais.
 
-Conforme seção 13 do brief (site público, domínio, painel v1, painel v2, admin + portfólio, depois).
+**Magari Cucina — o que mandar:**
+1. Autorização por escrito do dono (nome do restaurante, fotos, números; e depoimento, se houver).
+2. Números: área (m²); escopo (o que foi feito, em 1–2 linhas); data de início e de entrega; prazo previsto e realizado (semanas); aditivos em % do contratado (ou “sem aditivos”).
+3. Fotos: 8–15 da obra pronta (mínimo 2000 px no lado maior, horizontal e vertical, de dia, ambiente arrumado; salão, cozinha, fachada, detalhes de acabamento); 3–6 de antes/durante, de preferência do mesmo ângulo das finais. Fotos originais da câmera, não enviadas pelo WhatsApp (ele comprime). Por link do Google Drive ou WeTransfer.
+4. Texto (pode ser tópico solto, eu escrevo): o desafio (prazo da inauguração? obra com vizinho? instalação de cozinha industrial?), 2–3 decisões técnicas, o que saiu do plano e como foi resolvido.
+5. Vídeo: opcional (até 60 s, horizontal, para o case; não é obrigatório para lançar).
+
+**Depoimentos — o que mandar (opcional, só reais):** texto de 2–4 frases escrito ou aprovado pelo cliente; nome como pode aparecer (ex.: “Ana S.”) e bairro ou nome do estabelecimento; autorização por escrito (mensagem de WhatsApp com “autorizo a Tyron a publicar” basta); foto do cliente opcional. Vídeo-depoimento: opcional.
+
+### Fases 3 a 7
+
+Conforme seção 13 do brief (domínio, painel v1, painel v2, admin + portfólio, depois).
 
 ## Diário
 
@@ -116,3 +147,38 @@ Conforme seção 13 do brief (site público, domínio, painel v1, painel v2, adm
 - Teste logado (sessão do Rodrigo, contagem via REST no navegador, branch em `next start`): 56 tabelas/views acessíveis com as mesmas contagens de antes (obras 8, etapas 84, diarios_obra 11, documentos 4, planilha_itens 536, profiles 6, servicos 35, insumos 198); `medicao_boletins` passou a 2 (antes bloqueada até para a equipe). Telas conferidas: obras, obra (custo planejado R$ 238.149,97; aba Custo Real), financeiro, bancos (4 contas), empréstimos, serviços, estoque, acervo, propostas, dashboard de licitações (4.894).
 - Risco aberto: produção roda o código antigo, cujas páginas de propostas e acervo consultam o banco no servidor sem sessão → agora recebem 401. Resolve com o merge.
 - Decisões do Rodrigo registradas na tabela. Exemplo do PainelPreview trocado para o modelo por medição (Contratado · Pago · Aditivos); styleguide ganhou comparação laranja × cobre (classe `.destaque-cobre`).
+
+### 11/12/2026 — Fase 2 (2.01–2.03)
+- Decisões do Rodrigo: bairro Barra Olímpica; laranja; valores dos cases como recomendado; ele mesmo faz commit/merge.
+- Comparação laranja × cobre removida do styleguide e do CSS.
+- Entregue: `src/app/(site)/` (layout + home), `src/components/site/` (SiteHeader, SiteFooter, BarraMobile, Pendente), `src/content/` (empresa, cases, navegacao, pendente), `scripts/check-placeholders.mjs` (no `npm run build`), proxy com chave do site, utilitários `titulo-h1/h2/h3`, logos em `public/brand/`.
+- Adaptações da copy por causa do contrato por medição: risco 01 sem "ou nota lançada"; bloco do painel "Medições, pagamentos e aditivos" (sem "nota fiscal, se por administração"). Card do case com Aditivos % no lugar de valor. "Área do cliente" escondida (`PAINEL_NO_AR = false`). Depoimentos só aparecem se houver reais. Só o case Magari (sem cards de exemplo).
+- Testes: `tsc` e lint limpos; build ok (19 pendências listadas, build segue com site desligado); `SITE_PUBLICO=1 node scripts/check-placeholders.mjs` → sai com erro e lista cada pendência. Sem login: `/` → `/admin`, `/como-funciona` e `/reformas` → 404, `/obras` e `/obras/<uuid>/custo` → admin, `/admin` → login. Logado: home renderiza em 375 px e 1366 px, 1 H1, `noindex`, JSON-LD com endereço e áreas, dropdown abre/fecha (Esc), sem rolagem horizontal; âncoras ficam abaixo do header (88 px).
+- Pendência conhecida: o Next pré-carrega links para páginas ainda não feitas (404 no console da prévia) — some com 2.04–2.08.
+- Comportamento novo para a equipe: abrir `/` logado mostra a prévia do site (faixa amarela com “Ir para o sistema”), não mais o admin direto.
+
+### 11/12/2026 — Fase 2 (2.04 parcial) e dados do Rodrigo
+- Aplicado: CNPJ, 23 obras, retorno em até 1 hora útil, painel desde dezembro de 2026, Ticiana Andrade (bio reescrita sem superlativos, a partir do Wix), foto do Rodrigo (recorte 640×800 da foto enviada), favicon.
+- 2.04: formulário com os campos do brief 6.7, validação no servidor com mensagens por campo (`aria-invalid`/`aria-describedby`), isca para robô + tempo mínimo de 3 s, origem da visita/UTM guardadas no navegador durante a visita, ação no servidor → `registrar_lead` → e-mail via Resend em `after()` (não atrasa a resposta). Página de obrigado (noindex), privacidade, lista em `/admin/leads`.
+- Erro encontrado e corrigido antes do teste: o React limpa o formulário após o envio, e a hora de abertura sumiria no reenvio após um erro de validação (o pedido verdadeiro seria descartado como robô). Agora volta junto com os erros.
+- Testes: `tsc`, lint e build ok (12 pendências restantes). Formulário vazio → 7 mensagens por campo. Formulário válido → erro amigável na tela, campos preservados; log `PGRST202` (função ainda não existe: 0029 não aplicada). `/admin/leads` mostra o aviso de tabela inexistente. `/icon.png` e `/favicon.ico` 200. Sem login, `/contato` → 404 (site desligado).
+- Não testado ainda: gravação real, rate limit e e-mail (dependem de 0029 + Resend).
+
+### 11/12/2026 — Fase 2 (2.04 concluída, parceiros) e decisões
+- Decisões: arquiteta fora; parceiros na home; retrato novo; favicon aprovado; 0029 aplicada; variáveis criadas; início em 2021; guarda “o suficiente” → 12 meses; Magari e depoimentos depois; CallMeBot com dados mínimos.
+- Erros encontrados e corrigidos: (1) `.env.local` com `NOME:valor` → o Next ignorava as 3 variáveis; trocado para `NOME=valor`. (2) `RESEND_API_KEY` e `LEAD_AVISO_EMAIL` terminavam em `;` → Resend respondia “API key is invalid”; `;` removido. Conferir o mesmo na Vercel. (3) Otimizador de imagem servia o retrato antigo (cache pelo nome do arquivo) → arquivo renomeado. (4) `empresa.ts` com import sem uso → lint ok.
+- Testes com o banco real: anon lê `leads` → 401; anon grava direto em `leads` → 401; `registrar_lead` 3× → 200, 4ª → `P0429` (limite); sem consentimento → `22023`; tipo inválido → `23514`. Formulário: envio → `/contato/obrigado` → pedido aparece em `/admin/leads` com todos os campos → log “aviso por e-mail enviado” (Resend aceitou). WhatsApp: “desligado” (faltam variáveis). 5 pedidos de teste apagados depois (0 restantes).
+- Build, `tsc` e lint ok; 9 pendências (Magari 7, foto de obra 1, parceiros 1).
+
+### 11/12/2026 — Fase 2 (2.04c, revisão visual)
+- Pedido: amigos preferiram o site antigo por ser "mais sofisticado". Análise do antigo (Wix): foto escura em tela cheia, DIN Light fina em caixa alta espaçada, grafite + branco, muita foto, pouco texto. Falhas dele: sem preço/prazo/método, galeria sem contexto, nada de prova.
+- Feito: tipografia fina (`titulo-display`, `titulo-h1/h2` peso 300, `sobrelinha`), cor `noite`, botões neutros, `LinhaDeCota` com rótulo espaçado, header transparente com logo branco sobre a foto (sólido ao rolar; menu completo só ≥ 1280 px para não quebrar linha), home reorganizada em blocos de foto + texto, rodapé em 3 colunas, `Revelar` (entrada suave, refeita a cada rota), formulário e contato no novo estilo. Copy e estrutura mantidas.
+- Testes: `tsc`, lint, build ok; 1 H1; sem rolagem horizontal; 24 blocos com revelar; navegação home → contato sem bloco invisível; header transparente só na home.
+- Pendente: 3 fotos de obra (sem elas o topo fica com fundo escuro liso e marcador de pendência).
+
+### 11/12/2026 — Fase 2 (2.04d, 2ª revisão: "prender o cliente")
+- Pedido: mais sofisticação, conceito minimalista, diferencial que dê curiosidade e prenda.
+- Conceito: a página "abre a obra" aos poucos. Roteiro: abertura só com o título → manifesto que acende ao rolar → Obra Aberta em capítulos (cronograma, financeiro, diário, documentos) → três riscos riscados → projeto e obra → método (linha de cota) → obras → serviços → quem assina (23 contando) → "Conte sua obra."
+- Erro meu corrigido: rodei o Prettier sem config do projeto e ele trocou aspas/ponto e vírgula em 8 arquivos do site e no `PainelPreview`; reformatado com o estilo do projeto (aspas simples, sem `;`, 120 colunas).
+- Testes: `tsc`, lint e build ok. Capturas no Chrome headless (servidor local com `SITE_PUBLICO=1`, porta 3200, encerrado) em 1440×900 e 390×844: sem rolagem horizontal, 1 H1, capítulos trocam o destaque do painel, riscos riscados, linha do método desenhada, menu em tela cheia abre. Contador e menu: teclado (Esc, foco preso, volta ao botão) implementado, não testado com leitor de tela.
+- Observação: na prévia, a faixa amarela empurra a abertura no celular; sem a faixa (site ligado) cabe.

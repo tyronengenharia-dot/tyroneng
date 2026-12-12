@@ -20,6 +20,7 @@ const menu = [
   { name: 'Obras',                 href: '/admin/obras',             icon: '🏗️', roles: ['admin','funcionario']  },
   { name: 'Licitações',            href: '/admin/licitacao',         icon: '📋', roles: ['admin','gestor'] },
   { name: 'Documentos Gerais',     href: '/admin/acervotecnico',     icon: '📁', roles: ['admin','gestor']  },
+  { name: 'Pedidos do site',       href: '/admin/leads',             icon: '📨', roles: ['admin'] },
   { name: 'Propostas e Contratos', href: '/admin/propostas',         icon: '📝', roles: ['admin'] },
   { name: 'Estoque da Empresa',    href: '/admin/estoque',           icon: '📦', roles: ['admin','funcionario']  },
   { name: 'Compras',               href: '/admin/compras',           icon: '🛒', roles: ['admin','funcionario']  },

@@ -228,38 +228,6 @@ export default function StyleguidePage() {
             <PainelPreview {...PAINEL_EXEMPLO} />
           </div>
         </div>
-
-        {/* ── Laranja × cobre ────────────────────────────────────── */}
-        <Titulo>Destaque: laranja × cobre</Titulo>
-        <p className="mb-8 max-w-[640px] text-aco">
-          Decisão pendente. O destaque é um token só: trocar é uma linha em <code className="font-mono text-sm">globals.css</code>.
-          Laranja leva texto grafite (5,8:1); cobre leva texto branco (4,8:1).
-        </p>
-        <div className="grid items-start gap-12 lg:grid-cols-2">
-          {[
-            { nome: 'Laranja #FF5A1F', classe: '' },
-            { nome: 'Cobre #B5562F', classe: 'destaque-cobre' },
-          ].map(opcao => (
-            <div key={opcao.nome} className={opcao.classe}>
-              <div className="mb-3 font-mono text-xs uppercase tracking-[0.08em] text-cinza">{opcao.nome}</div>
-              <div className="border border-concreto bg-papel p-6">
-                <LinhaDeCota>Engenharia e arquitetura · alto padrão</LinhaDeCota>
-                <div className="mt-4 text-[34px] font-extrabold leading-[1.05] tracking-[-0.015em] [font-stretch:110%]">
-                  Sua obra, sem caixa-preta.
-                </div>
-                <div className="mt-5 flex flex-wrap gap-3">
-                  <Button>Pedir orçamento</Button>
-                  <Button variante="secundario">Ver o painel</Button>
-                </div>
-                <PainelPreview {...PAINEL_EXEMPLO} destaque className="mt-8 mr-3" />
-              </div>
-              <div className="mt-4 bg-sinal p-6 text-sobre-sinal">
-                <div className="text-[26px] font-extrabold [font-stretch:110%]">Conte sua obra.</div>
-                <p className="mt-1">Leva um minuto.</p>
-              </div>
-            </div>
-          ))}
-        </div>
       </Container>
     </div>
   )

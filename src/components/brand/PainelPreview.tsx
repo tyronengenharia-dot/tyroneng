@@ -3,13 +3,20 @@ import { Camera } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export type StatusEtapaPreview = 'concluida' | 'andamento' | 'futura'
-export type EtapaPreview = { nome: string; inicioPct: number; duracaoPct: number; status: StatusEtapaPreview }
+export type EtapaPreview = {
+  nome: string
+  inicioPct: number
+  duracaoPct: number
+  status: StatusEtapaPreview
+}
 export type KpiPreview = { label: string; valor: string }
+/** Parte do painel em destaque (as outras ficam esmaecidas) — usado no site para contar o painel por capítulos */
+export type RegiaoPainel = 'avanco' | 'financeiro' | 'cronograma' | 'diario' | 'documentos'
 
 export type PainelPreviewProps = {
   /** true no site público e na demonstração: mostra "EXEMPLO" */
   exemplo?: boolean
-  /** sombra sólida laranja deslocada — só no hero */
+  /** sombra profunda + contorno sutil — só no hero (revisão de 11/12/2026; antes, sombra laranja) */
   destaque?: boolean
   atualizadoEm: string
   titulo: string
@@ -19,8 +26,14 @@ export type PainelPreviewProps = {
   /** varia conforme o modelo de contrato (brief 8.2) */
   kpis: [KpiPreview, KpiPreview, KpiPreview]
   etapas: EtapaPreview[]
-  diario?: { titulo: string; texto: string; thumbUrl?: string; thumbAlt?: string }
+  diario?: {
+    titulo: string
+    texto: string
+    thumbUrl?: string
+    thumbAlt?: string
+  }
   documentos?: string[]
+  foco?: RegiaoPainel[]
   className?: string
 }
 
@@ -30,13 +43,15 @@ const limitar = (n: number) => Math.min(100, Math.max(0, n))
 // geral do portal (dados reais) e no admin ("ver como o cliente vê"). Brief 8.5.
 export function PainelPreview(p: PainelPreviewProps) {
   const avanco = limitar(Math.round(p.avancoPct))
+  const realce = (r: RegiaoPainel) =>
+    cn('transition-opacity duration-700', !!p.foco?.length && !p.foco.includes(r) && 'opacity-20')
 
   return (
     <figure
       aria-label={p.exemplo ? 'Exemplo do painel do cliente' : 'Resumo da obra'}
       className={cn(
         'marca m-0 bg-grafite p-7 text-papel',
-        p.destaque && 'shadow-[12px_12px_0_var(--color-sinal)]',
+        p.destaque && 'shadow-[0_50px_100px_-30px_rgba(0,0,0,0.75)] ring-1 ring-papel/10',
         p.className,
       )}
     >
@@ -48,7 +63,7 @@ export function PainelPreview(p: PainelPreviewProps) {
       <div className="mt-4 text-[22px] font-bold leading-tight">{p.titulo}</div>
       <div className="mt-1.5 text-sm text-texto-escuro-2">{p.subtitulo}</div>
 
-      <div className="mt-5">
+      <div className={cn('mt-5', realce('avanco'))}>
         <div className="flex justify-between font-mono text-[13px]">
           <span>Avanço físico</span>
           <span>{avanco}%</span>
@@ -65,7 +80,9 @@ export function PainelPreview(p: PainelPreviewProps) {
         </div>
       </div>
 
-      <dl className="mt-5 grid grid-cols-3 gap-px border border-linha-escura bg-linha-escura">
+      <dl
+        className={cn('mt-5 grid grid-cols-3 gap-px border border-linha-escura bg-linha-escura', realce('financeiro'))}
+      >
         {p.kpis.map(k => (
           <div key={k.label} className="bg-grafite p-3">
             <dt className="font-mono text-[11px] uppercase tracking-[0.08em] text-texto-escuro-2">{k.label}</dt>
@@ -74,38 +91,47 @@ export function PainelPreview(p: PainelPreviewProps) {
         ))}
       </dl>
 
-      <div className="mt-5 font-mono text-[11px] uppercase tracking-[0.08em] text-texto-escuro-2">Cronograma</div>
-      <ul className="mt-2.5 space-y-2">
-        {p.etapas.map(e => (
-          <li key={e.nome} className="flex items-center gap-3">
-            <span
-              className={cn(
-                'w-[140px] flex-none truncate text-[13px]',
-                e.status === 'andamento' ? 'font-semibold text-papel' : 'text-areia',
-              )}
-            >
-              {e.nome}
-              <span className="sr-only">
-                {e.status === 'concluida' ? ' (concluída)' : e.status === 'andamento' ? ' (em andamento)' : ' (a iniciar)'}
-              </span>
-            </span>
-            <div aria-hidden="true" className="relative h-2 flex-1 bg-grafite-2">
-              <div
+      <div className={realce('cronograma')}>
+        <div className="mt-5 font-mono text-[11px] uppercase tracking-[0.08em] text-texto-escuro-2">Cronograma</div>
+        <ul className="mt-2.5 space-y-2">
+          {p.etapas.map(e => (
+            <li key={e.nome} className="flex items-center gap-3">
+              <span
                 className={cn(
-                  'absolute inset-y-0',
-                  e.status === 'concluida' && 'bg-chumbo',
-                  e.status === 'andamento' && 'bg-sinal',
-                  e.status === 'futura' && 'border border-chumbo',
+                  'w-[140px] flex-none truncate text-[13px]',
+                  e.status === 'andamento' ? 'font-semibold text-papel' : 'text-areia',
                 )}
-                style={{ left: `${limitar(e.inicioPct)}%`, width: `${limitar(e.duracaoPct)}%` }}
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
+              >
+                {e.nome}
+                <span className="sr-only">
+                  {e.status === 'concluida'
+                    ? ' (concluída)'
+                    : e.status === 'andamento'
+                      ? ' (em andamento)'
+                      : ' (a iniciar)'}
+                </span>
+              </span>
+              <div aria-hidden="true" className="relative h-2 flex-1 bg-grafite-2">
+                <div
+                  className={cn(
+                    'absolute inset-y-0',
+                    e.status === 'concluida' && 'bg-chumbo',
+                    e.status === 'andamento' && 'bg-sinal',
+                    e.status === 'futura' && 'border border-chumbo',
+                  )}
+                  style={{
+                    left: `${limitar(e.inicioPct)}%`,
+                    width: `${limitar(e.duracaoPct)}%`,
+                  }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       {p.diario && (
-        <div className="mt-5 flex items-start gap-3.5 border-t border-linha-escura pt-4">
+        <div className={cn('mt-5 flex items-start gap-3.5 border-t border-linha-escura pt-4', realce('diario'))}>
           {p.diario.thumbUrl ? (
             <Image
               src={p.diario.thumbUrl}
@@ -115,7 +141,10 @@ export function PainelPreview(p: PainelPreviewProps) {
               className="size-[60px] flex-none object-cover"
             />
           ) : (
-            <div aria-hidden="true" className="flex size-[60px] flex-none items-center justify-center bg-linha-escura text-chumbo">
+            <div
+              aria-hidden="true"
+              className="flex size-[60px] flex-none items-center justify-center bg-linha-escura text-chumbo"
+            >
               <Camera size={22} strokeWidth={1.6} />
             </div>
           )}
@@ -127,7 +156,7 @@ export function PainelPreview(p: PainelPreviewProps) {
       )}
 
       {p.documentos?.length ? (
-        <ul className="mt-4 flex flex-wrap gap-2 font-mono text-xs text-areia">
+        <ul className={cn('mt-4 flex flex-wrap gap-2 font-mono text-xs text-areia', realce('documentos'))}>
           {p.documentos.map(d => (
             <li key={d} className="border border-aco px-2.5 py-1.5">
               {d}

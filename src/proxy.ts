@@ -7,19 +7,36 @@ import type { NextRequest } from 'next/server'
 // Áreas do projeto:
 //   /admin/**  → sistema interno: exige login e papel de equipe
 //   /api/**    → rotas de API (cada uma faz a própria checagem)
-//   resto      → público (site, login)
+//   site       → público quando SITE_PUBLICO=1; antes disso, só a equipe logada
+//                vê (prévia) e o resto do mundo cai no comportamento antigo
+//   resto      → público (login)
 
 const ADMIN = '/admin'
 
 // Primeiro segmento dos caminhos que o admin usava antes de ir para /admin.
-// Redirecionamos com 307 (temporário) porque `/` e `/obras` vão virar páginas
-// do site público na Fase 2 — um 308 ficaria preso no cache dos navegadores.
+// Redirecionamos com 307 (temporário): `/` e `/obras` viram páginas do site
+// quando ele for ligado, e um 308 ficaria preso no cache dos navegadores.
 const CAMINHOS_ANTIGOS = new Set([
   'acervotecnico', 'agenda', 'auditoria', 'bancos', 'comparacao', 'compras',
   'configuracoes', 'contratos', 'emprestimos', 'estoque', 'financeiro', 'folha',
   'gestao-de-pessoas', 'insumos', 'licitacao', 'notas-fiscais', 'obras',
   'propostas', 'referencias', 'relatorios', 'servicos',
 ])
+
+// Páginas do site público (brief 6.1). `/obras/<uuid>` NÃO é do site: é link
+// antigo do admin e continua redirecionando.
+// TODO Fase 2: incluir '/obras' quando a página de portfólio existir (até lá,
+// `/obras` segue indo para /admin/obras, como antes).
+const ROTAS_SITE = [
+  '/como-funciona', '/arquitetura', '/reformas', '/construcao',
+  '/comercial', '/sobre', '/contato', '/privacidade',
+]
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const PAPEIS_EQUIPE = ['admin', 'gestor', 'funcionario']
+
+function ehRotaSite(pathname: string) {
+  return pathname === '/' || ROTAS_SITE.some(rota => casa(pathname, rota))
+}
 
 // Para onde cada papel vai ao abrir /admin
 const HOME_POR_PAPEL: Record<string, string> = {
@@ -49,29 +66,8 @@ function casa(pathname: string, rota: string) {
   return pathname === rota || pathname.startsWith(rota + '/')
 }
 
-export async function proxy(request: NextRequest) {
-  const { pathname, search } = request.nextUrl
-
-  // Raiz: até o site público existir (Fase 2), quem abre "/" cai no admin.
-  if (pathname === '/') {
-    return NextResponse.redirect(new URL(ADMIN, request.url), 307)
-  }
-
-  // Caminhos antigos do admin → /admin/...
-  const primeiro = pathname.split('/')[1] ?? ''
-  if (CAMINHOS_ANTIGOS.has(primeiro)) {
-    return NextResponse.redirect(new URL(`${ADMIN}${pathname}${search}`, request.url), 307)
-  }
-
-  // Tudo que não é admin é público.
-  if (!casa(pathname, ADMIN)) {
-    return NextResponse.next()
-  }
-
-  // Resposta mutável para o Supabase poder renovar os cookies de sessão
-  const response = NextResponse.next({ request: { headers: request.headers } })
-
-  const supabase = createServerClient(
+function clienteSupabase(request: NextRequest, response: NextResponse) {
+  return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -88,24 +84,61 @@ export async function proxy(request: NextRequest) {
       },
     }
   )
+}
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+async function lerPapel(supabase: ReturnType<typeof clienteSupabase>) {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { user: null, role: null }
+  const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+  return { user, role: (profile?.role as string | undefined) ?? 'viewer' }
+}
 
-  if (!user) {
+export async function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl
+  const segmentos = pathname.split('/')
+  const primeiro = segmentos[1] ?? ''
+
+  // Links antigos de obra do admin (/obras/<uuid>/...) → /admin/obras/<uuid>/...
+  if (primeiro === 'obras' && UUID.test(segmentos[2] ?? '')) {
+    return NextResponse.redirect(new URL(`${ADMIN}${pathname}${search}`, request.url), 307)
+  }
+
+  // Site público
+  if (ehRotaSite(pathname)) {
+    if (process.env.SITE_PUBLICO === '1') return NextResponse.next()
+
+    // Site ainda desligado: só a equipe logada vê, como prévia.
+    const response = NextResponse.next({ request: { headers: request.headers } })
+    const { role } = await lerPapel(clienteSupabase(request, response))
+    if (role && PAPEIS_EQUIPE.includes(role)) return response
+
+    // Para os demais, o comportamento de antes do site.
+    if (pathname === '/') return NextResponse.redirect(new URL(ADMIN, request.url), 307)
+    return NextResponse.rewrite(new URL('/_site-desligado', request.url), { status: 404 })
+  }
+
+  // Caminhos antigos do admin → /admin/...
+  if (CAMINHOS_ANTIGOS.has(primeiro)) {
+    return NextResponse.redirect(new URL(`${ADMIN}${pathname}${search}`, request.url), 307)
+  }
+
+  // Tudo que não é admin é público.
+  if (!casa(pathname, ADMIN)) {
+    return NextResponse.next()
+  }
+
+  // Resposta mutável para o Supabase poder renovar os cookies de sessão
+  const response = NextResponse.next({ request: { headers: request.headers } })
+  const supabase = clienteSupabase(request, response)
+
+  const { user, role } = await lerPapel(supabase)
+
+  if (!user || !role) {
     const loginUrl = new URL('/login', request.url)
     loginUrl.searchParams.set('next', pathname + search)
     return NextResponse.redirect(loginUrl)
   }
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
-
-  const role: string = profile?.role ?? 'viewer'
   const home = HOME_POR_PAPEL[role]
 
   // Papel sem área no admin (ex.: futuro cliente) → login com aviso, sem laço de redirect.

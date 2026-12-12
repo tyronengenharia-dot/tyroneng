@@ -13,8 +13,8 @@
    · grafite/sinal 5,8 · texto-escuro-2/grafite 8,1. Reprovam: sinal como texto
    sobre papel (2,8), branco sobre sinal (3,1), cinza sobre concreto (4,4),
    #0E7A4F sobre fundo ok (4,4) — por isso o texto "ok" usa #0E4D2C.
-   Para trocar o destaque pelo cobre: --color-sinal: #B5562F e
-   --color-sobre-sinal: #FFFFFF (4,8).
+   Destaque decidido em 11/12/2026: laranja. O cobre #B5562F (com texto branco,
+   4,8:1) foi comparado e descartado.
    ============================================================================= */
 @theme {
   --color-papel: #F3F1EC;
@@ -26,6 +26,7 @@
   --color-sinal: #FF5A1F;
   --color-sobre-sinal: #141619;
   --color-grafite-2: #1E2226;
+  --color-noite: #0D0E10;
   --color-linha-escura: #2A2E33;
   --color-chumbo: #6B7178;
   --color-areia: #D5D1C8;
@@ -53,11 +54,212 @@
   font-family: var(--font-sans);
 }
 
-/* Alternativa de destaque em avaliação (decisão pendente nº 7). Aplicada só
-   dentro do bloco de comparação do styleguide. */
-.destaque-cobre {
-  --color-sinal: #B5562F;
-  --color-sobre-sinal: #FFFFFF;
+/* Escala de títulos do site. Revisão de 11/12/2026 ("mais sofisticado"):
+   títulos finos (Archivo 300), largura normal, inspirados no site antigo
+   (DIN Light, caixa alta espaçada). O peso volta só em números e nomes. */
+@utility titulo-display {
+  font-size: clamp(44px, 6vw, 92px);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+@utility titulo-h1 {
+  font-size: clamp(40px, 4.6vw, 68px);
+  font-weight: 300;
+  letter-spacing: -0.025em;
+  line-height: 1.04;
+}
+@utility titulo-h2 {
+  font-size: clamp(32px, 3.6vw, 54px);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+@utility titulo-h3 {
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  line-height: 1.25;
+}
+/* Rótulo em caixa alta espaçada (substitui o mono nos textos de marketing) */
+@utility sobrelinha {
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.24em;
+  line-height: 1.4;
+}
+
+/* ── Linguagem "editorial" do site (2ª revisão de 11/12/2026) ───────────── */
+@utility titulo-hero {
+  font-size: clamp(40px, 11.5vw, 172px);
+  font-weight: 200;
+  letter-spacing: -0.045em;
+  line-height: 0.94;
+}
+@utility texto-manifesto {
+  font-size: clamp(28px, 4.1vw, 60px);
+  font-weight: 300;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+}
+
+/* Grão de filme sobre fundos escuros: dá textura e profundidade */
+.grao::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Abertura da home: linhas do título sobem de trás de uma máscara */
+.linha-hero {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
+}
+.linha-hero > span {
+  display: block;
+  animation: subir 1.3s cubic-bezier(0.2, 0.75, 0.15, 1) both;
+}
+.linha-hero:nth-child(2) > span {
+  animation-delay: 0.14s;
+}
+@keyframes subir {
+  from { transform: translateY(108%); }
+  to { transform: none; }
+}
+.aparecer {
+  animation: aparecer 1.4s 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes aparecer {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.zoom-lento {
+  animation: zoom-lento 16s cubic-bezier(0.15, 0.6, 0.2, 1) both;
+}
+@keyframes zoom-lento {
+  from { transform: scale(1.14); }
+  to { transform: scale(1); }
+}
+/* Indicador de rolagem: um ponto que desce por uma linha */
+.indicador-rolagem {
+  position: relative;
+  display: block;
+  width: 1px;
+  height: 44px;
+  background: color-mix(in srgb, currentColor 25%, transparent);
+  overflow: hidden;
+}
+.indicador-rolagem::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -40%;
+  width: 1px;
+  height: 40%;
+  background: currentColor;
+  animation: descer 2.2s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+@keyframes descer {
+  to { top: 100%; }
+}
+
+/* Riscos "riscados": uma linha laranja atravessa o texto quando ele entra na tela */
+.risco {
+  position: relative;
+  display: inline;
+  background-image: linear-gradient(var(--color-sinal), var(--color-sinal));
+  background-repeat: no-repeat;
+  background-position: 0 58%;
+  background-size: 100% 2px;
+}
+.js [data-revelar] .risco {
+  background-size: 0% 2px;
+  transition: background-size 1.4s 0.35s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.js [data-revelar='visivel'] .risco {
+  background-size: 100% 2px;
+}
+
+/* Linha de cota que se desenha (método em 4 etapas) */
+.js [data-revelar] .desenhar-x {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 1.8s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.js [data-revelar='visivel'] .desenhar-x {
+  transform: none;
+}
+
+/* Menu em tela cheia: itens entram em sequência (atraso inline por item) */
+[data-area='site'] [role='dialog']:not([hidden]) {
+  animation: menu-fundo 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+[data-area='site'] [role='dialog']:not([hidden]) .menu-item {
+  animation: menu-item 0.9s cubic-bezier(0.2, 0.75, 0.15, 1) both;
+}
+@keyframes menu-fundo {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes menu-item {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-area='site'] [role='dialog']:not([hidden]),
+  [data-area='site'] [role='dialog']:not([hidden]) .menu-item,
+  .linha-hero > span,
+  .aparecer,
+  .zoom-lento,
+  .indicador-rolagem::after {
+    animation: none;
+  }
+  .js [data-revelar] .risco {
+    background-size: 100% 2px;
+    transition: none;
+  }
+  .js [data-revelar] .desenhar-x {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Entrada suave das seções (só com JS e sem pedido de menos movimento) */
+.js [data-revelar] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 900ms cubic-bezier(0.2, 0.7, 0.2, 1), transform 900ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.js [data-revelar='visivel'] {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .js [data-revelar] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* O body global é escuro (admin). Na área do site, ele assume o papel, para não
+   aparecer faixa escura em rolagem elástica ou abaixo do rodapé. */
+body:has([data-area='site']) {
+  background-color: var(--color-papel);
+  color: var(--color-grafite);
+}
+
+/* Âncoras não ficam escondidas atrás do cabeçalho fixo (72 px) */
+[data-area='site'] [id] {
+  scroll-margin-top: 88px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -14,35 +14,37 @@ type Base = {
 type ComoLink = Base & { href: string } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'className'>
 type ComoBotao = Base & { href?: undefined } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'className'>
 
-// Brief 5.4: primário = fundo sinal + texto grafite (5,8:1; branco reprova),
-// 52 px de altura; secundário = borda 1,5 px; terciário = link sublinhado com →.
-// Cantos retos. Alvo de toque mínimo 44 px em todas as variantes.
+// Revisão de 11/12/2026 ("mais sofisticado"): o laranja sai dos botões e vira
+// detalhe. Primário = bloco sólido grafite (sobre claro) ou papel (sobre escuro);
+// secundário = contorno fino; terciário = link sublinhado com →. Texto em caixa
+// alta espaçada. Cantos retos. 52 px de altura; alvo mínimo de 44 px.
 function classes(variante: VarianteBotao, superficie: 'claro' | 'escuro') {
-  const foco =
-    superficie === 'escuro'
-      ? 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-papel'
-      : 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grafite'
+  const escuro = superficie === 'escuro'
+  const foco = escuro
+    ? 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-papel'
+    : 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grafite'
+  const caixaAlta = 'whitespace-nowrap text-[13px] font-medium uppercase tracking-[0.16em]'
 
   if (variante === 'primario') {
     return cn(
-      'inline-flex h-[52px] items-center justify-center gap-2 bg-sinal px-6 font-bold text-sobre-sinal',
-      'transition-[filter] hover:brightness-95 disabled:opacity-50',
+      'inline-flex h-[52px] items-center justify-center gap-2 px-8 transition-colors disabled:opacity-50',
+      caixaAlta,
+      escuro ? 'bg-papel text-grafite hover:bg-branco' : 'bg-grafite text-papel hover:bg-aco',
       foco,
     )
   }
   if (variante === 'secundario') {
     return cn(
-      'inline-flex h-[52px] items-center justify-center gap-2 border-[1.5px] bg-transparent px-6 font-semibold',
-      superficie === 'escuro'
-        ? 'border-papel text-papel hover:bg-papel/10'
-        : 'border-grafite text-grafite hover:bg-grafite/5',
-      'transition-colors disabled:opacity-50',
+      'inline-flex h-[52px] items-center justify-center gap-2 border bg-transparent px-8 transition-colors disabled:opacity-50',
+      caixaAlta,
+      escuro ? 'border-papel/60 text-papel hover:border-papel hover:bg-papel/10' : 'border-grafite/60 text-grafite hover:border-grafite hover:bg-grafite/5',
       foco,
     )
   }
   return cn(
-    'inline-flex min-h-11 items-center gap-1.5 font-semibold underline decoration-[1.5px] underline-offset-4',
-    superficie === 'escuro' ? 'text-papel' : 'text-grafite',
+    'inline-flex min-h-11 items-center gap-2 underline decoration-1 underline-offset-[6px]',
+    caixaAlta,
+    escuro ? 'text-papel decoration-papel/40' : 'text-grafite decoration-grafite/40',
     'hover:decoration-sinal',
     foco,
   )
