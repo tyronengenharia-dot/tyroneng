@@ -1,14 +1,43 @@
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { codigoIbge, paginaPncp, texto } from './pncp'
+import { codigoIbge, paginaAtualizacoesPncp, paginaPncp, texto } from './pncp'
 import { Validacao, conferirPagina, preenchido } from './licitacaoValidacao'
 
 export type Fonte = 'PNCP' | 'Compras.gov.br' | 'TCE-RJ'
-type Cursor = { inicio?: number; modalidade?: number; pagina?: number }
+// PNCP: `fase` ausente percorre as propostas abertas; 'atualizacao' percorre as alterações
+// desde `desde`, uma modalidade por vez (`modalidade` é o índice em MODALIDADES_PNCP).
+type Cursor = { inicio?: number; modalidade?: number; pagina?: number; fase?: 'atualizacao'; desde?: string }
 type Registro = Record<string, string | number | boolean | null>
 
 // Códigos do sistema Compras.gov.br. A descrição vem da própria contratação.
 const modalidades = [0, 1, 2, 3, 4, 5, 6, 7, 12, 20, 22, 33, 50, 99]
+
+// 1.038 · Modalidades do PNCP consultadas por data de atualização (a API exige o código).
+// Fica de fora a 9 (inexigibilidade), que não recebe propostas e não entra pelo monitor.
+export const MODALIDADES_PNCP = [6, 8, 4, 12, 7, 5, 1, 2, 3, 10, 11, 13]
+
+function somarDias(data: string, dias: number) {
+  const d = new Date(data + 'T12:00:00Z')
+  d.setUTCDate(d.getUTCDate() + dias)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * Início da janela de alterações de uma execução nova do PNCP: um dia antes da referência da
+ * última execução concluída (sobreposição), entre 30 dias e 1 dia antes de hoje. Sem execução
+ * concluída, 3 dias (o catálogo recém-coletado já traz o estado atual das propostas abertas).
+ * Assim alguns dias sem cron são recuperados na execução seguinte; uma janela longa demais
+ * para um ciclo continua na próxima chamada, pelo cursor.
+ */
+export function inicioAlteracoes(referencia: string, ultimaConcluida: string | null) {
+  if (!ultimaConcluida) return somarDias(referencia, -3)
+  const desde = somarDias(ultimaConcluida, -1)
+  const minimo = somarDias(referencia, -30), maximo = somarDias(referencia, -1)
+  return desde < minimo ? minimo : desde > maximo ? maximo : desde
+}
+
+const abertaAinda = (prazo: string | null) =>
+  !!prazo && Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/.test(prazo) ? prazo : prazo + '-03:00') > Date.now()
 
 async function obter(url: URL, signal: AbortSignal) {
   const resposta = await fetch(url, { signal, cache: 'no-store' })
@@ -83,10 +112,37 @@ async function paginaCompras(referencia: string, cursor: Cursor, signal: AbortSi
   return { itens, rejeicoes: v.rejeicoes, ajustes: v.ajustes, proximo }
 }
 
-async function paginaPncpCursor(referencia: string, cursor: Cursor, signal: AbortSignal) {
-  const pagina = cursor.pagina ?? 1
-  const { itens, totalPaginas, rejeicoes, ajustes } = await paginaPncp(referencia, pagina, signal)
-  return { itens, rejeicoes, ajustes, proximo: pagina < totalPaginas ? { pagina: pagina + 1 } : null }
+async function paginaPncpCursor(db: SupabaseClient, referencia: string, cursor: Cursor, signal: AbortSignal) {
+  let pagina = cursor.pagina ?? 1
+  // Execuções abertas antes do 1.038 não têm `desde`: usam a janela padrão.
+  const desde = cursor.desde ?? inicioAlteracoes(referencia, null)
+  if (cursor.fase !== 'atualizacao') {
+    const { itens, totalPaginas, rejeicoes, ajustes } = await paginaPncp(referencia, pagina, signal)
+    const proximo: Cursor = pagina < totalPaginas ? { pagina: pagina + 1, desde } : { fase: 'atualizacao', desde, modalidade: 0, pagina: 1 }
+    return { itens, rejeicoes, ajustes, ignorados: {} as Record<string, number>, proximo }
+  }
+  let indice = cursor.modalidade ?? 0
+  let pagina1 = await paginaAtualizacoesPncp(desde, referencia, MODALIDADES_PNCP[indice], pagina, signal)
+  // Modalidade sem alterações no período (HTTP 204): segue para a próxima sem gravar página vazia.
+  while (pagina1.totalPaginas === 0 && indice + 1 < MODALIDADES_PNCP.length) {
+    indice++
+    pagina = 1
+    pagina1 = await paginaAtualizacoesPncp(desde, referencia, MODALIDADES_PNCP[indice], 1, signal)
+  }
+  // Escopo: só certames que o catálogo já acompanha ou com prazo de proposta aberto.
+  const ids = pagina1.itens.map(item => item.id)
+  const conhecidos = new Set<string>()
+  if (ids.length) {
+    const { data, error } = await db.from('licitacao_fonte_atual').select('identificador').eq('fonte', 'PNCP').in('identificador', ids)
+    if (error) throw error
+    for (const linha of data ?? []) conhecidos.add(linha.identificador)
+  }
+  const itens = pagina1.itens.filter(item => conhecidos.has(item.id) || abertaAinda(item.prazo))
+  const foraDoEscopo = pagina1.itens.length - itens.length
+  const proximo: Cursor | null = pagina < pagina1.totalPaginas ? { fase: 'atualizacao', desde, modalidade: indice, pagina: pagina + 1 }
+    : indice + 1 < MODALIDADES_PNCP.length ? { fase: 'atualizacao', desde, modalidade: indice + 1, pagina: 1 } : null
+  return { itens, rejeicoes: pagina1.rejeicoes, ajustes: pagina1.ajustes,
+    ignorados: (foraDoEscopo ? { 'encerrada e fora do catálogo': foraDoEscopo } : {}) as Record<string, number>, proximo }
 }
 
 export async function sincronizarFonte(db: SupabaseClient, fonte: Fonte, referencia: string) {
@@ -95,7 +151,15 @@ export async function sincronizarFonte(db: SupabaseClient, fonte: Fonte, referen
   if (error) throw error
   let execucao = pendente
   if (!execucao) {
-    const nova = await tabela.insert({ fonte, referencia }).select('*').single()
+    // PNCP: a janela de alterações fica no cursor, fixa enquanto a execução for retomada.
+    let cursor: Cursor = {}
+    if (fonte === 'PNCP') {
+      const anteriores = await tabela.select('referencia,concluida').eq('fonte', 'PNCP')
+      if (anteriores.error) throw anteriores.error
+      const ultima = (anteriores.data ?? []).filter(r => r.concluida).map(r => String(r.referencia)).sort().at(-1) ?? null
+      cursor = { desde: inicioAlteracoes(referencia, ultima) }
+    }
+    const nova = await tabela.insert({ fonte, referencia, cursor }).select('*').single()
     if (nova.error?.code === '23505') return { fonte, estado: 'já iniciada' }
     if (nova.error) throw nova.error
     execucao = nova.data
@@ -104,14 +168,16 @@ export async function sincronizarFonte(db: SupabaseClient, fonte: Fonte, referen
   const signal = AbortSignal.timeout(255_000)
   try {
     while (!signal.aborted) {
-      const pagina = fonte === 'PNCP' ? await paginaPncpCursor(execucao.referencia, cursor, signal)
+      const pagina = fonte === 'PNCP' ? await paginaPncpCursor(db, execucao.referencia, cursor, signal)
         : fonte === 'TCE-RJ' ? await paginaTce(execucao.referencia, cursor, signal)
         : await paginaCompras(execucao.referencia, cursor, signal)
       // 1.027: maioria rejeitada indica mudança de formato; a página não é aceita.
-      conferirPagina(fonte, pagina.itens.length, pagina.rejeicoes)
+      // Registros fora do escopo são válidos: contam como recebidos e aceitos para essa regra.
+      const ignorados = 'ignorados' in pagina ? pagina.ignorados : {}
+      conferirPagina(fonte, pagina.itens.length + Object.values(ignorados).reduce((a, b) => a + b, 0), pagina.rejeicoes)
       const salvo = await db.rpc('confirmar_pagina_licitacoes', {
         p_id: execucao.id, p_cursor: cursor, p_proximo: pagina.proximo, p_itens: pagina.itens,
-        p_rejeicoes: pagina.rejeicoes, p_ajustes: pagina.ajustes,
+        p_rejeicoes: pagina.rejeicoes, p_ajustes: pagina.ajustes, p_ignorados: ignorados,
       })
       if (salvo.error) throw salvo.error
       if (!salvo.data) return { fonte, estado: 'outra execução avançou' }

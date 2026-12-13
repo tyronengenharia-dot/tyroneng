@@ -15,7 +15,8 @@ const componente = await createJiti(`${repo}/package.json`, { jsx: true, alias: 
 
 const MIGRACOES = [...MIGRACOES_BASE, '0031_licitacao_oportunidades.sql', '0032_licitacao_campos_oficiais.sql',
   '0033_pncp_executor_monitor.sql', '0034_licitacao_favoritos_preferencias.sql', '0035_licitacao_filtro_comum.sql',
-  '0036_licitacao_coletas_contagens.sql', '0037_licitacao_validacao_ajustes.sql', '0038_licitacao_coletas_situacao.sql']
+  '0036_licitacao_coletas_contagens.sql', '0037_licitacao_validacao_ajustes.sql', '0038_licitacao_coletas_situacao.sql',
+  '0040_licitacao_coletas_ignorados.sql']
 const db = await criarBanco(repo, MIGRACOES)
 const situacao = async (sub = ADMIN) => comoUsuario(db, sub, 'authenticated', async () =>
   Object.fromEntries((await db.query(`select ${componente.COLUNAS_SITUACAO} from public.licitacao_coletas_situacao`)).rows.map(r => [r.fonte, r])))
@@ -37,7 +38,7 @@ for (const f of ['PNCP', 'Compras.gov.br', 'TCE-RJ']) {
   assert.ok(s[f].duracao_segundos >= 0 && s[f].defasagem_segundos >= 0 && s[f].defasagem_segundos < 60)
   assert.equal(s[f].pendente_desde, null); assert.equal(s[f].limite_horas, 26)
 }
-assert.equal(s.PNCP.ultima_lidos, 200); assert.equal(s.PNCP.ultima_paginas, 4); assert.equal(s.PNCP.ultima_inseridos, 200)
+assert.equal(s.PNCP.ultima_lidos, 200); assert.equal(s.PNCP.ultima_paginas, 5); assert.equal(s.PNCP.ultima_inseridos, 200)
 assert.deepEqual(s.PNCP.ultima_ajustes, {})
 console.log('após coletas concluídas: as três em dia, com duração, defasagem e contagens da última execução')
 

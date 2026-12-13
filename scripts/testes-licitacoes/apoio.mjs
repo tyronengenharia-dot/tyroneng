@@ -69,18 +69,22 @@ export function cliente(db) {
         const filtros = []
         const where = inicio => {
           let n = inicio
-          return filtros.length ? ' where ' + filtros.map(([c, op]) => op === 'is' ? `${c} is null` : `${c} = $${++n}`).join(' and ') : ''
+          return filtros.length ? ' where ' + filtros.map(([c, op]) => op === 'is' ? `${c} is null`
+            : op === 'in' ? `${c} = any($${++n})` : `${c} = $${++n}`).join(' and ') : ''
         }
-        const params = () => filtros.filter(([, op]) => op === 'eq').map(([, , v]) => v)
+        const params = () => filtros.filter(([, op]) => op !== 'is').map(([, , v]) => v)
+        // Objetos vão como JSON, como o PostgREST recebe colunas jsonb.
+        const valor = v => v !== null && typeof v === 'object' && !Array.isArray(v) ? JSON.stringify(v) : v
         const q = {
           select: () => q,
           eq: (c, v) => { filtros.push([c, 'eq', v]); return q },
+          in: (c, v) => { filtros.push([c, 'in', v]); return q },
           is: c => { filtros.push([c, 'is']); return q },
           async executar() {
             try {
               if (operacao === 'insert') {
                 const k = Object.keys(valores)
-                return { data: (await executar(`insert into public.${tabela}(${k}) values(${k.map((_, i) => '$' + (i + 1))}) returning *`, Object.values(valores))).rows, error: null }
+                return { data: (await executar(`insert into public.${tabela}(${k}) values(${k.map((_, i) => '$' + (i + 1))}) returning *`, Object.values(valores).map(valor))).rows, error: null }
               }
               if (operacao === 'update') {
                 const k = Object.keys(valores)
@@ -108,16 +112,18 @@ function clienteSem(db, parametros) {
   c.rpc = (nome, args = {}) => rpc(nome, Object.fromEntries(Object.entries(args).filter(([k]) => !parametros.includes(k))))
   return c
 }
-/** Como o código anterior à 0036 (sem p_rejeicoes nem p_ajustes); o coletor atual exige a 0037. */
-export const clienteAnterior0036 = db => clienteSem(db, ['p_rejeicoes', 'p_ajustes'])
-/** Como o código anterior à 0037 (sem p_ajustes). */
-export const clienteAnterior0037 = db => clienteSem(db, ['p_ajustes'])
+/** Como o código anterior à 0036 (sem p_rejeicoes, p_ajustes nem p_ignorados); o coletor atual exige a 0040. */
+export const clienteAnterior0036 = db => clienteSem(db, ['p_rejeicoes', 'p_ajustes', 'p_ignorados'])
+/** Como o código anterior à 0037 (sem p_ajustes nem p_ignorados). */
+export const clienteAnterior0037 = db => clienteSem(db, ['p_ajustes', 'p_ignorados'])
+/** Como o código anterior à 0040 (sem p_ignorados). */
+export const clienteAnterior0040 = db => clienteSem(db, ['p_ignorados'])
 
 /**
  * Substitui fetch pelas respostas reais em cache. `falhas` permite injetar erros:
  * função (url) => status HTTP a devolver, ou nulo para responder normalmente.
  */
-export function simularFontes(D, { falhas = () => null } = {}) {
+export function simularFontes(D, { falhas = () => null, atualizacoes = {} } = {}) {
   const paginasPncp = [0, 1, 2, 3].map(i => D.pncp.slice(i * 50, i * 50 + 50))
   const chamadas = []
   globalThis.fetch = async url => {
@@ -126,6 +132,14 @@ export function simularFontes(D, { falhas = () => null } = {}) {
     const corpo = (dados, status = 200) => new Response(JSON.stringify(dados), { status })
     const falha = falhas(u)
     if (falha) return corpo({ erro: 'simulada' }, falha)
+    // Alterações do PNCP (1.038): `atualizacoes` dá a lista por código de modalidade;
+    // modalidade sem lista responde 204, como a API real.
+    if (u.hostname === 'pncp.gov.br' && u.pathname.endsWith('/atualizacao')) {
+      const lista = atualizacoes[u.searchParams.get('codigoModalidadeContratacao')] ?? []
+      const pagina = Number(u.searchParams.get('pagina'))
+      if (!lista.length) return new Response(null, { status: 204 })
+      return corpo({ data: lista.slice((pagina - 1) * 50, pagina * 50), totalPaginas: Math.ceil(lista.length / 50) })
+    }
     if (u.hostname === 'pncp.gov.br') {
       return corpo({ data: paginasPncp[Number(u.searchParams.get('pagina')) - 1], totalPaginas: paginasPncp.length })
     }

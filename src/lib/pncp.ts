@@ -127,9 +127,10 @@ function normalizar(registro: Contratacao, v: Validacao): Oportunidade | null {
   }
 }
 
-async function consultarPagina(dataFinal: string, pagina: number, signal: AbortSignal) {
-  const params = new URLSearchParams({ dataFinal, uf: 'RJ', pagina: String(pagina), tamanhoPagina: '50' })
-  const buscar = () => fetch(`https://pncp.gov.br/api/consulta/v1/contratacoes/proposta?${params}`, {
+async function consultarPagina(servico: 'proposta' | 'atualizacao', filtros: Record<string, string>, pagina: number, signal: AbortSignal) {
+  // 50 é o maior tamanho de página aceito pela API de consulta (100 responde 400).
+  const params = new URLSearchParams({ ...filtros, uf: 'RJ', pagina: String(pagina), tamanhoPagina: '50' })
+  const buscar = () => fetch(`https://pncp.gov.br/api/consulta/v1/contratacoes/${servico}?${params}`, {
     cache: 'no-store',
     signal,
   })
@@ -165,7 +166,22 @@ export async function paginaPncp(referencia: string, pagina: number, signal: Abo
   const dataFinal = limite.toISOString().slice(0, 10).replaceAll('-', '')
   // Espaçamento entre páginas exigido pelo limite de taxa do PNCP (H1).
   if (pagina > 1) await aguardar(2100, undefined, { signal })
-  const resultado = await consultarPagina(dataFinal, pagina, signal)
+  return normalizarPagina(await consultarPagina('proposta', { dataFinal }, pagina, signal))
+}
+
+/**
+ * 1.038 · Uma página de contratações do RJ atualizadas entre `desde` e `ate` (AAAA-MM-DD),
+ * numa modalidade (a API exige o código). Mesmo formato e normalização de `paginaPncp`.
+ */
+export async function paginaAtualizacoesPncp(desde: string, ate: string, modalidade: number, pagina: number, signal: AbortSignal) {
+  if (![desde, ate].every(d => /^\d{4}-\d{2}-\d{2}$/.test(d))) throw new Error('Período inválido para o PNCP.')
+  await aguardar(2100, undefined, { signal })
+  return normalizarPagina(await consultarPagina('atualizacao', {
+    dataInicial: desde.replaceAll('-', ''), dataFinal: ate.replaceAll('-', ''), codigoModalidadeContratacao: String(modalidade),
+  }, pagina, signal))
+}
+
+function normalizarPagina(resultado: { data: Contratacao[]; totalPaginas: number }) {
   const validacao = new Validacao()
   const itens: Oportunidade[] = []
   for (const registro of resultado.data) {

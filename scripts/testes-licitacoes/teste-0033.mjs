@@ -52,16 +52,16 @@ let falhou = false
 simularFontes(D, { falhas: u => u.hostname === 'pncp.gov.br' && u.searchParams.get('pagina') === '3' && !falhou ? (falhou = true, 500) : null })
 await assert.rejects(sincronizarFonte(clienteAnterior0036(db), 'PNCP', '2026-12-12'), /HTTP 500/)
 const parada = (await db.query(`select cursor, paginas, lidos, erro, concluida from public.licitacao_coletas where fonte='PNCP'`)).rows[0]
-assert.deepEqual(parada.cursor, { pagina: 3 }); assert.equal(parada.paginas, 2); assert.equal(parada.lidos, 100)
+assert.equal(parada.cursor.pagina, 3); assert.equal(parada.paginas, 2); assert.equal(parada.lidos, 100)
 assert.match(parada.erro, /HTTP 500/); assert.equal(parada.concluida, null)
 console.log(`falha na página 3: cursor preservado em ${JSON.stringify(parada.cursor)}, ${parada.lidos} registros confirmados, erro registrado`)
 
 const chamadas = simularFontes(D)
 assert.equal((await sincronizarFonte(clienteAnterior0036(db), 'PNCP', '2026-12-13')).estado, 'concluída')
-assert.deepEqual(chamadas.map(u => u.searchParams.get('pagina')), ['3', '4'])
+assert.deepEqual(chamadas.filter(u => u.pathname.endsWith('/proposta')).map(u => u.searchParams.get('pagina')), ['3', '4'])
 assert.equal(chamadas[0].searchParams.get('dataFinal'), '20270312') // referência da execução original + 90 dias
 const fim = (await db.query(`select referencia, paginas, lidos, erro, concluida from public.licitacao_coletas where fonte='PNCP'`)).rows[0]
-assert.equal(fim.referencia, '2026-12-12'); assert.equal(fim.paginas, 4); assert.equal(fim.lidos, 200)
+assert.equal(fim.referencia, '2026-12-12'); assert.equal(fim.paginas, 5); assert.equal(fim.lidos, 200)
 assert.equal(fim.erro, null); assert.ok(fim.concluida)
 assert.equal(await contar(db, `select count(*)::int n from public.licitacao_versoes_fonte where fonte='PNCP'`) - versoesAntes, 200)
 console.log('retomada pela página 3 com a referência original; 200 versões novas, sem duplicação')

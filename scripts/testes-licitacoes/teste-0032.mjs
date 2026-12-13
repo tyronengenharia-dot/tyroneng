@@ -73,8 +73,8 @@ function cliente() {
   return {
     rpc: async (nome, args) => {
       try {
-        // Como o código anterior à 0036, sem p_rejeicoes nem p_ajustes (veja clienteAnterior0036 em apoio.mjs).
-        const chaves = Object.keys(args).filter(k => k !== 'p_rejeicoes' && k !== 'p_ajustes')
+        // Como o código anterior à 0036, sem p_rejeicoes, p_ajustes nem p_ignorados (veja clienteAnterior0036 em apoio.mjs).
+        const chaves = Object.keys(args).filter(k => !['p_rejeicoes', 'p_ajustes', 'p_ignorados'].includes(k))
         const { rows } = await executar(`select public.${nome}(${chaves.map((k, i) => `${k} => $${i + 1}`).join(',')}) r`,
           chaves.map(k => typeof args[k] === 'object' && args[k] !== null ? JSON.stringify(args[k]) : args[k]))
         return { data: rows[0].r, error: null }

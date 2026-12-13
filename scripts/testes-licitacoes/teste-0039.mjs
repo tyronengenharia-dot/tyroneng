@@ -16,7 +16,7 @@ const FUNCIONARIO = '00000000-0000-0000-0000-000000000004'
 const db = await criarBanco(repo, [...MIGRACOES_BASE, '0031_licitacao_oportunidades.sql', '0032_licitacao_campos_oficiais.sql',
   '0033_pncp_executor_monitor.sql', '0034_licitacao_favoritos_preferencias.sql', '0035_licitacao_filtro_comum.sql',
   '0036_licitacao_coletas_contagens.sql', '0037_licitacao_validacao_ajustes.sql', '0038_licitacao_coletas_situacao.sql',
-  '0039_licitacao_sincronizacao_manual.sql'])
+  '0039_licitacao_sincronizacao_manual.sql', '0040_licitacao_coletas_ignorados.sql'])
 await db.exec(`insert into auth.users values ('${GESTOR}','g@x'), ('${FUNCIONARIO}','f@x');
   insert into public.profiles values ('${GESTOR}','gestor'), ('${FUNCIONARIO}','funcionario');`)
 
@@ -116,12 +116,12 @@ assert.equal(r.status, 502); assert.equal(r.resultado, 'erro'); assert.match(r.m
 let ultimo = (await registros()).at(-1)
 assert.equal(ultimo.resultado, 'erro'); assert.match(ultimo.erro, /HTTP 500/)
 const parada = (await db.query(`select cursor, paginas from public.licitacao_coletas where fonte = 'PNCP'`)).rows[0]
-assert.deepEqual(parada.cursor, { pagina: 2 }); assert.equal(parada.paginas, 1)
+assert.equal(parada.cursor.pagina, 2); assert.equal(parada.paginas, 1)
 // Retentativa imediata é permitida (a pendente tem erro) e continua da página 2.
 const chamadas = simularFontes(D)
 r = await pedir(ADMIN, { fonte: 'PNCP' })
 assert.equal(r.resultado, 'concluída')
-assert.deepEqual(chamadas.map(u => u.searchParams.get('pagina')), ['2', '3', '4'])
+assert.deepEqual(chamadas.filter(u => u.pathname.endsWith('/proposta')).map(u => u.searchParams.get('pagina')), ['2', '3', '4'])
 console.log('falha na página 2: resposta 502 com a causa, erro registrado; nova tentativa imediata continua da página 2 e conclui')
 
 // ── Permissões no banco ─────────────────────────────────────────────────────

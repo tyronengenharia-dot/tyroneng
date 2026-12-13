@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
-import { MIGRACOES_BASE, carregarTs, criarBanco, cliente, clienteAnterior0037, simularFontes, contar, migracao } from './apoio.mjs'
+import { MIGRACOES_BASE, carregarTs, criarBanco, clienteAnterior0040 as cliente, clienteAnterior0037, simularFontes, contar, migracao } from './apoio.mjs'
 
 const repo = process.argv[2]
 const D = JSON.parse(readFileSync('dados.json', 'utf8'))
@@ -114,7 +114,7 @@ const versoesAntes = await contar(db, `select count(*)::int n from public.licita
 await assert.rejects(sincronizarFonte(cliente(db), 'PNCP', '2026-12-13'), /Página recusada em PNCP: 50 de 50 registros inválidos \(identificador inválido: 50\)/)
 const parada = (await db.query(`select cursor, paginas, inseridos, alterados, erro, concluida from public.licitacao_coletas
   where fonte = 'PNCP' and referencia = '2026-12-13'`)).rows[0]
-assert.deepEqual(parada.cursor, { pagina: 2 }); assert.equal(parada.paginas, 1); assert.match(parada.erro, /Página recusada/); assert.equal(parada.concluida, null)
+assert.equal(parada.cursor.pagina, 2); assert.equal(parada.paginas, 1); assert.match(parada.erro, /Página recusada/); assert.equal(parada.concluida, null)
 // Só a página 1, aceita antes da recusa, gravou versões (os campos descartados na véspera voltaram).
 assert.equal(await contar(db, `select count(*)::int n from public.licitacao_versoes_fonte where fonte = 'PNCP'`) - versoesAntes,
   parada.inseridos + parada.alterados)
