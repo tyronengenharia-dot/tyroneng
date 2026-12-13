@@ -4,6 +4,13 @@ import { sincronizarFonte } from '@/lib/coletasComplementares'
 export const preferredRegion = 'gru1'
 export const maxDuration = 300
 
+// Coleta diária das três fontes. O PNCP também tem o agendamento das 10h UTC (/api/monitoramento-pncp);
+// aqui ele entra como garantia (H27: o agendamento das 10h não disparou em 13/12). O executor abre uma
+// execução por fonte e dia: se o PNCP já concluiu hoje, a resposta é "já iniciada" sem nova consulta;
+// se parou com erro, esta chamada retoma do cursor; duas chamadas simultâneas não gravam a mesma
+// página duas vezes (a confirmação compara o cursor).
+const FONTES = ['PNCP', 'Compras.gov.br', 'TCE-RJ'] as const
+
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET
   if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
@@ -13,11 +20,9 @@ export async function GET(request: Request) {
     auth: { persistSession: false, autoRefreshToken: false },
   })
   const referencia = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date())
-  const resultados = await Promise.allSettled((['Compras.gov.br','TCE-RJ'] as const)
-    .map(fonte => sincronizarFonte(db,fonte,referencia)))
+  const resultados = await Promise.allSettled(FONTES.map(fonte => sincronizarFonte(db,fonte,referencia)))
   const falhas = resultados.filter(r => r.status === 'rejected')
-  falhas.forEach(r => console.error('Falha na coleta complementar',r.reason))
-  return Response.json({ fontes: resultados.map(r => r.status === 'fulfilled' ? r.value : { estado:'falha' }) },
+  falhas.forEach(r => console.error('Falha na coleta diária',r.reason))
+  return Response.json({ fontes: resultados.map((r, i) => r.status === 'fulfilled' ? r.value : { fonte: FONTES[i], estado:'falha' }) },
     { status: falhas.length ? 502 : 200 })
 }
-

@@ -120,7 +120,7 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
   - **Decidido (Rodrigo, 12/12/2026, revisto no mesmo dia): domínio e DNS na Cloudflare** (preço de custo); ~~site na Vercel~~ → **revisto em 13/12: tudo na Cloudflare, Vercel abandonada** (ver 3.06). Transferência **já pedida no Wix** (aguarda o e-mail com o código EPP). Passo a passo em `docs/migracao-wix/transferencia-dominio.md`; registros a preservar (e-mail Zoho, Google, site do Wix provisório) em `docs/migracao-wix/tyronengenharia.com.zone`, para importar na Cloudflare.
   - Ordem (a Cloudflare só aceita o código com o DNS dela já Active): conta Cloudflare + importar zone file (tudo "DNS only") → trocar servidores de nome no Wix → Active + testar e-mail → Transfer Domains com o código EPP → conferir → site do Wix por apontamento até o lançamento → no lançamento, ligar raiz + `www` (→ raiz) ao projeto na Vercel e trocar A/CNAME na Cloudflare → só então cancelar o Wix.
 - [ ] **3.03** Ligar `SITE_PUBLICO=1` no Worker da Cloudflare (só com OK do Rodrigo e 0 pendências), ligar o domínio ao Worker, conferir robots/sitemap/redirecionamentos em produção, PageSpeed Insights. Depende do 3.06.
-- [ ] **3.06** (parcial: código pronto e testado localmente; falta o Rodrigo criar o Worker, ver `docs/cloudflare/publicacao.md`) Migrar a hospedagem da Vercel para a Cloudflare (decisão do Rodrigo, 13/12/2026: "Agora tudo é Cloudflare"). Site, painel, admin e as duas coletas agendadas. Proposta:
+- [ ] **3.06** (parcial: Worker `tyron` publicado em `tyron.tyronengenharia.workers.dev` pela branch `obra-aberta/fase-1`; falta o Rodrigo acrescentar a URL no login do Supabase e testar o admin logado, PDFs e coletas, ver `docs/cloudflare/publicacao.md`) Migrar a hospedagem da Vercel para a Cloudflare (decisão do Rodrigo, 13/12/2026: "Agora tudo é Cloudflare"). Site, painel, admin e as duas coletas agendadas. Proposta:
   - Adaptador **OpenNext** (`@opennextjs/cloudflare`): roda o build do próprio Next; suporta Next 16; o `proxy.ts` (Node) tem suporte experimental desde a 1.20.3 (a página da Cloudflare ainda diz "não suportado": testar primeiro). Alternativa: **vinext** (recomendado pela Cloudflare para apps novos, mas reimplementa o Next e está em beta: risco maior para o admin).
   - Plano **Workers Paid** (US$ 5/mês): o gratuito limita a 10 ms de CPU e 3 MB de código, insuficiente para o admin.
   - Crons do `vercel.json` → *Cron Triggers* do Worker chamando as mesmas rotas, com `CRON_SECRET` (15 min por execução diária).
@@ -333,4 +333,11 @@ Conforme seção 13 do brief (painel v1, painel v2, admin + portfólio, depois).
 - Windows: `tsc` e ESLint sem erros em `src`; `npm run build` com Next 16.4.6 passou.
 - Não testado: admin logado (exige o login do Rodrigo), PDFs, envio real do formulário, coletas com a chave de serviço. Ficam para o teste no endereço `*.workers.dev`.
 - Coletas: até desligar a Vercel, rodam nos dois lados; o executor abre uma execução por fonte e dia, então a segunda chamada não duplica.
+
+### 13/12/2026 — Fase 3 (3.06, Worker publicado na Cloudflare)
+- Rodrigo criou o Worker `tyron` (GitHub, Workers Paid, variáveis de build e do Worker, branch `obra-aberta/fase-1`). Os 2 builds anteriores falharam porque a `main` ainda não tem o OpenNext.
+- Commit `20d8a8a`: `keep_vars: true` no `wrangler.jsonc` (sem isso, cada deploy apagaria as variáveis de texto do painel) e guia revisto. Build e deploy pelo GitHub: **sucesso** (o commit seguinte, `a9111b2`, também).
+- Conferido no painel depois do deploy: as 10 variáveis continuam lá; ligações IMAGES e WORKER_SELF_REFERENCE criadas; crons 10:00 e 11:00 UTC; Smart Placement; logs ligados.
+- No `workers.dev`: `/` → `/admin` → login (200, sem erro no console, URL do Supabase embutida no build); páginas do site 404 (`SITE_PUBLICO=0`); APIs das coletas 401 sem o segredo; arquivos e `/_next/image` 200.
+- Pendente: Rodrigo acrescentar `https://tyron.tyronengenharia.workers.dev` no Supabase (Authentication → URL Configuration) e testar login, admin, PDFs e pedido; acompanhar a coleta de 14/12 nos logs do Worker. Cada envio para `obra-aberta/fase-1` agora publica o Worker.
 
