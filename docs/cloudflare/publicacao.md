@@ -42,6 +42,8 @@ deixe a Cloudflare fazer o build pelo GitHub.
   3 MB, com só 10 ms de processamento por visita.
 
 **2. Criar o Worker ligado ao GitHub**
+- O Worker é criado no painel da conta, não dentro do domínio. O domínio só é
+  ligado a ele no lançamento (passo 7).
 - Workers & Pages → **Create** → **Import a repository** → GitHub →
   `tyronengenharia-dot/tyroneng`.
 - Nome do Worker: **`tyron`**. Tem de ser exatamente esse, porque é o nome usado
@@ -54,21 +56,25 @@ deixe a Cloudflare fazer o build pelo GitHub.
 
 São duas listas no Worker:
 - **Build variables:** Settings → Build → Variables and secrets.
-- **Variáveis do Worker:** Settings → Variables and Secrets.
+- **Variáveis do Worker:** Settings → Variables and Secrets (no painel pode
+  aparecer como "Runtime variables and secrets"). Não use a seção **Bindings**:
+  as ligações de que o Worker precisa (ASSETS, IMAGES, WORKER_SELF_REFERENCE)
+  já estão em `wrangler.jsonc` e são criadas no deploy.
 
 Copie os valores do painel antigo ou do `.env.local`. Os marcados como segredo
-entram como **Secret**.
+entram como **Secret**; os outros, como **Text**. O `wrangler.jsonc` tem
+`keep_vars: true`, para o deploy não apagar as variáveis de texto do painel.
 
 | Nome | Build | Worker | Observação |
 |---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | sim | sim | |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | sim | sim | |
 | `SITE_PUBLICO` | sim | sim | `0` até o lançamento; `1` no lançamento (3.03), nas duas listas |
-| `SUPABASE_SERVICE_ROLE_KEY` | | **Secret** | Supabase → Project Settings → API. Só no servidor |
+| `SUPABASE_SERVICE_ROLE_KEY` | | **Secret** | Supabase → Project Settings → API Keys → aba "Legacy API keys" → `service_role`, do mesmo tipo da anon usada hoje. Só no servidor |
 | `CRON_SECRET` | | **Secret** | pode ser um valor novo (texto longo aleatório) |
 | `RESEND_API_KEY` | | **Secret** | aviso de novo pedido por e-mail |
 | `LEAD_AVISO_EMAIL` | | sim | quem recebe o aviso |
-| `LEAD_AVISO_DE` | | sim | remetente do aviso, se usado |
+| `LEAD_AVISO_DE` | | não criar por enquanto | sem ela, o remetente é `Site Tyron <onboarding@resend.dev>`. Só criar depois de verificar o domínio no Resend, com algo como `Site Tyron <site@tyronengenharia.com>` |
 | `LEAD_IP_SAL` | | **Secret** | |
 | `CALLMEBOT_TELEFONE`, `CALLMEBOT_APIKEY` | | **Secret** | só quando ativar o aviso por WhatsApp |
 

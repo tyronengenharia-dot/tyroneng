@@ -38,4 +38,7 @@
   "observability": {
     "enabled": true,
   },
+  // As variáveis ficam no painel (Settings → Variables and Secrets). Sem isto,
+  // cada deploy apagaria as variáveis de texto que não estão neste arquivo.
+  "keep_vars": true,
 }
