@@ -15,7 +15,7 @@ const REAIS = JSON.parse(readFileSync('atualizacoes.json', 'utf8')).data
 const HISTORICOS = JSON.parse(readFileSync('historicos.json', 'utf8'))
 const carregar = carregarTs(repo)
 const { sincronizarFonte } = await carregar('src/lib/coletasComplementares.ts')
-const { escolherAto, controlePncp } = await carregar('src/lib/licitacaoAtos.ts')
+const { escolherAto, controlePncp, completarAtosPncp } = await carregar('src/lib/licitacaoAtos.ts')
 const ATE_0040 = [...MIGRACOES_BASE, '0031_licitacao_oportunidades.sql', '0032_licitacao_campos_oficiais.sql',
   '0033_pncp_executor_monitor.sql', '0034_licitacao_favoritos_preferencias.sql', '0035_licitacao_filtro_comum.sql',
   '0036_licitacao_coletas_contagens.sql', '0037_licitacao_validacao_ajustes.sql', '0038_licitacao_coletas_situacao.sql',
@@ -61,6 +61,7 @@ assert.deepEqual(varias.mudancas, [
 console.log('comparação: suspensão, revogação, anulação, reabertura (situação e prazo vencido) e retificação; formato, valor zero e campos ausentes não geram evento')
 
 // ── Ato no histórico real ───────────────────────────────────────────────────
+const SUSP0 = '42498600000171-1-005025/2026', REVOG0 = '42498733000148-1-001075/2026'
 const H = chave => HISTORICOS[chave]
 let ato = escolherAto(H('42498600000171-2026-5025'), '2026-11-23T15:38:43', '2026-12-07T08:59:02', controlePncp('42498600000171-1-005025/2026'))
 assert.equal(ato.tipo, 'Retificação'); assert.equal(ato.data, '2026-12-07T08:59:02')
@@ -77,7 +78,39 @@ assert.equal(ato.data, '2026-11-26T08:38:56'); assert.deepEqual(ato.documentos, 
 assert.deepEqual(escolherAto(H('33787094000140-2026-627'), '2026-12-08T00:00:00', '2026-12-10T00:00:00', controlePncp('33787094000140-1-000627/2026')), {})
 assert.deepEqual(escolherAto([null, 3, { logManutencaoDataInclusao: 'ontem' }], null, '2026-12-07T00:00:00', controlePncp('33787094000140-1-000627/2026')), {})
 assert.equal(controlePncp('sem-formato'), null)
-console.log('ato: suspensão com justificativa e sistema; retificação com edital excluído e novo edital com link; janela separa atos de datas diferentes; histórico malformado ignorado')
+// Sem data da fonte (versões antigas): a janela termina na observação, com fuso, e olha 15 dias para trás.
+assert.equal(escolherAto(H('42498600000171-2026-5025'), null, '2026-12-07 12:30:00+00', controlePncp(SUSP0)).data, '2026-12-07T08:59:02')
+assert.equal(escolherAto(H('42498733000148-2026-1075'), null, '2026-12-08T00:00:00.123+00:00', controlePncp(REVOG0)).data, '2026-12-07T07:00:15')
+assert.equal(escolherAto(H('42498733000148-2026-1075'), null, '2026-06-16 12:00:00Z', controlePncp(REVOG0)).data, '2026-06-15T07:25:28')
+console.log('ato: suspensão com justificativa e sistema; retificação com edital excluído e novo edital com link; janela separa atos de datas diferentes; histórico malformado ignorado; sem data da fonte, 15 dias até a observação')
+
+// Evento de versões gravadas antes de 1.055 (sem atualizadaFonte), como os 2 da carga inicial em produção:
+// o ato é o mais recente até a observação; os documentos originais do certame não entram.
+{
+  const C = await criarBanco(repo, TODAS)
+  const ID = '12345678000195-1-000099/2026'
+  const brasilia = deslocamento => new Date(Date.now() + deslocamento - 3 * 3600_000).toISOString().slice(0, 19)
+  const dia = 24 * 3600_000, min = 60_000
+  await C.query(`insert into public.licitacao_versoes_fonte(fonte, identificador, observada_em, dados) values
+    ('PNCP', $1, now() - interval '25 days', $2), ('PNCP', $1, now(), $3)`, [ID,
+    JSON.stringify({ id: ID, objeto: 'Obra', prazo: '2026-12-14T09:00:00' }), JSON.stringify({ id: ID, objeto: 'Obra', prazo: '2026-12-30T09:00:00' })])
+  const historico = [
+    { logManutencaoDataInclusao: brasilia(-20 * dia), categoriaLogManutencao: 1, tipoLogManutencao: 1, tipoLogManutencaoNome: 'Retificação', justificativa: 'antiga' },
+    { logManutencaoDataInclusao: brasilia(-10 * dia), categoriaLogManutencao: 6, tipoLogManutencao: 0, tipoLogManutencaoNome: 'Inclusão', documentoTipo: 'Edital', documentoTitulo: 'original.pdf', documentoSequencial: 1 },
+    { logManutencaoDataInclusao: brasilia(-3 * dia - 3 * min), categoriaLogManutencao: 6, tipoLogManutencao: 2, tipoLogManutencaoNome: 'Exclusão', documentoTipo: 'Edital', documentoTitulo: 'original.pdf', documentoSequencial: 1 },
+    { logManutencaoDataInclusao: brasilia(-3 * dia - 3 * min), categoriaLogManutencao: 6, tipoLogManutencao: 0, tipoLogManutencaoNome: 'Inclusão', documentoTipo: 'Edital', documentoTitulo: 'v2.pdf', documentoSequencial: 2 },
+    { logManutencaoDataInclusao: brasilia(-3 * dia), categoriaLogManutencao: 1, tipoLogManutencao: 1, tipoLogManutencaoNome: 'Retificação', justificativa: 'Prorrogação do prazo' },
+    { logManutencaoDataInclusao: brasilia(3600_000), categoriaLogManutencao: 1, tipoLogManutencao: 1, tipoLogManutencaoNome: 'Retificação', justificativa: 'posterior à observação' },
+  ]
+  simularFontes(D, { historicos: { '12345678000195-2026-99': historico } })
+  assert.deepEqual(await completarAtosPncp(cliente(C), AbortSignal.timeout(60_000)), { consultados: 1, comAto: 1, falhas: 0 })
+  const { rows: [legado] } = await C.query('select atualizada_fonte, ato from public.licitacao_eventos')
+  assert.equal(legado.atualizada_fonte, null)
+  assert.equal(legado.ato.justificativa, 'Prorrogação do prazo')
+  assert.deepEqual(legado.ato.documentos.map(d => [d.acao, d.titulo, d.url]), [['Exclusão', 'original.pdf', null],
+    ['Inclusão', 'v2.pdf', 'https://pncp.gov.br/pncp-api/v1/orgaos/12345678000195/compras/2026/99/arquivos/2']])
+  console.log('evento sem data da fonte: ato de 3 dias antes da observação, sem o posterior nem o de 20 dias; só a troca de edital, sem o original')
+}
 
 // ── Coletas reais: dia 1 com as versões anteriores, dia 2 com as alterações ────
 // Três certames reais: suspenso em 07/12, revogado em 07/12, prazo prorrogado em 07/12 com novo edital.

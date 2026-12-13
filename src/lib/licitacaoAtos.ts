@@ -25,10 +25,13 @@ export function controlePncp(identificador: string) {
   return m ? { cnpj: m[1], sequencial: Number(m[2]), ano: Number(m[3]) } : null
 }
 
-/** Instante de um texto do PNCP (horário de Brasília sem fuso). */
+/** Instante de um texto do PNCP (horário de Brasília sem fuso) ou do banco (com fuso). */
 function instante(texto: unknown) {
-  if (typeof texto !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(texto)) return null
-  const t = Date.parse(texto + '-03:00')
+  if (typeof texto !== 'string') return null
+  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}(?::?\d{2})?)?$/.exec(texto)
+  if (!m) return null
+  const fuso = !m[3] ? '-03:00' : m[3] === 'Z' ? 'Z' : /^[+-]\d{2}$/.test(m[3]) ? m[3] + ':00' : m[3]
+  const t = Date.parse(`${m[1]}T${m[2]}${fuso}`)
   return Number.isNaN(t) ? null : t
 }
 const textoCurto = (valor: unknown, limite: number) =>
@@ -36,12 +39,15 @@ const textoCurto = (valor: unknown, limite: number) =>
 
 /**
  * Escolhe, no histórico, o ato publicado entre a atualização anterior e a nova (com 2 min de folga).
- * Sem a anterior, olha os 2 dias antes da nova. Devolve {} quando o histórico não tem ato na janela.
+ * Sem a anterior (versão gravada antes de 1.055, sem data da fonte), olha 15 dias antes da nova.
+ * Documentos entram se publicados até 1 dia antes do ato escolhido: a troca de edital acompanha a
+ * retificação, e a janela larga não traz os documentos originais do certame.
+ * Devolve {} quando o histórico não tem ato na janela.
  */
 export function escolherAto(historico: unknown[], antes: string | null, depois: string | null,
   compra: { cnpj: string; ano: number; sequencial: number }): AtoOficial | Record<string, never> {
   const fim = (instante(depois) ?? Date.now()) + DOIS_MINUTOS
-  const inicio = instante(antes) ?? fim - 2 * 24 * 3600_000 - DOIS_MINUTOS
+  const inicio = instante(antes) ?? fim - 15 * 24 * 3600_000 - DOIS_MINUTOS
   const eventos = historico.flatMap(e => {
     if (!e || typeof e !== 'object') return []
     const r = e as Record<string, unknown>
@@ -50,7 +56,9 @@ export function escolherAto(historico: unknown[], antes: string | null, depois: 
   }).sort((a, b) => a.quando - b.quando)
   // Categoria 1: a contratação; tipo 0 é a inclusão original, que não é ato de alteração.
   const contratacao = eventos.filter(e => e.r.categoriaLogManutencao === 1 && e.r.tipoLogManutencao !== 0).at(-1)
-  const documentos: DocumentoAto[] = eventos.filter(e => e.r.categoriaLogManutencao === 6).slice(-20).map(e => ({
+  const docs = eventos.filter(e => e.r.categoriaLogManutencao === 6)
+  const ancora = (contratacao ?? docs.at(-1))?.quando ?? fim
+  const documentos: DocumentoAto[] = docs.filter(e => e.quando >= ancora - 24 * 3600_000).slice(-20).map(e => ({
     acao: textoCurto(e.r.tipoLogManutencaoNome, 40) ?? 'Alteração',
     tipo: textoCurto(e.r.documentoTipo, 120),
     titulo: textoCurto(e.r.documentoTitulo, 300),
@@ -58,7 +66,7 @@ export function escolherAto(historico: unknown[], antes: string | null, depois: 
       ? `https://pncp.gov.br/pncp-api/v1/orgaos/${compra.cnpj}/compras/${compra.ano}/${compra.sequencial}/arquivos/${e.r.documentoSequencial}`
       : null,
   }))
-  const principal = contratacao ?? eventos.filter(e => e.r.categoriaLogManutencao === 6).at(-1)
+  const principal = contratacao ?? docs.at(-1)
   if (!principal) return {}
   return {
     data: String(principal.r.logManutencaoDataInclusao),
@@ -82,8 +90,17 @@ export async function completarAtosPncp(db: SupabaseClient, signal: AbortSignal,
     if (['42883', 'PGRST202'].includes(error.code ?? '')) return resultado
     throw error
   }
+  const pendentes = (data ?? []) as { id: number; identificador: string; atualizada_antes: string | null; atualizada_fonte: string | null }[]
+  // Versão sem data da fonte (gravada antes de 1.055): a janela termina quando a mudança foi observada.
+  const semData = pendentes.filter(e => !e.atualizada_fonte).map(e => e.id)
+  const observados = new Map<number, string>()
+  if (semData.length) {
+    const lidos = await db.from('licitacao_eventos').select('id,ocorrido_em').in('id', semData)
+    if (lidos.error) throw lidos.error
+    for (const l of lidos.data ?? []) observados.set(Number(l.id), String(l.ocorrido_em))
+  }
   const historicos = new Map<string, unknown[]>()
-  for (const evento of (data ?? []) as { id: number; identificador: string; atualizada_antes: string | null; atualizada_fonte: string | null }[]) {
+  for (const evento of pendentes) {
     if (signal.aborted) break
     const compra = controlePncp(evento.identificador)
     try {
@@ -101,7 +118,8 @@ export async function completarAtosPncp(db: SupabaseClient, signal: AbortSignal,
         }
         historicos.set(evento.identificador, historico)
       }
-      const ato = compra ? escolherAto(historico ?? [], evento.atualizada_antes, evento.atualizada_fonte, compra) : {}
+      const ato = compra ? escolherAto(historico ?? [], evento.atualizada_antes,
+        evento.atualizada_fonte ?? observados.get(Number(evento.id)) ?? null, compra) : {}
       const salvo = await db.rpc('licitacao_registrar_ato', { p_id: evento.id, p_ato: ato })
       if (salvo.error) throw salvo.error
       resultado.consultados++
