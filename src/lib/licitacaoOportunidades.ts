@@ -1,0 +1,128 @@
+// 2.037 · Tela única de oportunidades: no lugar de "Oportunidades abertas" (só PNCP aberto, no navegador)
+// e do "Catálogo" (todas as fontes, servidor). Mesmo filtro comum (2.006) e a mesma base
+// (licitacao_oportunidades_filtradas); aqui ficam a vista (cards ou tabela), a ordem, as colunas e a página.
+import { TERMOS_ENGENHARIA, filtroParaParams, lerFiltro, type FiltroLicitacoes } from '@/lib/licitacaoFiltros'
+
+export const ROTA_OPORTUNIDADES = '/admin/licitacao/monitoramento'
+export const CONTEXTO_OPORTUNIDADES = 'oportunidades'
+
+type Parametros = URLSearchParams | Record<string, string | string[] | undefined>
+
+export const ORDENS = {
+  prazo: { rotulo: 'Prazo mais próximo', coluna: 'encerramento_em', crescente: true },
+  novas: { rotulo: 'Encontradas mais recentemente', coluna: 'primeira_observacao', crescente: false },
+  publicacao: { rotulo: 'Publicação mais recente', coluna: 'publicada_em', crescente: false },
+  valor: { rotulo: 'Maior valor estimado', coluna: 'valor_estimado', crescente: false },
+  atualizada: { rotulo: 'Atualizadas mais recentemente', coluna: 'atualizada', crescente: false },
+} as const
+export type Ordem = keyof typeof ORDENS
+
+/** Colunas opcionais da tabela (2.035). O objeto é sempre exibido. */
+export const COLUNAS = {
+  orgao: { rotulo: 'Órgão', ordem: null },
+  municipio: { rotulo: 'Município da unidade', ordem: null },
+  modalidade: { rotulo: 'Modalidade', ordem: null },
+  valor: { rotulo: 'Valor estimado', ordem: 'valor' },
+  publicacao: { rotulo: 'Publicação', ordem: 'publicacao' },
+  abertura: { rotulo: 'Abertura', ordem: null },
+  prazo: { rotulo: 'Prazo da proposta', ordem: 'prazo' },
+  situacao: { rotulo: 'Situação', ordem: null },
+  fontes: { rotulo: 'Fontes', ordem: null },
+  processo: { rotulo: 'Processo / compra', ordem: null },
+} as const satisfies Record<string, { rotulo: string; ordem: Ordem | null }>
+export type Coluna = keyof typeof COLUNAS
+export const COLUNAS_PADRAO: Coluna[] = ['orgao', 'municipio', 'valor', 'prazo', 'fontes']
+
+export interface Vista {
+  vista: 'cards' | 'tabela'
+  ordem: Ordem
+  colunas: Coluna[]
+  pagina: number
+  /** Pedido explícito de ver tudo, sem filtro (o "Limpar filtros"). */
+  todas: boolean
+}
+
+function bruto(params: Parametros, nome: string): string[] {
+  const v = params instanceof URLSearchParams ? params.getAll(nome) : params[nome]
+  return (Array.isArray(v) ? v : v === undefined ? [] : [v]).flatMap(t => t.split(','))
+    .map(t => t.trim()).filter(Boolean)
+}
+
+/** Ordem padrão: prazo quando só abertas; senão, as atualizadas mais recentemente. */
+export const ordemPadrao = (f: FiltroLicitacoes): Ordem => f.abertas ? 'prazo' : 'atualizada'
+
+export function lerVista(params: Parametros, filtro: FiltroLicitacoes): Vista {
+  const ordem = bruto(params, 'ordem')[0]
+  const colunas = [...new Set(bruto(params, 'colunas'))].filter((c): c is Coluna => c in COLUNAS)
+  const pagina = Number.parseInt(bruto(params, 'pagina')[0] ?? '1')
+  return {
+    vista: bruto(params, 'vista')[0] === 'tabela' ? 'tabela' : 'cards',
+    ordem: ordem && ordem in ORDENS ? ordem as Ordem : ordemPadrao(filtro),
+    colunas: colunas.length ? colunas : COLUNAS_PADRAO,
+    pagina: Number.isFinite(pagina) ? Math.min(100000, Math.max(1, pagina)) : 1,
+    todas: bruto(params, 'todas')[0] === '1',
+  }
+}
+
+const mesmasColunas = (a: Coluna[], b: Coluna[]) => a.length === b.length && a.every((c, i) => c === b[i])
+
+/** URL canônica: filtro comum + vista, sem valores padrão; sem filtro, `todas=1` (ver tudo). */
+export function paramsOportunidades(filtro: FiltroLicitacoes, vista: Partial<Vista> = {}): URLSearchParams {
+  const extras: Record<string, string> = {}
+  if (vista.vista === 'tabela') extras.vista = 'tabela'
+  if (vista.ordem && vista.ordem !== ordemPadrao(filtro)) extras.ordem = vista.ordem
+  if (vista.colunas && !mesmasColunas(vista.colunas, COLUNAS_PADRAO)) extras.colunas = vista.colunas.join(',')
+  if (vista.pagina && vista.pagina > 1) extras.pagina = String(vista.pagina)
+  const p = filtroParaParams(filtro, extras)
+  const temFiltro = [...filtroParaParams(filtro).keys()].length > 0
+  if (!temFiltro) p.set('todas', '1')
+  return p
+}
+
+export function linkOportunidades(filtro: FiltroLicitacoes, vista: Partial<Vista> = {}) {
+  return `${ROTA_OPORTUNIDADES}?${paramsOportunidades(filtro, vista)}`
+}
+
+/** Recorte inicial de quem nunca filtrou: prazo aberto e termos de engenharia (o mesmo do Painel). */
+export const FILTRO_INICIAL: FiltroLicitacoes = { abertas: true, termos: [...TERMOS_ENGENHARIA] }
+
+/**
+ * Consulta a abrir quando a tela é aberta sem parâmetros: a última usada (preferência da conta),
+ * a do monitor antigo convertida, ou o recorte inicial. Sempre revalidada pelo filtro comum.
+ */
+export function consultaInicial(salvas: { contexto: string; valor: unknown }[]): string {
+  const atual = salvas.find(s => s.contexto === CONTEXTO_OPORTUNIDADES)?.valor as { consulta?: unknown } | undefined
+  if (typeof atual?.consulta === 'string') {
+    const params = new URLSearchParams(atual.consulta.slice(0, 4000))
+    const filtro = lerFiltro(params)
+    return paramsOportunidades(filtro, lerVista(params, filtro)).toString()
+  }
+  const antigo = salvas.find(s => s.contexto === 'monitor_pncp')?.valor as Record<string, unknown> | undefined
+  if (antigo && typeof antigo === 'object') {
+    const texto = (k: string) => typeof antigo[k] === 'string' ? (antigo[k] as string).slice(0, 2000) : ''
+    const filtro = lerFiltro({ busca: texto('termos'), municipio: texto('cidade'), orgao: texto('orgao'), valorMin: texto('minimo'), abertas: '1' })
+    return paramsOportunidades(filtro).toString()
+  }
+  return paramsOportunidades(FILTRO_INICIAL).toString()
+}
+
+/** Há parâmetro vazio (formulário enviado com campos em branco)? Então redireciona para a URL limpa. */
+export function temVazio(params: Record<string, string | string[] | undefined>) {
+  return Object.values(params).some(v => (Array.isArray(v) ? v : [v]).some(t => t !== undefined && t.trim() === ''))
+}
+
+const UM_DIA = 86_400_000
+/** Períodos de 24 h inteiros até o prazo (0 = vence em menos de 24 h; negativo = encerrado). */
+export function diasAte(prazo: string | null, agora: number): number | null {
+  if (!prazo) return null
+  const t = Date.parse(prazo)
+  return Number.isFinite(t) ? Math.floor((t - agora) / UM_DIA) : null
+}
+
+export function rotuloPrazo(dias: number | null): { texto: string; cor: string } | null {
+  if (dias === null) return null
+  if (dias < 0) return { texto: 'prazo encerrado', cor: 'text-zinc-500' }
+  if (dias <= 2) return { texto: dias === 0 ? 'vence em menos de 24 h' : dias === 1 ? 'falta 1 dia' : `faltam ${dias} dias`, cor: 'text-red-300' }
+  if (dias <= 7) return { texto: `faltam ${dias} dias`, cor: 'text-amber-300' }
+  return { texto: `faltam ${dias} dias`, cor: 'text-zinc-400' }
+}
