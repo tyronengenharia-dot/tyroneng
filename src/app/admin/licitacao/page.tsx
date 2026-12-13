@@ -4,7 +4,7 @@ import { createSupabaseServer } from '@/lib/supabaseServer'
 import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { PainelAlteracoes, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
 import { TERMOS_ENGENHARIA, filtroParaBanco } from '@/lib/licitacaoFiltros'
-import { FILTRO_INICIAL, linkOportunidades } from '@/lib/licitacaoOportunidades'
+import { FILTRO_INICIAL, linkOportunidades, paginaOportunidade } from '@/lib/licitacaoOportunidades'
 import {
   STATUS, diasEntre, hojeBrasilia, reais, reaisCurto, resumirLicitacoes, rotuloDia,
   type LinhaChecklist, type LinhaLicitacao, type StatusLicitacao,
@@ -136,14 +136,14 @@ export default async function PainelCentral() {
 
           <section aria-labelledby="novas" className={cartao}>
             <h2 id="novas" className="mb-3 flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 text-emerald-400" />Novas oportunidades</h2>
-            <p className="-mt-2 mb-3 text-xs text-zinc-500">Com prazo aberto e termos de engenharia no objeto, como em Oportunidades abertas.</p>
+            <p className="-mt-2 mb-3 text-xs text-zinc-500">Com prazo aberto e termos de engenharia no objeto, como o atalho de Oportunidades.</p>
             {novasSemana.error ? <p className="text-sm text-zinc-400">Não foi possível ler as oportunidades.</p> : <>
               <dl className="grid grid-cols-3 gap-2 text-center">
                 {[['Hoje', novasHoje.count], ['Na semana', novasSemana.count], ['Prazo em 7 dias', vencendo.count]].map(([rotulo, n]) =>
                   <div key={String(rotulo)} className="rounded-lg bg-zinc-950/60 p-2"><dt className="text-xs text-zinc-400">{rotulo}</dt><dd className="text-xl font-semibold">{(n ?? 0).toLocaleString('pt-BR')}</dd></div>)}
               </dl>
               <ul className="mt-3 space-y-2">{((novasSemana.data ?? []) as Oportunidade[]).map(o => <li key={o.chave} className="text-sm">
-                <span className="line-clamp-2 text-white">{o.objeto}</span>
+                <Link href={paginaOportunidade(o.chave)} className="line-clamp-2 text-white hover:underline">{o.objeto}</Link>
                 <span className="block text-xs text-zinc-400">{[o.orgao, o.localidade, o.valor_estimado ? reais(Number(o.valor_estimado)) : null, `prazo ${prazo(o.encerramento_em)}`].filter(Boolean).join(' · ')}</span>
               </li>)}</ul>
               <p className="mt-3"><Link href={OPORTUNIDADES} className={link}>Ver as oportunidades →</Link></p>
@@ -152,11 +152,11 @@ export default async function PainelCentral() {
 
           <section aria-labelledby="favoritas" className={cartao}>
             <h2 id="favoritas" className="mb-3 flex items-center gap-2 font-semibold"><Star className="h-4 w-4 text-yellow-400" />Favoritas abertas</h2>
-            {!chavesFavoritas.length && <p className="text-sm text-zinc-400">Nenhuma favorita. Marque com a estrela em Oportunidades abertas para acompanhar aqui.</p>}
+            {!chavesFavoritas.length && <p className="text-sm text-zinc-400">Nenhuma favorita. Marque com a estrela em Oportunidades para acompanhar aqui.</p>}
             <ul className="space-y-2">{favoritasAbertas.map(o => {
               const dias = o.encerramento_em ? diasEntre(hoje, hojeBrasilia(new Date(o.encerramento_em))) : null
               return <li key={o.chave} className="text-sm">
-                <span className="line-clamp-2 text-white">{o.objeto}</span>
+                <Link href={paginaOportunidade(o.chave)} className="line-clamp-2 text-white hover:underline">{o.objeto}</Link>
                 <span className={`block text-xs ${dias !== null && dias <= 3 ? 'text-[#FF5A1F]' : 'text-zinc-400'}`}>
                   Prazo {prazo(o.encerramento_em)}{dias !== null && dias <= 7 ? ` (${dias === 0 ? 'hoje' : dias === 1 ? 'amanhã' : `em ${dias} dias`})` : ''}
                   {o.link && <a href={o.link} target="_blank" rel="noreferrer" className="ml-2 inline-flex items-center gap-1 text-blue-300 hover:underline">edital<ExternalLink className="h-3 w-3" /></a>}

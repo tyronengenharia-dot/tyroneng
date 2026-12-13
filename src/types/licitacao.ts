@@ -51,6 +51,8 @@ export interface Licitacao {
   valorContratado: number | null
   /** Data do resultado (AAAA-MM-DD), quando ganha ou perdida. */
   resultadoEm: string
+  /** 2.068 · Oportunidade da procura que originou o cadastro (migração 0044). */
+  oportunidadeChave: string | null
   checklist: ChecklistItem[]
 }
 

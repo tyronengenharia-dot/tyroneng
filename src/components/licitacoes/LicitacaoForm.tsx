@@ -105,6 +105,8 @@ export function LicitacaoForm({ licitacao, saving = false, onSave, onClose }: Pr
             <div>
               <label className={labelClass}>Modalidade</label>
               <select className={inputClass} value={form.modalidade} onChange={e => set('modalidade', e.target.value)}>
+                {/* Modalidade escrita como a fonte traz (2.068) continua selecionada até ser trocada. */}
+                {form.modalidade && !(MODALIDADES as readonly string[]).includes(form.modalidade) && <option value={form.modalidade}>{form.modalidade}</option>}
                 {MODALIDADES.map(m => <option key={m} value={m}>{m}</option>)}
               </select>
             </div>

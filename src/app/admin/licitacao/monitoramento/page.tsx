@@ -10,7 +10,7 @@ import {
 } from '@/lib/licitacaoFiltros'
 import {
   COLUNAS, CONTEXTO_OPORTUNIDADES, FILTRO_INICIAL, ORDENS, ROTA_OPORTUNIDADES, consultaInicial, diasAte, lerVista,
-  linkOportunidades, paramsOportunidades, rotuloPrazo, temVazio, type Coluna, type Vista,
+  linkOportunidades, paginaOportunidade, paramsOportunidades, rotuloPrazo, temVazio, type Coluna, type Vista,
 } from '@/lib/licitacaoOportunidades'
 
 // 2.037 · Uma só tela de procura: tudo o que as três fontes trouxeram, com o filtro comum (2.006)
@@ -86,15 +86,18 @@ function Selos({ item, evento, agora }: { item: Oportunidade; evento?: Ultimo; a
   </div>
 }
 
-function Cartao({ item, evento, favorito, execucao, evidencias, agora }: {
-  item: Oportunidade; evento?: Ultimo; favorito: boolean; execucao: string[]; evidencias: Evidencia[]; agora: number
+function Cartao({ item, evento, favorito, execucao, evidencias, agora, minhas }: {
+  item: Oportunidade; evento?: Ultimo; favorito: boolean; execucao: string[]; evidencias: Evidencia[]; agora: number; minhas?: string
 }) {
   return <li className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
     <div className="flex items-start justify-between gap-3">
       <Selos item={item} evento={evento} agora={agora} />
       <BotaoFavorito chave={item.chave} inicial={favorito} compacto />
     </div>
-    <h2 className="text-sm font-medium leading-snug text-zinc-100">{item.objeto ?? 'Objeto não informado'}</h2>
+    {minhas && <Link href={`/admin/licitacao/minhas?id=${encodeURIComponent(minhas)}`}
+      className="-mt-1 inline-flex w-fit items-center gap-1 rounded border border-[#FF5A1F]/60 px-2 py-0.5 text-xs text-[#FF8A5B] hover:bg-[#FF5A1F]/10">Em Minhas licitações →</Link>}
+    <h2 className="text-sm font-medium leading-snug text-zinc-100">
+      <Link href={paginaOportunidade(item.chave)} className="hover:text-white hover:underline">{item.objeto ?? 'Objeto não informado'}</Link></h2>
     <p className="text-xs text-zinc-400">
       {item.orgao ?? 'Órgão não informado'}
       {item.municipio_unidade && <> · Unidade em {item.municipio_unidade}</>}
@@ -119,6 +122,7 @@ function Cartao({ item, evento, favorito, execucao, evidencias, agora }: {
       </div>)}
     </details>}
     <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 border-t border-zinc-800 pt-3 text-xs">
+      <Link href={paginaOportunidade(item.chave)} className="font-medium text-zinc-100 hover:underline">Ver detalhes →</Link>
       {item.link && <a href={item.link} target="_blank" rel="noopener noreferrer" className={link}>Edital na fonte oficial ↗</a>}
       {item.plataforma && <a href={item.plataforma} target="_blank" rel="noopener noreferrer" className={link}>
         Sistema da disputa ({dominio(item.plataforma)}) ↗</a>}
@@ -142,8 +146,8 @@ function Celula({ coluna, item, agora }: { coluna: Coluna; item: Oportunidade; a
   }
 }
 
-function Tabela({ itens, vista, filtro, favoritos, agora }: {
-  itens: Oportunidade[]; vista: Vista; filtro: FiltroLicitacoes; favoritos: Set<string>; agora: number
+function Tabela({ itens, vista, filtro, favoritos, agora, minhas }: {
+  itens: Oportunidade[]; vista: Vista; filtro: FiltroLicitacoes; favoritos: Set<string>; agora: number; minhas: Map<string, string>
 }) {
   return <div className="overflow-x-auto rounded-xl border border-zinc-800">
     <table className="w-full min-w-[56rem] text-left text-xs">
@@ -165,8 +169,8 @@ function Tabela({ itens, vista, filtro, favoritos, agora }: {
         {itens.map(item => <tr key={item.chave} className="align-top hover:bg-zinc-900/60">
           <td className="px-3 py-2.5"><BotaoFavorito chave={item.chave} inicial={favoritos.has(item.chave)} compacto /></td>
           <td className="max-w-md px-3 py-2.5">
-            {item.link ? <a href={item.link} target="_blank" rel="noopener noreferrer" className="text-zinc-100 hover:underline">{item.objeto ?? 'Objeto não informado'}</a>
-              : item.objeto ?? 'Objeto não informado'}
+            <Link href={paginaOportunidade(item.chave)} className="text-zinc-100 hover:underline">{item.objeto ?? 'Objeto não informado'}</Link>
+            {minhas.has(item.chave) && <span className="ml-2 whitespace-nowrap text-[11px] text-[#FF8A5B]">em Minhas licitações</span>}
           </td>
           {vista.colunas.map(c => <td key={c} className="px-3 py-2.5 text-zinc-300"><Celula coluna={c} item={item} agora={agora} /></td>)}
         </tr>)}
@@ -209,10 +213,13 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
   if (lista.error) console.error('Falha ao consultar as oportunidades', lista.error)
   const itens = (lista.data ?? []) as unknown as Oportunidade[]
   const chaves = itens.map(i => i.chave)
-  const [favoritos, consulta] = chaves.length ? await Promise.all([
+  const [favoritos, consulta, vinculos] = chaves.length ? await Promise.all([
     db.from('licitacao_favoritos').select('chave').in('chave', chaves),
     db.from('licitacao_consulta').select('chave,municipios_execucao').in('chave', chaves),
-  ]) : [{ data: [] }, { data: [] }]
+    // 2.068; antes da 0044 a coluna não existe e nada aparece como vinculado.
+    db.from('licitacoes').select('id,oportunidade_chave').in('oportunidade_chave', chaves),
+  ]) : [{ data: [] }, { data: [] }, { data: [] }]
+  const minhas = new Map(((vinculos.data ?? []) as { id: string; oportunidade_chave: string }[]).map(v => [v.oportunidade_chave, String(v.id)]))
   const execucao = new Map(((consulta.data ?? []) as { chave: string; municipios_execucao: string[] | null }[])
     .map(c => [c.chave, c.municipios_execucao ?? []]))
   const comLocal = chaves.filter(c => execucao.get(c)?.length)
@@ -347,9 +354,9 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
       {!itens.length ? <p className="rounded-xl border border-zinc-800 p-6 text-sm text-zinc-400">
         Nenhuma oportunidade com estes filtros{vista.pagina > 1 ? ' nesta página' : ''}.</p>
         : vista.vista === 'tabela'
-          ? <Tabela itens={itens} vista={vista} filtro={filtro} favoritos={marcados} agora={agora} />
+          ? <Tabela itens={itens} vista={vista} filtro={filtro} favoritos={marcados} agora={agora} minhas={minhas} />
           : <ul className="grid gap-3 lg:grid-cols-2">{itens.map(item => <Cartao key={item.chave} item={item} evento={ultimos.get(item.chave)}
-            favorito={marcados.has(item.chave)} execucao={execucao.get(item.chave) ?? []} agora={agora}
+            favorito={marcados.has(item.chave)} execucao={execucao.get(item.chave) ?? []} agora={agora} minhas={minhas.get(item.chave)}
             evidencias={((evidencias.data ?? []) as Evidencia[]).filter(e => e.chave === item.chave)} />)}</ul>}
 
       {paginas > 1 && <nav aria-label="Páginas" className="flex items-center justify-center gap-4 text-sm">

@@ -3,11 +3,13 @@
 // 2.037 · Partes da tela de oportunidades que precisam do navegador: favoritar, lembrar a
 // última consulta na conta e importar favoritos que ficaram só no navegador (antes do 2.052).
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { supabase } from '@/lib/supabaseClient'
 import {
   desfavoritar, favoritar, importarFavoritos, listarFavoritos, salvarPreferencia,
 } from '@/services/licitacaoPreferenciasService'
 import { CONTEXTO_OPORTUNIDADES } from '@/lib/licitacaoOportunidades'
-import { Star } from 'lucide-react'
+import { BriefcaseBusiness as BriefcasePlus, Star } from 'lucide-react'
 
 export function BotaoFavorito({ chave, inicial, compacto = false }: { chave: string; inicial: boolean; compacto?: boolean }) {
   const [marcado, setMarcado] = useState(inicial)
@@ -89,4 +91,30 @@ export function FavoritosDoNavegador() {
     </div>
     {aviso && <p role="alert" className="text-amber-200">{aviso}</p>}
   </section>
+}
+
+/** 2.068 · Leva a oportunidade para Minhas licitações (uma única vez) e abre o cadastro. */
+export function LevarParaMinhas({ chave }: { chave: string }) {
+  const router = useRouter()
+  const [estado, setEstado] = useState<'pronto' | 'levando' | 'erro'>('pronto')
+  const [erro, setErro] = useState('')
+  async function levar() {
+    setEstado('levando')
+    setErro('')
+    const { data, error } = await supabase.rpc('licitacao_levar_oportunidade', { p_chave: chave })
+    if (error || !data?.id) {
+      setEstado('erro')
+      setErro(error?.message.includes('licitacao_levar_oportunidade')
+        ? 'Função ainda não instalada no banco (migração 0044).' : error?.message ?? 'Não foi possível levar a oportunidade.')
+      return
+    }
+    router.push(`/admin/licitacao/minhas?id=${encodeURIComponent(data.id)}`)
+  }
+  return <div className="space-y-1">
+    <button type="button" onClick={levar} disabled={estado === 'levando'}
+      className="inline-flex items-center gap-2 rounded-lg bg-[#FF5A1F] px-4 py-2 text-sm font-medium text-white hover:bg-[#ff6d39] disabled:opacity-60">
+      <BriefcasePlus className="h-4 w-4" /> {estado === 'levando' ? 'Levando…' : 'Levar para Minhas licitações'}
+    </button>
+    {erro && <p role="alert" className="text-xs text-red-300">{erro}</p>}
+  </div>
 }

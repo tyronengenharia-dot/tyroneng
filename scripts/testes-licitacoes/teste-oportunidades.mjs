@@ -66,4 +66,15 @@ assert.deepEqual([0, 1, 2, 5, 7, 8, -1].map(n => O.rotuloPrazo(n).texto),
   ['vence em menos de 24 h', 'falta 1 dia', 'faltam 2 dias', 'faltam 5 dias', 'faltam 7 dias', 'faltam 8 dias', 'prazo encerrado'])
 assert.deepEqual([1, 5, 9].map(n => O.rotuloPrazo(n).cor), ['text-red-300', 'text-amber-300', 'text-zinc-400'])
 console.log('formulário em branco volta à URL limpa; prazo em dias inteiros, vermelho até 2 dias e âmbar até 7')
+// Página da oportunidade (2.062) e comparação de versões (histórico, 2.063).
+assert.equal(O.paginaOportunidade('00394494011170-1-000004/2026'), '/admin/licitacao/monitoramento/oportunidade?chave=00394494011170-1-000004%2F2026')
+assert.equal(O.paginaOportunidade('abc', 'historico'), '/admin/licitacao/monitoramento/oportunidade?chave=abc&aba=historico')
+assert.equal(new URLSearchParams(O.paginaOportunidade('a&b=c/d').split('?')[1]).get('chave'), 'a&b=c/d')
+const cmp = O.compararVersoes(
+  { objeto: 'Obra', prazo: '2026-12-10T10:00:00', situacao: 'Divulgada', atualizadaFonte: 'x', uf: null, srp: false },
+  { objeto: 'Obra', prazo: '2026-12-17T10:00:00', situacao: 'Divulgada', atualizadaFonte: 'y', uf: 'RJ', esfera: 'M', srp: false, valor: 10 })
+assert.deepEqual(cmp, { mudou: ['Prazo da proposta'], novos: ['UF', 'Esfera', 'Valor estimado'] })
+assert.deepEqual(O.compararVersoes({ situacaoId: 1, situacao: 'A' }, { situacaoId: 2, situacao: 'B', campoNovo: 'z' }), { mudou: ['Situação'], novos: ['campoNovo'] })
+assert.deepEqual(O.compararVersoes({ valor: 10 }, {}), { mudou: ['Valor estimado'], novos: [] })   // campo que sumiu conta como mudança
+console.log('página da oportunidade com endereço estável; histórico separa o que mudou do que a fonte passou a trazer')
 console.log('OK — todos os testes passaram')

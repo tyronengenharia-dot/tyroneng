@@ -1,6 +1,9 @@
 // 1.039 · Alterações de certames (suspensão, revogação, anulação, reabertura, retificação) com o
 // ato oficial do PNCP. Sem estado nem efeitos: serve ao dashboard (servidor) e ao monitor (cliente).
 
+import Link from 'next/link'
+import { paginaOportunidade } from '@/lib/licitacaoOportunidades'
+
 export type TipoEvento = 'suspensão' | 'revogação' | 'anulação' | 'reabertura' | 'retificação'
 export interface MudancaEvento { campo: string; anterior: string | number; novo: string | number }
 export interface DocumentoAto { acao: string; tipo: string | null; titulo: string | null; url: string | null }
@@ -73,7 +76,7 @@ export function SeloEvento({ evento }: { evento: Pick<EventoLicitacao, 'tipo' | 
   </span>
 }
 
-function Ato({ evento }: { evento: EventoLicitacao }) {
+export function Ato({ evento }: { evento: EventoLicitacao }) {
   if (evento.fonte !== 'PNCP' && !evento.ato) return null
   if (!evento.ato_consultado_em) return <p className="text-xs text-zinc-500">Ato oficial ainda não consultado no PNCP.</p>
   if (!evento.ato?.data) return <p className="text-xs text-zinc-500">O histórico do PNCP não traz ato para esta alteração.</p>
@@ -106,9 +109,9 @@ export function PainelAlteracoes({ eventos, dias }: { eventos: EventoLicitacao[]
           {e.favorito && <span className="mr-2 text-amber-300" aria-label="Favorito">★ Favorito</span>}
           {quandoLegivel(e.ocorrido_em)} · {e.orgao ?? 'Órgão não informado'}{e.localidade ? ` · ${e.localidade}` : ''} · {e.fonte}
         </p>
-        <h3 className="text-sm font-medium">{e.link
-          ? <a href={e.link} target="_blank" rel="noopener noreferrer" className="hover:underline">{e.objeto ?? 'Objeto não informado'} ↗</a>
-          : e.objeto ?? 'Objeto não informado'}</h3>
+        <h3 className="text-sm font-medium">
+          <Link href={paginaOportunidade(e.chave, 'historico')} className="hover:underline">{e.objeto ?? 'Objeto não informado'}</Link>
+          {e.link && <a href={e.link} target="_blank" rel="noopener noreferrer" className="ml-2 text-xs font-normal text-blue-300 hover:underline">edital ↗</a>}</h3>
         <ul className="text-xs text-zinc-300">{resumoMudancas(e.mudancas).map(linha => <li key={linha}>{linha}</li>)}</ul>
         <Ato evento={e} />
       </li>)}</ul>

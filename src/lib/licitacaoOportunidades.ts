@@ -6,6 +6,10 @@ import { TERMOS_ENGENHARIA, filtroParaParams, lerFiltro, type FiltroLicitacoes }
 export const ROTA_OPORTUNIDADES = '/admin/licitacao/monitoramento'
 export const CONTEXTO_OPORTUNIDADES = 'oportunidades'
 
+/** 2.062 · Endereço estável da página de uma oportunidade (a chave do PNCP tem "/", por isso vai na consulta). */
+export const paginaOportunidade = (chave: string, aba?: 'prazos' | 'historico') =>
+  `${ROTA_OPORTUNIDADES}/oportunidade?${new URLSearchParams(aba ? { chave, aba } : { chave })}`
+
 type Parametros = URLSearchParams | Record<string, string | string[] | undefined>
 
 export const ORDENS = {
@@ -125,4 +129,25 @@ export function rotuloPrazo(dias: number | null): { texto: string; cor: string }
   if (dias <= 2) return { texto: dias === 0 ? 'vence em menos de 24 h' : dias === 1 ? 'falta 1 dia' : `faltam ${dias} dias`, cor: 'text-red-300' }
   if (dias <= 7) return { texto: `faltam ${dias} dias`, cor: 'text-amber-300' }
   return { texto: `faltam ${dias} dias`, cor: 'text-zinc-400' }
+}
+
+// Rótulos dos campos que as fontes gravam em cada versão (histórico).
+const CAMPO_VERSAO: Record<string, string> = {
+  objeto: 'Objeto', orgao: 'Órgão', valor: 'Valor estimado', publicada: 'Publicação', abertura: 'Abertura', prazo: 'Prazo da proposta',
+  situacao: 'Situação', situacaoId: 'Situação', modalidade: 'Modalidade', link: 'Link', plataforma: 'Sistema da disputa',
+  processo: 'Processo', numeroCompra: 'Número da compra', municipio: 'Município', informacaoComplementar: 'Informação complementar',
+  amparoLegal: 'Amparo legal', modoDisputa: 'Modo de disputa', srp: 'Registro de preços', unidade: 'Unidade',
+  uf: 'UF', esfera: 'Esfera', poder: 'Poder', codigoIbge: 'Código IBGE', instrumento: 'Instrumento', cnpj: 'CNPJ',
+}
+const IGNORAR_VERSAO = new Set(['atualizadaFonte', 'atualizada', 'coletadaEm'])
+
+/** Entre duas versões: campos com valor alterado e campos que a fonte (ou a coleta) passou a trazer. */
+export function compararVersoes(antes: Record<string, unknown>, depois: Record<string, unknown>) {
+  const vazio = (v: unknown) => v === undefined || v === null || v === ''
+  const chaves = [...new Set([...Object.keys(antes), ...Object.keys(depois)])].filter(k => !IGNORAR_VERSAO.has(k))
+  const rotulos = (lista: string[]) => [...new Set(lista.map(k => CAMPO_VERSAO[k] ?? k))]
+  return {
+    mudou: rotulos(chaves.filter(k => !vazio(antes[k]) && JSON.stringify(antes[k]) !== JSON.stringify(depois[k] ?? null))),
+    novos: rotulos(chaves.filter(k => vazio(antes[k]) && !vazio(depois[k]))),
+  }
 }

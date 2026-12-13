@@ -1,7 +1,9 @@
 'use client'
 
+import Link from 'next/link'
 import { Licitacao, LicitacaoStatus } from '@/types/licitacao'
 import { STATUS_CONFIG } from '@/lib/licitacaoUtils'
+import { paginaOportunidade } from '@/lib/licitacaoOportunidades'
 
 interface Props {
   lic: Licitacao
@@ -16,7 +18,12 @@ export function LicitacaoTopbar({ lic, onStatusChange, onEdit }: Props) {
     <div className="flex items-center justify-between px-7 py-4 border-b border-zinc-800 bg-zinc-900 flex-shrink-0">
       <div>
         <h1 className="text-base font-semibold text-zinc-100">{lic.titulo}</h1>
-        <p className="text-xs text-zinc-500 mt-0.5">{lic.orgao}</p>
+        <p className="text-xs text-zinc-500 mt-0.5">
+          {lic.orgao}
+          {lic.oportunidadeChave && <> · <Link className="text-[#FF8A5B] hover:underline"
+            href={paginaOportunidade(lic.oportunidadeChave)}>
+            Ver a oportunidade de origem →</Link></>}
+        </p>
       </div>
 
       <div className="flex items-center gap-3">
