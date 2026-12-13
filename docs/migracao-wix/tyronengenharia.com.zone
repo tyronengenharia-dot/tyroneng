@@ -16,7 +16,7 @@ zmail._domainkey    IN TXT "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQ
 @                   IN TXT "google-site-verification=2xIoolzNFO4NvbrBxBnY0Jww3ECktTWkv0--NleXkh4"
 
 ; --- Site do Wix (PROVISÓRIO, até o lançamento do site novo) ---
-; No lançamento: apagar estes 4 e criar os valores que a Vercel mostrar (projeto tyroneng).
+; No lançamento: apagar estes 4 e ligar o domínio ao Worker da Tyron (Custom Domain na Cloudflare).
 @                   IN A     185.230.63.107
 @                   IN A     185.230.63.171
 @                   IN A     185.230.63.186

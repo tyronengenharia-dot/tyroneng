@@ -39,14 +39,21 @@ export async function GET(request: Request) {
   // Propostas PNCP com prazo aberto, lidas da tabela única do catálogo (1.054/1.056),
   // com o filtro comum da URL aplicado no banco (2.006).
   const filtro = filtroParaBanco(lerFiltro(new URL(request.url).searchParams))
-  const [{ data, error }, situacao] = await Promise.all([
+  const [{ data, error }, situacao, eventos] = await Promise.all([
     supabase.rpc('licitacao_monitor_pncp', { p_filtro: filtro }),
     // 1.034: situação da coleta PNCP, para o aviso de dados desatualizados.
     supabase.from('licitacao_coletas_situacao').select(COLUNAS_SITUACAO).eq('fonte', 'PNCP'),
+    // 1.039: alteração mais recente de cada certame (30 dias), para o selo da linha.
+    supabase.rpc('licitacao_eventos_recentes', { p_filtro: filtro, p_dias: 30, p_limite: 500 }),
   ])
   if (error || !data) {
     console.error('Falha ao ler o monitor do PNCP', error)
     return Response.json({ erro: 'A coleta salva está indisponível.' }, { status: 503 })
   }
-  return Response.json({ ...data, coletas: situacao.data ?? [] })
+  const ultimos: Record<string, unknown> = {}
+  for (const e of (eventos.data ?? []) as { chave: string; tipo: string; ocorrido_em: string; mudancas: unknown; ato: unknown }[]) {
+    const atual = ultimos[e.chave] as { ocorrido_em: string } | undefined
+    if (!atual || atual.ocorrido_em < e.ocorrido_em) ultimos[e.chave] = { tipo: e.tipo, ocorrido_em: e.ocorrido_em, mudancas: e.mudancas, ato: e.ato }
+  }
+  return Response.json({ ...data, coletas: situacao.data ?? [], eventos: ultimos })
 }

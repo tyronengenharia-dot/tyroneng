@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { codigoIbge, paginaAtualizacoesPncp, paginaPncp, texto } from './pncp'
 import { Validacao, conferirPagina, preenchido } from './licitacaoValidacao'
+import { completarAtosPncp } from './licitacaoAtos'
 
 export type Fonte = 'PNCP' | 'Compras.gov.br' | 'TCE-RJ'
 // PNCP: `fase` ausente percorre as propostas abertas; 'atualizacao' percorre as alterações
@@ -181,7 +182,15 @@ export async function sincronizarFonte(db: SupabaseClient, fonte: Fonte, referen
       })
       if (salvo.error) throw salvo.error
       if (!salvo.data) return { fonte, estado: 'outra execução avançou' }
-      if (!pagina.proximo) return { fonte, estado: 'concluída' }
+      if (!pagina.proximo) {
+        // 1.039: com a coleta confirmada, o tempo que sobra busca o ato oficial das alterações.
+        // Falha aqui não desfaz a coleta; os eventos pendentes ficam para a próxima.
+        const atos = fonte === 'PNCP' ? await completarAtosPncp(db, signal).catch(e => {
+          console.error('Falha ao buscar atos do PNCP', e)
+          return null
+        }) : null
+        return { fonte, estado: 'concluída', ...(atos ? { atos } : {}) }
+      }
       cursor = pagina.proximo
     }
     throw new Error('Tempo da coleta esgotado.')

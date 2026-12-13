@@ -13,7 +13,7 @@ export const metadata: Metadata = seo({
 })
 
 // Descreve apenas o que o sistema faz de fato (formulário /contato → tabela
-// leads; aviso por e-mail via Resend; hospedagem Vercel; banco Supabase).
+// leads; aviso por e-mail via Resend; hospedagem Cloudflare; banco Supabase).
 // Revisar se o tratamento mudar.
 export default function Privacidade() {
   const e = EMPRESA
@@ -53,7 +53,7 @@ export default function Privacidade() {
 
         <h2 className={h2}>Com quem compartilhamos</h2>
         <p className={p}>
-          Apenas com os fornecedores que operam o site para nós: hospedagem (Vercel), banco de dados (Supabase) e envio
+          Apenas com os fornecedores que operam o site para nós: hospedagem (Cloudflare), banco de dados (Supabase) e envio
           do aviso interno de novo pedido por e-mail (Resend). Eles tratam os dados só para prestar esse serviço. Também
           recebemos um aviso interno por WhatsApp (CallMeBot), que leva só o tipo de obra e o bairro, sem nome nem
           contato.

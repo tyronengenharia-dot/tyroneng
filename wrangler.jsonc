@@ -1,0 +1,41 @@
+// Worker da Tyron na Cloudflare (site, painel, admin e coletas agendadas).
+// Decisão de 13/12/2026: tudo na Cloudflare. Build com o OpenNext
+// (`npm run cf:build`); publicação pelo GitHub (Workers Builds).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tyron",
+  // Entrada própria: repassa as requisições ao Next e acrescenta as coletas agendadas
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  "services": [
+    {
+      // Referência a si mesmo, usada pelo OpenNext; o nome tem de ser o do Worker
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "tyron",
+    },
+  ],
+  // Otimização de imagens do next/image (Cloudflare Images)
+  "images": {
+    "binding": "IMAGES",
+  },
+  // As coletas eram crons da Vercel (vercel.json). Horários em UTC: 7h e 8h em Brasília.
+  "triggers": {
+    "crons": ["0 10 * * *", "0 11 * * *"],
+  },
+  // As coletas e a sincronização manual tinham até 300 s na Vercel (exige o plano Workers Paid)
+  "limits": {
+    "cpu_ms": 300000,
+  },
+  // Roda perto do banco (Supabase) quando isso for mais rápido
+  "placement": {
+    "mode": "smart",
+  },
+  "observability": {
+    "enabled": true,
+  },
+}

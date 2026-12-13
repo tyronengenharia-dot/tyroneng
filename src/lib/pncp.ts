@@ -127,13 +127,9 @@ function normalizar(registro: Contratacao, v: Validacao): Oportunidade | null {
   }
 }
 
-async function consultarPagina(servico: 'proposta' | 'atualizacao', filtros: Record<string, string>, pagina: number, signal: AbortSignal) {
-  // 50 é o maior tamanho de página aceito pela API de consulta (100 responde 400).
-  const params = new URLSearchParams({ ...filtros, uf: 'RJ', pagina: String(pagina), tamanhoPagina: '50' })
-  const buscar = () => fetch(`https://pncp.gov.br/api/consulta/v1/contratacoes/${servico}?${params}`, {
-    cache: 'no-store',
-    signal,
-  })
+/** GET no PNCP refazendo 429/502/503/504 até 3 vezes, respeitando Retry-After. */
+export async function buscarPncp(url: string, signal: AbortSignal) {
+  const buscar = () => fetch(url, { cache: 'no-store', signal })
   let resposta = await buscar()
   for (let tentativa = 0; tentativa < 3 && [429, 502, 503, 504].includes(resposta.status); tentativa++) {
     const retryAfter = resposta.headers.get('retry-after')
@@ -144,6 +140,13 @@ async function consultarPagina(servico: 'proposta' | 'atualizacao', filtros: Rec
     await aguardar(Math.max(1500, espera || 0), undefined, { signal })
     resposta = await buscar()
   }
+  return resposta
+}
+
+async function consultarPagina(servico: 'proposta' | 'atualizacao', filtros: Record<string, string>, pagina: number, signal: AbortSignal) {
+  // 50 é o maior tamanho de página aceito pela API de consulta (100 responde 400).
+  const params = new URLSearchParams({ ...filtros, uf: 'RJ', pagina: String(pagina), tamanhoPagina: '50' })
+  const resposta = await buscarPncp(`https://pncp.gov.br/api/consulta/v1/contratacoes/${servico}?${params}`, signal)
   if (resposta.status === 204) return { data: [], totalPaginas: 0 }
   if (!resposta.ok) throw new Error(`O PNCP retornou HTTP ${resposta.status}.`)
   const resultado = await resposta.json() as { data: Contratacao[]; totalPaginas: number }

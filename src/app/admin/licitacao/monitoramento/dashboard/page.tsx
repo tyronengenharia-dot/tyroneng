@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
+import { PainelAlteracoes, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
 import {
   descreverFiltro, filtroParaBanco, lerFiltro, linkComFiltro, type FiltroLicitacoes,
 } from '@/lib/licitacaoFiltros'
@@ -24,9 +25,11 @@ export default async function DashboardLicitacoes({ searchParams }: { searchPara
   const filtro = lerFiltro(await searchParams)
   const ativos = descreverFiltro(filtro)
   const db = await createSupabaseServer()
-  const [{data,error}, situacao] = await Promise.all([
+  const [{data,error}, situacao, eventos] = await Promise.all([
     db.rpc('indicadores_licitacoes', { p_filtro: filtroParaBanco(filtro) }),
     db.from('licitacao_coletas_situacao').select(COLUNAS_SITUACAO),
+    // 1.039: alterações recentes dos certames que passam no mesmo filtro.
+    db.rpc('licitacao_eventos_recentes', { p_filtro: filtroParaBanco(filtro), p_dias: 30, p_limite: 40 }),
   ])
   const indicadores: Indicador[] = data ?? []
   const total = indicadores.find(i => i.dimensao === 'total')?.quantidade
@@ -44,6 +47,8 @@ export default async function DashboardLicitacoes({ searchParams }: { searchPara
           <span className="block text-sm text-zinc-300">Registros no catálogo{ativos.length ? ' com estes filtros' : ''}</span>
           <strong className="text-3xl">{total?.toLocaleString('pt-BR')}</strong>
         </Link>
+        {eventos.error ? <p className="text-sm text-zinc-400">Não foi possível ler as alterações recentes.</p>
+          : <PainelAlteracoes eventos={(eventos.data ?? []) as EventoLicitacao[]} dias={30} />}
         <div className="grid gap-4 md:grid-cols-2">{grupos.map(([dimensao,titulo]) => {
           const linhas = indicadores.filter(i => i.dimensao === dimensao)
             .sort((a,b) => dimensao === 'mes' ? b.rotulo.localeCompare(a.rotulo) : b.quantidade-a.quantidade || a.rotulo.localeCompare(b.rotulo))

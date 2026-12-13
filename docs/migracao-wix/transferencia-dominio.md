@@ -1,8 +1,8 @@
 # Transferência do domínio tyronengenharia.com (Wix → Cloudflare)
 
 Decisão do Rodrigo (12/12/2026): domínio e DNS na **Cloudflare** (preço de
-custo). O **site continua na Vercel**, no projeto `tyroneng` ligado ao GitHub;
-a Cloudflare só aponta o domínio para lá. A transferência já foi pedida no Wix,
+custo). Em 13/12/2026 decidiu que **tudo fica na Cloudflare**:
+o site, o painel e o sistema também vão rodar lá (Workers), ligados ao GitHub. A transferência já foi pedida no Wix,
 que vai mandar o código de autorização (EPP) por e-mail.
 
 Base: consulta pública (RDAP e DNS) e ajuda oficial do Wix e da Cloudflare
@@ -92,13 +92,18 @@ mande.
   pelos que ele mostrar.
 
 **8. No lançamento (item 3.03, só com seu OK)**
-- Vercel, projeto `tyroneng` → Settings → **Domains** → adicione
-  `tyronengenharia.com` e `www.tyronengenharia.com`, com **`www` redirecionando
-  para `tyronengenharia.com`** (o código do site já usa o endereço sem www).
-- A Vercel mostra os valores (um A para a raiz e um CNAME para `www`). Na
-  Cloudflare, apague os 3 A e o CNAME do Wix e crie os da Vercel, **nuvem
-  cinza**.
-- Ligar `SITE_PUBLICO=1` e fazer o deploy pelo GitHub, como sempre.
+- O site e o sistema passam a rodar na própria Cloudflare (Workers), ligados ao
+  GitHub (item 3.06 do plano). Com o Worker publicado e conferido no endereço
+  provisório `*.workers.dev`:
+- Cloudflare → Workers → o Worker da Tyron → Settings → **Domains & Routes** →
+  adicione `tyronengenharia.com` e `www.tyronengenharia.com` como *Custom
+  Domain*. A própria Cloudflare cria os registros e o certificado.
+- Antes, apague em DNS → Records os 3 A do Wix (`185.230.63.x`) e o CNAME
+  `www` → `cdn3.wixdns.net` (a Cloudflare recusa o domínio do Worker se já
+  houver registro com o mesmo nome).
+- Não mexa nos registros MX e TXT: são o e-mail.
+- `www` redireciona para `tyronengenharia.com` (o código do site já usa o
+  endereço sem www).
 
 **9. Só depois do site novo no ar e do e-mail conferido**
 - Cancelar o plano do Wix.
@@ -118,4 +123,4 @@ mande.
 
 - Wix: https://support.wix.com/en/article/transferring-your-wix-domain-away-from-wix-2477749
 - Cloudflare: https://developers.cloudflare.com/registrar/get-started/transfer-domain-to-cloudflare/
-- Vercel (ligar domínio ao projeto): https://vercel.com/docs/domains/working-with-domains/add-a-domain
+- Cloudflare (domínio próprio num Worker): https://developers.cloudflare.com/workers/configuration/routing/custom-domains/

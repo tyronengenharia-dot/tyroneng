@@ -117,9 +117,16 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 - [x] **3.01** Sitemap antigo do Wix salvo em `docs/migracao-wix/` (18 páginas + 2 posts, lido em 12/12/2026) e mapa em `src/content/redirecionamentos-wix.ts` (308, ligado em `next.config.ts`). 15 endereços redirecionados; `/` e `/arquitetura` existem iguais.
   - **Decidido (Rodrigo, 12/12/2026):** Chácara Macacu encerrada → seus 6 endereços ficam sem redirecionamento (404, saem do Google). `/investimento` também 404 por enquanto, com o caminho reservado para a futura página de investidores (item 7.x). Do Wix não se traz nenhuma página: o site na Vercel é só o que está sendo criado aqui; os 308 apenas levam visitas e links antigos para essas páginas novas.
 - [ ] **3.02** Domínio e DNS. Situação em 12/12/2026 (consulta pública): domínio **registrado no Wix** (desde 22/01/2022, **vence em 22/01/2027**); DNS no Wix (`ns8/ns9.wixdns.net`); `www` aponta para o Wix e o domínio sem www redireciona para ele; **e-mail na Zoho** (registros MX `mx/mx2/mx3.zoho.com` dentro do DNS do Wix, mais SPF/DKIM se houver).
-  - **Decidido (Rodrigo, 12/12/2026, revisto no mesmo dia): domínio e DNS na Cloudflare** (preço de custo); o site continua na Vercel (`tyroneng`, GitHub). Transferência **já pedida no Wix** (aguarda o e-mail com o código EPP). Passo a passo em `docs/migracao-wix/transferencia-dominio.md`; registros a preservar (e-mail Zoho, Google, site do Wix provisório) em `docs/migracao-wix/tyronengenharia.com.zone`, para importar na Cloudflare.
+  - **Decidido (Rodrigo, 12/12/2026, revisto no mesmo dia): domínio e DNS na Cloudflare** (preço de custo); ~~site na Vercel~~ → **revisto em 13/12: tudo na Cloudflare, Vercel abandonada** (ver 3.06). Transferência **já pedida no Wix** (aguarda o e-mail com o código EPP). Passo a passo em `docs/migracao-wix/transferencia-dominio.md`; registros a preservar (e-mail Zoho, Google, site do Wix provisório) em `docs/migracao-wix/tyronengenharia.com.zone`, para importar na Cloudflare.
   - Ordem (a Cloudflare só aceita o código com o DNS dela já Active): conta Cloudflare + importar zone file (tudo "DNS only") → trocar servidores de nome no Wix → Active + testar e-mail → Transfer Domains com o código EPP → conferir → site do Wix por apontamento até o lançamento → no lançamento, ligar raiz + `www` (→ raiz) ao projeto na Vercel e trocar A/CNAME na Cloudflare → só então cancelar o Wix.
-- [ ] **3.03** Ligar `SITE_PUBLICO=1` na Vercel (só com OK do Rodrigo e 0 pendências), conferir robots/sitemap/redirecionamentos em produção, PageSpeed Insights.
+- [ ] **3.03** Ligar `SITE_PUBLICO=1` no Worker da Cloudflare (só com OK do Rodrigo e 0 pendências), ligar o domínio ao Worker, conferir robots/sitemap/redirecionamentos em produção, PageSpeed Insights. Depende do 3.06.
+- [ ] **3.06** (parcial: código pronto e testado localmente; falta o Rodrigo criar o Worker, ver `docs/cloudflare/publicacao.md`) Migrar a hospedagem da Vercel para a Cloudflare (decisão do Rodrigo, 13/12/2026: "Agora tudo é Cloudflare"). Site, painel, admin e as duas coletas agendadas. Proposta:
+  - Adaptador **OpenNext** (`@opennextjs/cloudflare`): roda o build do próprio Next; suporta Next 16; o `proxy.ts` (Node) tem suporte experimental desde a 1.20.3 (a página da Cloudflare ainda diz "não suportado": testar primeiro). Alternativa: **vinext** (recomendado pela Cloudflare para apps novos, mas reimplementa o Next e está em beta: risco maior para o admin).
+  - Plano **Workers Paid** (US$ 5/mês): o gratuito limita a 10 ms de CPU e 3 MB de código, insuficiente para o admin.
+  - Crons do `vercel.json` → *Cron Triggers* do Worker chamando as mesmas rotas, com `CRON_SECRET` (15 min por execução diária).
+  - `next/image`: binding de Cloudflare Images (pode ter custo) ou imagens sem otimização em tempo real (as do site já são exportadas no tamanho certo).
+  - Build no Windows não é garantido pelo OpenNext: build e deploy pelo GitHub (Workers Builds) e testes locais pelo WSL (Ubuntu instalado).
+  - Ordem: Worker de teste em `*.workers.dev` com as mesmas variáveis → conferir login, admin, PDFs, formulário, crons → domínio no Worker (3.03) → só então desligar a Vercel antiga (crons e sistema em uso rodam lá até a virada).
 - [ ] **3.04** Search Console: verificar domínio, enviar o sitemap novo, acompanhar 404 por 4 semanas.
 - [ ] **3.05** Perfil da Empresa no Google: site, endereço, horário (sem "7h–22h"), fotos reais.
 
@@ -254,7 +261,7 @@ Conforme seção 13 do brief (painel v1, painel v2, admin + portfólio, depois).
 - Textos e cores: nenhuma palavra proibida pelo brief; laranja só em linhas e barras (nunca texto sobre claro, nunca texto branco sobre laranja); toda menção ao painel vem com "para obras contratadas a partir de".
 - Falhas no caminho: 2 builds falharam por erro passageiro ao baixar fontes do Google (repetidos, passaram); a 1ª medição da home saiu com caminho errado (o Git Bash converte `/`; usar `MSYS_NO_PATHCONV=1`) e a 2ª pegou o servidor frio (6,7 s).
 - Melhoria opcional, não feita: o CSS é um só para site e admin (160 KB, 25 KB comprimido). Separar exigiria mudar como o admin carrega estilos (risco); ganho ~0,1 s.
-- Medição definitiva: PageSpeed Insights na URL da Vercel depois do merge (CDN, HTTP/2 e brotli reais).
+- Medição definitiva: PageSpeed Insights no endereço de produção na Cloudflare (CDN, HTTP/2 e brotli reais).
 - Build normal refeito no fim (site desligado).
 
 ### 12/12/2026 — Fase 3 (3.01 redirecionamentos do Wix)
@@ -263,7 +270,7 @@ Conforme seção 13 do brief (painel v1, painel v2, admin + portfólio, depois).
 - Mapa em `src/content/redirecionamentos-wix.ts`, ligado em `next.config.ts` (substitui o `/home` → `/` da 2.09). Arquitetura → `/arquitetura`; contato da arquitetura → `/contato?tipo=arquitetura`; sobre da arquiteta → `/sobre`; antes/depois → `/obras`; posts → página do assunto; resto do blog → `/`.
 - Erro e correção: os endereços com acento ("cópia-…") davam 404, porque o navegador manda `%C3%B3` e o Next compara na forma codificada. A origem agora é gravada com `encodeURI`.
 - Teste (build normal, servidor local): os 20 endereços do sitemap + variações (`/blog/...`, `/post/qualquer`, barra no fim, `?lang=pt` mantido) dão 308 para o destino certo; os 7 da Chácara/investimento dão 404 (de propósito, até decisão); `/admin` e `/obras/nova` seguem para o admin como antes.
-- Os redirecionamentos só passam a valer quando o domínio apontar para a Vercel (3.02).
+- Os redirecionamentos só passam a valer quando o domínio apontar para o site novo (3.03).
 - Decisão do Rodrigo (mesmo dia): Chácara Macacu não existe mais → sem redirecionamento (404). `/investimento` 404 por ora, caminho reservado para a página nova de investidores (7.x). Nenhuma página do Wix vem para o site novo.
 - Consulta pública do domínio: registrado no Wix, vence 22/01/2027; DNS no Wix; e-mail na Zoho. Registrada a ordem segura para sair do Wix em 3.02 (não cancelar o Wix antes de o domínio, o DNS e o e-mail estarem fora dele).
 - Rodrigo decidiu transferir o domínio. Levantados os registros públicos de DNS (A e `www` do Wix; MX/SPF/DKIM/verificação da Zoho; verificação do Google; sem DMARC) e as regras do Wix e da Cloudflare (ajuda oficial). Guia em `docs/migracao-wix/transferencia-dominio.md`. Não confirmado: preço exato da Cloudflare para .com; se o Wix desbloqueia sozinho; o que foi a alteração de 09/11/2026.
@@ -299,3 +306,31 @@ Conforme seção 13 do brief (painel v1, painel v2, admin + portfólio, depois).
 - O campo `autorizacao` saiu do tipo `Case` e da página do case (edição feita fora desta sessão); conferida e mantida. Removido o import de `PENDENTE` que ficou sem uso.
 - Verificação: tsc, lint; check-placeholders **sem pendências**; build com `SITE_PUBLICO=1` passou; `/`, `/obras`, `/obras/magari-cucina`, `/sobre`, `/contato`, `/reformas` e `/sitemap.xml` respondem 200. Build normal refeito.
 - Site pronto para ligar. Ligar `SITE_PUBLICO` só com o OK do Rodrigo, junto com o domínio (3.02/3.03).
+
+### 13/12/2026 — Fase 3 (3.02, conferência do DNS)
+- Cloudflare: zona Active (NS `aliza`/`eugene.ns.cloudflare.com`), código EPP enviado; transferência pendente até o Wix liberar (até 7 dias; aprovar a saída no Wix acelera).
+- DNS público (1.1.1.1): MX Zoho 10/20/50, SPF, DKIM `zmail._domainkey` e verificações Zoho e Google respondendo. **E-mail preservado.**
+- A raiz e `www` respondem com IPs da Cloudflare (proxy laranja, o guia pedia nuvem cinza). O site do Wix está fora do ar: 404 "ConnectYourDomain Error | Wix.com" nos dois endereços.
+- Código: `origin/obra-aberta/fase-1` 13 commits à frente da `main`, nenhum atrás (fast-forward); migrações da branch até a 0039 aplicadas. `tyroneng.vercel.app` ainda não tem o site (fotos 404).
+- Recomendado lançar já (3.03) em vez de religar o Wix.
+
+### 13/12/2026 — Decisão: tudo na Cloudflare
+- Rodrigo: "Não vai ter mais nada pela Vercel. Agora tudo é Cloudflare." Guia do domínio (passo 8), zone file, plano e `/privacidade` (hospedagem: Cloudflare) atualizados. Novo item 3.06 com a proposta de migração.
+- Levantamento do que depende da Vercel: `vercel.json` (2 crons diários: `/api/monitoramento-pncp` às 10h UTC e `/api/coletas-complementares` às 11h UTC, com `CRON_SECRET`); `maxDuration = 300` em 3 rotas; `.vercel/` (só vínculo local). Sem pacotes `@vercel/*`. `after()` no formulário de contato; `node:crypto` em 2 arquivos (suportado com `nodejs_compat`). `src/services/propostaPDF.ts` chama Python, mas não é importado por nada.
+- A Vercel antiga continua rodando o sistema e os crons até a virada: não apagar `vercel.json` antes.
+
+### 13/12/2026 — Fase 3 (3.06, migração para a Cloudflare: código)
+- OpenNext 1.21.0 exige Next ≥ 16.4.5: Next 16.2.1 → **16.4.6** (versão exata). `eslint-config-next` mantido em 16.2.1 e lockfile refeito a partir da base: só entram os pacotes novos; `eslint-plugin-react-hooks` em 7.0.1. A 7.1.1 transformava em erro 13 padrões antigos do admin (`set-state-in-effect`).
+- Novos: `wrangler.jsonc` (Worker `tyron`, `nodejs_compat`, Images, crons `0 10`/`0 11` UTC, `cpu_ms` 300000, Smart Placement, logs), `worker.ts` (fetch do OpenNext + `scheduled` que chama `/api/monitoramento-pncp` e `/api/coletas-complementares` com `Bearer CRON_SECRET`), `open-next.config.ts` (cache estático: o app não usa revalidação), scripts `cf:*`, `.gitignore` e ESLint ignorando `.open-next`/`.wrangler`, `tsconfig` excluindo `worker.ts`. Guia do painel: `docs/cloudflare/publicacao.md`.
+- Ambiente de teste: Node 24.17 no Ubuntu (WSL), cópia do projeto em `~/tyron` (branch local `cloudflare/migracao`). O OpenNext não garante build no Windows.
+- Testes no Worker local (`wrangler dev`):
+  - **`proxy.ts` funciona** (suporte experimental do OpenNext): `/admin` → login; site desligado → `/` vai para `/admin`, páginas 404; site ligado (`SITE_PUBLICO` lido em tempo de execução no proxy) → 13 páginas 200.
+  - Redirecionamentos do Wix 308, inclusive o acentuado (codificado como o navegador envia); Chácara/investimento 404.
+  - robots e sitemap; imagens de compartilhamento 200; `/_next/image` entrega WebP.
+  - Formulário de contato: ação no servidor valida e marca os campos (enviado vazio, sem gravar nada).
+  - `__scheduled`: `0 10` → rota do PNCP passa pelo segredo e para em 503 "credencial indisponível" (sem chave de serviço no teste, nada gravado); `0 11` → rota complementar passa e para em "supabaseKey is required"; outro horário → "Agendamento sem rota".
+- Tamanho: 15,6 MB, **3,57 MB compactado**, acima dos 3 MB do plano gratuito: Workers Paid obrigatório.
+- Windows: `tsc` e ESLint sem erros em `src`; `npm run build` com Next 16.4.6 passou.
+- Não testado: admin logado (exige o login do Rodrigo), PDFs, envio real do formulário, coletas com a chave de serviço. Ficam para o teste no endereço `*.workers.dev`.
+- Coletas: até desligar a Vercel, rodam nos dois lados; o executor abre uma execução por fonte e dia, então a segunda chamada não duplica.
+

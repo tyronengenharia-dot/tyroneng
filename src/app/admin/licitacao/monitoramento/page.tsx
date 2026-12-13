@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import type { ColetaPncp } from '@/lib/pncp'
 import { AvisoColetas, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
+import { SeloEvento, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
 import { filtroParaParams, lerFiltro, linkComFiltro } from '@/lib/licitacaoFiltros'
 import {
   desfavoritar, favoritar, importarFavoritos, lerPreferencia, listarFavoritos, salvarPreferencia,
@@ -53,7 +54,7 @@ function formatarData(texto?: string | null) {
 }
 
 export default function MonitoramentoPage() {
-  const [coleta, setColeta] = useState<ColetaPncp & { coletas?: SituacaoColeta[] }>()
+  const [coleta, setColeta] = useState<ColetaPncp & { coletas?: SituacaoColeta[]; eventos?: Record<string, Pick<EventoLicitacao, 'tipo' | 'ocorrido_em' | 'mudancas' | 'ato'>> }>()
   const [filtros, setFiltros] = useState(filtrosIniciais)
   const [favoritos, setFavoritos] = useState<string[]>([])
   const [somenteFavoritos, setSomenteFavoritos] = useState(false)
@@ -239,6 +240,7 @@ export default function MonitoramentoPage() {
           {resultados.map(item => (
             <li key={item.id} className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
               <p className="text-xs text-zinc-400">
+                {coleta?.eventos?.[item.id] && <SeloEvento evento={coleta.eventos[item.id]} />}
                 {item.situacaoId != null && item.situacaoId !== 1 && (
                   <span className="mr-2 rounded bg-amber-950 px-2 py-0.5 font-medium text-amber-200">
                     {item.situacao ?? 'Situação ' + item.situacaoId}

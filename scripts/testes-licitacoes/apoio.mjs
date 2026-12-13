@@ -58,8 +58,12 @@ export function cliente(db) {
     rpc: async (nome, args = {}) => {
       try {
         const chaves = Object.keys(args)
-        const { rows } = await executar(`select public.${nome}(${chaves.map((k, i) => `${k} => $${i + 1}`).join(',')}) r`,
-          chaves.map(k => typeof args[k] === 'object' && args[k] !== null ? JSON.stringify(args[k]) : args[k]))
+        const chamada = `public.${nome}(${chaves.map((k, i) => `${k} => $${i + 1}`).join(',')})`
+        const valores = chaves.map(k => typeof args[k] === 'object' && args[k] !== null ? JSON.stringify(args[k]) : args[k])
+        // Função que devolve tabela: lista de objetos, como o PostgREST.
+        const conjunto = (await db.query(`select bool_or(proretset) c from pg_proc where proname = $1 and pronamespace = 'public'::regnamespace`, [nome])).rows[0]?.c
+        if (conjunto) return { data: (await executar(`select * from ${chamada}`, valores)).rows, error: null }
+        const { rows } = await executar(`select ${chamada} r`, valores)
         return { data: rows[0].r, error: null }
       } catch (e) { return erro(e) }
     },
@@ -123,7 +127,8 @@ export const clienteAnterior0040 = db => clienteSem(db, ['p_ignorados'])
  * Substitui fetch pelas respostas reais em cache. `falhas` permite injetar erros:
  * função (url) => status HTTP a devolver, ou nulo para responder normalmente.
  */
-export function simularFontes(D, { falhas = () => null, atualizacoes = {} } = {}) {
+export function simularFontes(D, { falhas = () => null, atualizacoes = {}, historicos = {} } = {}) {
+  // Histórico de uma compra no PNCP (1.039): `historicos` por "CNPJ-ANO-SEQUENCIAL"; sem entrada, lista vazia.
   const paginasPncp = [0, 1, 2, 3].map(i => D.pncp.slice(i * 50, i * 50 + 50))
   const chamadas = []
   globalThis.fetch = async url => {
@@ -134,6 +139,8 @@ export function simularFontes(D, { falhas = () => null, atualizacoes = {} } = {}
     if (falha) return corpo({ erro: 'simulada' }, falha)
     // Alterações do PNCP (1.038): `atualizacoes` dá a lista por código de modalidade;
     // modalidade sem lista responde 204, como a API real.
+    const historico = /^\/api\/pncp\/v1\/orgaos\/(\d{14})\/compras\/(\d{4})\/(\d+)\/historico$/.exec(u.pathname)
+    if (u.hostname === 'pncp.gov.br' && historico) return corpo(historicos[`${historico[1]}-${historico[2]}-${historico[3]}`] ?? [])
     if (u.hostname === 'pncp.gov.br' && u.pathname.endsWith('/atualizacao')) {
       const lista = atualizacoes[u.searchParams.get('codigoModalidadeContratacao')] ?? []
       const pagina = Number(u.searchParams.get('pagina'))
