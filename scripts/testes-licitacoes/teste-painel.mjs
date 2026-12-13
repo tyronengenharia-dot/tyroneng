@@ -13,12 +13,12 @@ const l = (id, status, extra = {}) => ({ id, titulo: 'Licitação ' + id, orgao:
 const linhas = [
   l('a', 'analise', { valor_estimado: '100000', data_entrega: '2026-12-15', data_disputa: '2026-12-20', hora_disputa: '09:00' }),
   l('b', 'preparacao', { valor_estimado: 250000.5, data_entrega: '2026-12-13T00:00:00' }),
-  l('c', 'enviada', { valor_estimado: 50000, data_entrega: '2026-12-01', data_disputa: '2026-12-10' }),
+  l('c', 'enviada', { valor_estimado: 50000, valor_proposta: '48000', data_entrega: '2026-12-01', data_disputa: '2026-12-10' }),
   l('d', 'preparacao', { data_entrega: '2026-12-11' }),
   l('e', 'analise'),
-  l('f', 'ganhou', { valor_estimado: 1_200_000, data_disputa: '2026-12-01' }),
-  l('g', 'ganhou', { valor_estimado: '300000' }),
-  l('h', 'perdeu', { valor_estimado: 80000 }),
+  l('f', 'ganhou', { valor_estimado: 1_200_000, data_disputa: '2026-12-01', resultado_em: '2026-12-02' }),
+  l('g', 'ganhou', { valor_estimado: '300000', valor_proposta: 290000, valor_contratado: '280000.50' }),
+  l('h', 'perdeu', { valor_estimado: 80000, valor_proposta: 75000 }),
   l('i', 'enviada', { data_disputa: '2026-12-21', hora_disputa: '14:00' }),
   l('j', 'analise', { data_entrega: '2026-12-14' }),
 ]
@@ -30,9 +30,10 @@ assert.equal(r.total, 10)
 assert.deepEqual(r.porStatus, { analise: 3, preparacao: 2, enviada: 2, ganhou: 2, perdeu: 1 })
 assert.equal(r.emAndamento, 7)
 assert.equal(r.valorEmDisputa, 400000.5)
-assert.deepEqual([r.ganhas, r.valorGanho, r.perdidas], [2, 1_500_000, 1])
+assert.deepEqual([r.ganhas, r.valorContratado, r.ganhasSemContrato, r.estimadoSemContrato, r.perdidas], [2, 280000.5, 1, 1_200_000, 1])
+assert.deepEqual([r.propostas, r.valorPropostas, r.propostasSemValor], [5, 413000, 2])   // c, f, g, h, i; sem valor: f e i
 assert.equal(r.taxaExito, 2 / 3)
-console.log('números: etapas, em andamento, valor em disputa, ganhas com valor, taxa de êxito sobre as decididas')
+console.log('números: etapas, em andamento, valor em disputa, valor contratado das ganhas e estimado das sem contrato, propostas apresentadas, taxa de êxito')
 
 // Semana: entrega só antes de enviar; disputa até o resultado; ordem por data e hora; 0 a 7 dias.
 assert.deepEqual(r.semana.map(c => [c.licitacao.id, c.tipo, c.data, c.dias, c.pendencias]), [
@@ -48,11 +49,12 @@ assert.deepEqual(r.urgencias.map(u => [u.licitacao.id, u.gravidade, u.motivo]), 
   ['d', 'atraso', 'Entrega da proposta era há 2 dias e a proposta não consta como enviada'],
   ['b', 'atraso', 'Entrega da proposta hoje com 2 itens pendentes no checklist'],
   ['j', 'atraso', 'Entrega da proposta amanhã com 1 item pendente no checklist'],
+  ['f', 'atencao', 'Ganha sem valor contratado: informar para o valor ganho do Painel'],
   ['c', 'atencao', 'Disputa foi há 3 dias: registrar o resultado'],
   ['a', 'atencao', 'Entrega da proposta em 2 dias'],
   ['e', 'atencao', 'Sem data de entrega nem de disputa cadastrada'],
 ])
-console.log('urgências: graves primeiro (atraso, prazo no dia ou com pendências), depois por data; resultado a registrar; sem datas no fim')
+console.log('urgências: graves primeiro (atraso, prazo no dia ou com pendências), depois por data; resultado a registrar; ganha sem valor contratado; sem datas no fim')
 
 assert.deepEqual(P.resumirLicitacoes([], [], HOJE).taxaExito, null)
 assert.equal(P.rotuloDia(HOJE, '2026-12-13'), 'Hoje')

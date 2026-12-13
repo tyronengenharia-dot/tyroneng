@@ -80,7 +80,11 @@ export default function LicitacoesPage() {
 
   async function handleStatusChange(status: LicitacaoStatus) {
     if (!selectedId) return
-    setLicitacoes(prev => prev.map(l => l.id === selectedId ? { ...l, status } : l))
+    // A data do resultado acompanha a etapa, como no banco (migração 0043).
+    const decidida = status === 'ganhou' || status === 'perdeu'
+    const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+    setLicitacoes(prev => prev.map(l => l.id === selectedId
+      ? { ...l, status, resultadoEm: decidida ? (l.resultadoEm || hoje) : '' } : l))
     await updateStatus(selectedId, status)
   }
 
@@ -148,7 +152,7 @@ export default function LicitacoesPage() {
               onEdit={() => { setEditTarget(selected); setModalOpen(true) }}
             />
             <div className="flex-1 overflow-y-auto p-7 space-y-5">
-              <LicitacaoMetrics lic={selected} />
+              <LicitacaoMetrics lic={selected} onEdit={() => { setEditTarget(selected); setModalOpen(true) }} />
               <LicitacaoDisputa
                 lic={selected}
                 onEdit={() => { setEditTarget(selected); setModalOpen(true) }}

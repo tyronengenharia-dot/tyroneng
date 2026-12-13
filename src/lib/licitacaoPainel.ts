@@ -13,6 +13,10 @@ export interface LinhaLicitacao {
   hora_disputa: string | null
   status: StatusLicitacao | string
   responsavel: string | null
+  /** Migração 0043; ausentes antes dela. */
+  valor_proposta?: number | string | null
+  valor_contratado?: number | string | null
+  resultado_em?: string | null
 }
 export interface LinhaChecklist { licitacao_id: string; status: string }
 
@@ -41,7 +45,15 @@ export interface ResumoPainel {
   emAndamento: number
   valorEmDisputa: number
   ganhas: number
-  valorGanho: number
+  /** Soma do valor contratado das ganhas que o têm (2.019). */
+  valorContratado: number
+  /** Ganhas sem valor contratado e a soma do estimado delas. */
+  ganhasSemContrato: number
+  estimadoSemContrato: number
+  /** Propostas apresentadas: enviadas, ganhas e perdidas (2.018). */
+  propostas: number
+  valorPropostas: number
+  propostasSemValor: number
   perdidas: number
   taxaExito: number | null
   semana: Compromisso[]
@@ -49,6 +61,7 @@ export interface ResumoPainel {
 }
 
 const valor = (l: LinhaLicitacao) => Number(l.valor_estimado) || 0
+const informado = (v: number | string | null | undefined) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))
 const dia = (texto: string | null) => (texto && /^\d{4}-\d{2}-\d{2}/.test(texto) ? texto.slice(0, 10) : null)
 /** Dias entre duas datas AAAA-MM-DD (positivo se `data` é depois de `hoje`). */
 export const diasEntre = (hoje: string, data: string) =>
@@ -87,17 +100,27 @@ export function resumirLicitacoes(linhas: LinhaLicitacao[], checklist: LinhaChec
         (c.pendencias ? ` com ${c.pendencias} ${c.pendencias === 1 ? 'item pendente' : 'itens pendentes'} no checklist` : ''),
         gravidade: c.pendencias || c.dias === 0 ? 'atraso' : 'atencao', data: c.data })
   }
+  for (const l of ganhas) if (!informado(l.valor_contratado))
+    urgencias.push({ licitacao: l, motivo: 'Ganha sem valor contratado: informar para o valor ganho do Painel', gravidade: 'atencao', data: dia(l.resultado_em ?? null) })
   const ordemGravidade = { atraso: 0, atencao: 1 }
   // Mais grave primeiro; na mesma gravidade, a data mais antiga primeiro e as sem data no fim.
   urgencias.sort((a, b) => ordemGravidade[a.gravidade] - ordemGravidade[b.gravidade] || (a.data ?? '9999').localeCompare(b.data ?? '9999'))
   const decididas = porStatus.ganhou + porStatus.perdeu
+  const comContrato = ganhas.filter(l => informado(l.valor_contratado))
+  const semContrato = ganhas.filter(l => !informado(l.valor_contratado))
+  const apresentadas = linhas.filter(l => ['enviada', 'ganhou', 'perdeu'].includes(l.status))
   return {
     total: linhas.length,
     porStatus,
     emAndamento: andamento.length,
     valorEmDisputa: andamento.reduce((s, l) => s + valor(l), 0),
     ganhas: ganhas.length,
-    valorGanho: ganhas.reduce((s, l) => s + valor(l), 0),
+    valorContratado: comContrato.reduce((s, l) => s + Number(l.valor_contratado), 0),
+    ganhasSemContrato: semContrato.length,
+    estimadoSemContrato: semContrato.reduce((s, l) => s + valor(l), 0),
+    propostas: apresentadas.length,
+    valorPropostas: apresentadas.filter(l => informado(l.valor_proposta)).reduce((s, l) => s + Number(l.valor_proposta), 0),
+    propostasSemValor: apresentadas.filter(l => !informado(l.valor_proposta)).length,
     perdidas: porStatus.perdeu,
     taxaExito: decididas ? porStatus.ganhou / decididas : null,
     semana: compromissos.filter(c => c.dias >= 0 && c.dias <= 7)

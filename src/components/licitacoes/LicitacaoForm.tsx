@@ -25,6 +25,9 @@ const empty: LicitacaoFormData = {
   horaDisputa: '',
   responsavel: '',
   observacoes: '',
+  valorProposta: null,
+  valorContratado: null,
+  resultadoEm: '',
 }
 
 export function LicitacaoForm({ licitacao, saving = false, onSave, onClose }: Props) {
@@ -44,13 +47,19 @@ export function LicitacaoForm({ licitacao, saving = false, onSave, onClose }: Pr
           horaDisputa:   licitacao.horaDisputa,
           responsavel:   licitacao.responsavel,
           observacoes:   licitacao.observacoes,
+          valorProposta:   licitacao.valorProposta,
+          valorContratado: licitacao.valorContratado,
+          resultadoEm:     licitacao.resultadoEm,
         }
       : empty
   )
 
-  function set(key: keyof LicitacaoFormData, value: string | number) {
+  function set(key: keyof LicitacaoFormData, value: string | number | null) {
     setForm(prev => ({ ...prev, [key]: value }))
   }
+
+  const decidida = licitacao?.status === 'ganhou' || licitacao?.status === 'perdeu'
+  const valorDigitado = (texto: string) => texto === '' ? null : Math.max(0, Number(texto))
 
   function handleSave() {
     if (!form.titulo.trim() || saving) return
@@ -152,6 +161,27 @@ export function LicitacaoForm({ licitacao, saving = false, onSave, onClose }: Pr
                 value={form.responsavel} onChange={e => set('responsavel', e.target.value)} />
             </div>
           </div>
+
+          {/* 2.018–2.019: valores do resultado. O contratado e a data só aparecem depois do resultado. */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className={labelClass}>Valor da nossa proposta (R$)</label>
+              <input className={inputClass} type="number" min="0" step="0.01" placeholder="Depois de enviar"
+                value={form.valorProposta ?? ''} onChange={e => set('valorProposta', valorDigitado(e.target.value))} />
+            </div>
+            {decidida && <div>
+              <label className={labelClass}>Data do resultado</label>
+              <input className={inputClass} type="date"
+                value={form.resultadoEm} onChange={e => set('resultadoEm', e.target.value)} />
+            </div>}
+          </div>
+          {licitacao?.status === 'ganhou' && <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className={labelClass}>Valor contratado (R$)</label>
+              <input className={inputClass} type="number" min="0" step="0.01" placeholder="Valor assinado no contrato"
+                value={form.valorContratado ?? ''} onChange={e => set('valorContratado', valorDigitado(e.target.value))} />
+            </div>
+          </div>}
 
           <div>
             <label className={labelClass}>Observações</label>

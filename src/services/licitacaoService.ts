@@ -21,7 +21,12 @@ interface LicitacaoRow {
   plataforma: string
   responsavel: string
   observacoes: string
+  valor_proposta?: number | string | null
+  valor_contratado?: number | string | null
+  resultado_em?: string | null
 }
+
+const numeroOuNulo = (v: number | string | null | undefined) => v === null || v === undefined || v === '' ? null : Number(v)
 
 interface ChecklistRow {
   id: string
@@ -50,6 +55,9 @@ function rowToLicitacao(row: LicitacaoRow, checklist: ChecklistItem[] = []): Lic
     plataforma:    row.plataforma,
     responsavel:   row.responsavel,
     observacoes:   row.observacoes,
+    valorProposta:   numeroOuNulo(row.valor_proposta),
+    valorContratado: numeroOuNulo(row.valor_contratado),
+    resultadoEm:     row.resultado_em ?? '',
     checklist,
   }
 }
@@ -81,6 +89,10 @@ function formToRow(data: LicitacaoFormData) {
     plataforma:     data.plataforma,
     responsavel:    data.responsavel,
     observacoes:    data.observacoes,
+    valor_proposta:   data.valorProposta,
+    valor_contratado: data.valorContratado,
+    // Só vale para ganha ou perdida; nas outras etapas o banco limpa (migração 0043).
+    resultado_em:     data.resultadoEm || null,
   }
 }
 

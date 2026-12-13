@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { AlertTriangle, CalendarClock, Clock, ExternalLink, Sparkles, Star, Trophy } from 'lucide-react'
+import { AlertTriangle, CalendarClock, Clock, ExternalLink, FileText, Percent, Sparkles, Star, Trophy } from 'lucide-react'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { PainelAlteracoes, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
@@ -42,7 +42,8 @@ export default async function PainelCentral() {
     .select(COLUNAS_OPORTUNIDADE)
 
   const [licitacoes, checklist, novasHoje, novasSemana, vencendo, favoritos, eventos, situacao] = await Promise.all([
-    db.from('licitacoes').select('id,titulo,orgao,valor_estimado,data_entrega,data_disputa,hora_disputa,status,responsavel'),
+    // Todas as colunas: o Painel funciona antes e depois da migração 0043 (valores do resultado).
+    db.from('licitacoes').select('*'),
     db.from('licitacao_checklist').select('licitacao_id,status'),
     abertas(true).gte('primeira_observacao', inicioHoje).limit(1),
     abertas(true).gte('primeira_observacao', inicioSemana).order('primeira_observacao', { ascending: false }).limit(6),
@@ -73,14 +74,18 @@ export default async function PainelCentral() {
     <AvisoColetas situacoes={(situacao.data ?? []) as unknown as SituacaoColeta[]} />
 
     {licitacoes.error ? <p role="alert" className={cartao}>Não foi possível ler Minhas licitações. {licitacoes.error.message}</p> : <>
-      <section aria-label="Resumo" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Resumo" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <Numero titulo="Em andamento" valor={String(resumo.emAndamento)} href={MINHAS} icone={<Clock className="h-4 w-4" />}
           detalhe={`${resumo.porStatus.analise} em análise · ${resumo.porStatus.preparacao} preparando · ${resumo.porStatus.enviada} enviadas`} />
         <Numero titulo="Valor em disputa" valor={reaisCurto(resumo.valorEmDisputa)} icone={<CalendarClock className="h-4 w-4" />}
           detalhe="Soma do valor estimado das licitações em andamento" />
-        <Numero titulo="Ganhas" valor={reaisCurto(resumo.valorGanho)} icone={<Trophy className="h-4 w-4" />}
-          detalhe={`${resumo.ganhas} ${resumo.ganhas === 1 ? 'licitação ganha' : 'licitações ganhas'} · valor estimado do edital`} />
-        <Numero titulo="Taxa de êxito" valor={resumo.taxaExito === null ? '—' : `${Math.round(resumo.taxaExito * 100)}%`} icone={<Trophy className="h-4 w-4" />}
+        <Numero titulo="Propostas apresentadas" valor={String(resumo.propostas)} icone={<FileText className="h-4 w-4" />}
+          detalhe={resumo.propostas === 0 ? 'Nenhuma proposta enviada ainda'
+            : `${reaisCurto(resumo.valorPropostas)} em propostas` + (resumo.propostasSemValor ? ` · ${resumo.propostasSemValor} sem valor informado` : '')} />
+        <Numero titulo="Valor ganho" valor={reaisCurto(resumo.valorContratado)} icone={<Trophy className="h-4 w-4" />}
+          detalhe={`${resumo.ganhas} ${resumo.ganhas === 1 ? 'licitação ganha' : 'licitações ganhas'}, pelo valor contratado`
+            + (resumo.ganhasSemContrato ? ` · ${resumo.ganhasSemContrato} sem valor contratado (estimado ${reaisCurto(resumo.estimadoSemContrato)})` : '')} />
+        <Numero titulo="Taxa de êxito" valor={resumo.taxaExito === null ? '—' : `${Math.round(resumo.taxaExito * 100)}%`} icone={<Percent className="h-4 w-4" />}
           detalhe={resumo.taxaExito === null ? 'Ainda sem resultado registrado' : `${resumo.ganhas} ganhas de ${resumo.ganhas + resumo.perdidas} com resultado`} />
       </section>
 

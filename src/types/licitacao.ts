@@ -45,6 +45,12 @@ export interface Licitacao {
   horaDisputa: string
   responsavel: string
   observacoes: string
+  /** 2.018 · Valor da proposta que a Tyron apresentou. */
+  valorProposta: number | null
+  /** 2.019 · Valor assinado no contrato, quando ganha. */
+  valorContratado: number | null
+  /** Data do resultado (AAAA-MM-DD), quando ganha ou perdida. */
+  resultadoEm: string
   checklist: ChecklistItem[]
 }
 
@@ -62,4 +68,7 @@ export interface LicitacaoFormData {
   horaDisputa: string
   responsavel: string
   observacoes: string
+  valorProposta: number | null
+  valorContratado: number | null
+  resultadoEm: string
 }
