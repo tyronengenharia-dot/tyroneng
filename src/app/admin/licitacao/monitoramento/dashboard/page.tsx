@@ -33,10 +33,9 @@ export default async function DashboardLicitacoes({ searchParams }: { searchPara
   ])
   const indicadores: Indicador[] = data ?? []
   const total = indicadores.find(i => i.dimensao === 'total')?.quantidade
-  return <main className="min-h-screen bg-black p-5 text-zinc-100 md:p-8">
+  return <div className="p-4 sm:p-8">
     <div className="mx-auto max-w-6xl space-y-6">
-      <Link href="/admin/licitacao/monitoramento" className="text-sm text-blue-300 hover:underline">← Monitoramento</Link>
-      <h1 className="text-2xl font-semibold">Dashboard de licitações</h1>
+      <h1 className="text-2xl font-semibold">Indicadores do catálogo</h1>
       {/* 1.034: aviso quando alguma fonte não está em dia; falha na consulta não bloqueia os indicadores. */}
       <AvisoColetas situacoes={(situacao.data ?? []) as unknown as SituacaoColeta[]} />
       {ativos.length > 0 && <p className="text-sm text-zinc-400">
@@ -67,5 +66,5 @@ export default async function DashboardLicitacoes({ searchParams }: { searchPara
         })}</div>
       </>}
     </div>
-  </main>
+  </div>
 }

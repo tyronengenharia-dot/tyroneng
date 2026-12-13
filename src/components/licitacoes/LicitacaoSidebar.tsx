@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useState } from 'react'
 import { Licitacao } from '@/types/licitacao'
 import { STATUS_CONFIG, calcProgress } from '@/lib/licitacaoUtils'
@@ -33,9 +32,6 @@ export function LicitacaoSidebar({ licitacoes, selectedId, onSelect, onNew }: Pr
           <span className="text-lg leading-none">+</span>
           Nova Licitação
         </button>
-        <Link href="/admin/licitacao/monitoramento" className="mt-2 block rounded-lg border border-zinc-700 px-3 py-2 text-center text-sm text-zinc-200 hover:bg-zinc-800">
-          Monitoramento
-        </Link>
       </div>
 
       <div className="px-3 pt-3">

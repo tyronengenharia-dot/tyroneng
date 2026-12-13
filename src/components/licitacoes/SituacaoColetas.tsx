@@ -93,6 +93,6 @@ export function AvisoColetas({ situacoes, fontes }: { situacoes: SituacaoColeta[
   if (!problemas.length) return null
   return <div role="alert" className="space-y-1 rounded-lg border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-100">
     {problemas.map(s => <p key={s.fonte}><strong>{s.fonte}</strong> · {ESTADOS[s.estado]?.rotulo ?? s.estado}: {resumo(s)}.</p>)}
-    <p className="text-xs text-amber-200/80">Os dados podem estar desatualizados. Detalhes em Catálogo → Situação das coletas.</p>
+    <p className="text-xs text-amber-200/80">Os dados podem estar desatualizados. Detalhes em Fontes e coletas.</p>
   </div>
 }

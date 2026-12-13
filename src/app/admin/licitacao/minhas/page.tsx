@@ -40,7 +40,9 @@ export default function LicitacoesPage() {
       setLoading(true)
       const data = await getLicitacoes()
       setLicitacoes(data)
-      if (!selectedId && data.length > 0) setSelectedId(data[0].id)
+      // O Painel abre uma licitação específica com ?id=.
+      const pedida = new URLSearchParams(window.location.search).get('id')
+      if (!selectedId && data.length > 0) setSelectedId(data.find(l => l.id === pedida)?.id ?? data[0].id)
     } finally {
       setLoading(false)
     }
@@ -119,7 +121,7 @@ export default function LicitacoesPage() {
 
   if (loading) {
     return (
-      <div className="flex h-screen bg-black items-center justify-center">
+      <div className="flex h-full items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
           <p className="text-sm text-zinc-500">Carregando licitações...</p>
@@ -129,7 +131,7 @@ export default function LicitacoesPage() {
   }
 
   return (
-    <div className="flex h-screen bg-black text-white overflow-hidden">
+    <div className="flex h-full text-white overflow-hidden">
       <LicitacaoSidebar
         licitacoes={licitacoes}
         selectedId={selectedId}

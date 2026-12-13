@@ -5,12 +5,12 @@ import { useEffect, useRef, useState } from 'react'
 import type { ColetaPncp } from '@/lib/pncp'
 import { AvisoColetas, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { SeloEvento, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
-import { filtroParaParams, lerFiltro, linkComFiltro } from '@/lib/licitacaoFiltros'
+import { TERMOS_ENGENHARIA, filtroParaParams, lerFiltro, linkComFiltro } from '@/lib/licitacaoFiltros'
 import {
   desfavoritar, favoritar, importarFavoritos, lerPreferencia, listarFavoritos, salvarPreferencia,
 } from '@/services/licitacaoPreferenciasService'
 
-const termosEngenharia = 'obras, engenharia, reforma, construção, pavimentação, drenagem, saneamento, urbanização, infraestrutura, manutenção predial, instalações elétricas, instalações hidráulicas'
+const termosEngenharia = TERMOS_ENGENHARIA.join(', ')
 const filtrosIniciais = { cidade: '', orgao: '', termos: termosEngenharia, minimo: '' }
 type Filtros = typeof filtrosIniciais
 const CONTEXTO = 'monitor_pncp'
@@ -174,19 +174,20 @@ export default function MonitoramentoPage() {
     dataBrasilia(item.prazo) > agora && (!somenteFavoritos || favoritos.includes(item.id)))
 
   return (
-    <main className="min-h-full bg-black p-4 text-zinc-100 sm:p-8">
+    <div className="p-4 sm:p-8">
       <div className="mx-auto max-w-6xl space-y-6">
         <header>
-          <Link href="/admin/licitacao" className="text-sm text-blue-300 hover:underline">← Licitações</Link>
-          <h1 className="mt-3 text-2xl font-semibold">Monitoramento de licitações</h1>
+          <h1 className="text-2xl font-semibold">Oportunidades abertas</h1>
           <p className="mt-1 text-sm text-zinc-400">PNCP · Rio de Janeiro · Propostas abertas com prazo nos próximos 90 dias</p>
-          {/* Os mesmos filtros seguem para o dashboard e o catálogo, que cobrem todas as fontes e prazos. */}
-          <Link href={linkComFiltro('/admin/licitacao/monitoramento/dashboard', filtroDaTela)} className="mr-4 text-sm text-blue-300 hover:underline">
-            Dashboard {consulta ? 'com estes filtros' : 'de licitações'} →
-          </Link>
-          <Link href={linkComFiltro('/admin/licitacao/monitoramento/catalogo', filtroDaTela)} className="text-sm text-blue-300 hover:underline">
-            Catálogo {consulta ? 'com estes filtros' : 'e fontes de coleta'} →
-          </Link>
+          {/* Com filtro, os mesmos filtros seguem para os indicadores e o catálogo, que cobrem todas as fontes e prazos. */}
+          {consulta && <p className="mt-1 text-sm">
+            <Link href={linkComFiltro('/admin/licitacao/monitoramento/dashboard', filtroDaTela)} className="mr-4 text-blue-300 hover:underline">
+              Indicadores com estes filtros →
+            </Link>
+            <Link href={linkComFiltro('/admin/licitacao/monitoramento/catalogo', filtroDaTela)} className="text-blue-300 hover:underline">
+              Catálogo com estes filtros →
+            </Link>
+          </p>}
         </header>
 
         <section aria-label="Filtros" className="grid gap-4 rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:grid-cols-2">
@@ -270,7 +271,7 @@ export default function MonitoramentoPage() {
           ))}
         </ul>
       </div>
-    </main>
+    </div>
   )
 }
 

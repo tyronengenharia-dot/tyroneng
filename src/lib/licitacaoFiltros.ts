@@ -3,6 +3,11 @@
 // licitacao_aceita (migração 0035) aplica as regras. Catálogo, dashboard e
 // monitor usam este módulo para devolver o mesmo conjunto com os mesmos filtros.
 
+/** Termos padrão de engenharia: filtro inicial do monitor e recorte das oportunidades do Painel
+ *  até a triagem por categoria (1.046–1.047) substituir. */
+export const TERMOS_ENGENHARIA = ['obras', 'engenharia', 'reforma', 'construção', 'pavimentação', 'drenagem', 'saneamento',
+  'urbanização', 'infraestrutura', 'manutenção predial', 'instalações elétricas', 'instalações hidráulicas']
+
 export const FONTES = ['PNCP', 'Compras.gov.br', 'TCE-RJ'] as const
 export const ESFERAS = ['F', 'E', 'M', 'D', 'N'] as const
 

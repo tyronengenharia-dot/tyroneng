@@ -77,7 +77,7 @@ export default function LicitacaoDetalhePage() {
   if (!lic) return <div>Não encontrada</div>
 
   return (
-    <div className="p-6 bg-black text-white min-h-screen space-y-4">
+    <div className="p-6 text-white space-y-4">
       <h1 className="text-xl font-bold">{lic.titulo}</h1>
 
       <ChecklistTable
