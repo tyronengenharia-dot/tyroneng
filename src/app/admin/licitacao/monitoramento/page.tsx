@@ -6,7 +6,8 @@ import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/component
 import { SeloEvento, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
 import { BotaoFavorito, FavoritosDoNavegador, LembrarConsulta } from '@/components/licitacoes/OportunidadesCliente'
 import {
-  FONTES, TERMOS_ENGENHARIA, descreverFiltro, filtroParaBanco, lerFiltro, linkComFiltro, type FiltroLicitacoes,
+  ESFERAS, FONTES, NOMES_ESFERAS, OPCOES_NOVAS, REGIOES, SITUACOES, TERMOS_ENGENHARIA, descreverFiltro, filtroParaBanco, lerFiltro,
+  linkComFiltro, type FiltroLicitacoes,
 } from '@/lib/licitacaoFiltros'
 import {
   COLUNAS, CONTEXTO_OPORTUNIDADES, FILTRO_INICIAL, ORDENS, ROTA_OPORTUNIDADES, consultaInicial, diasAte, lerVista,
@@ -59,8 +60,11 @@ function dominio(endereco: string) {
 const link = 'text-blue-300 hover:underline'
 const campo = 'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600'
 const rotulo = 'space-y-1 text-xs text-zinc-400'
-// Campos do filtro comum sem controle nesta tela; vêm de links (Painel, Indicadores) e são preservados.
-const SEM_CONTROLE = ['situacao', 'esfera', 'publicadaDe', 'publicadaAte', 'prazoDe', 'prazoAte']
+// Parâmetros com controle no formulário; os demais (vista, ordem, colunas) seguem como ocultos.
+const NO_FORMULARIO = ['busca', 'municipio', 'orgao', 'fonte', 'modalidade', 'uf', 'valorMin', 'valorMax', 'abertas', 'favoritos', 'mes',
+  'localidade', 'numero', 'plataforma', 'execucao', 'regiao', 'situacao', 'esfera', 'publicadaDe', 'publicadaAte', 'aberturaDe', 'aberturaAte',
+  'prazoDe', 'prazoAte', 'novas', 'naoVistas']
+const caixa = 'flex items-center gap-2 text-sm text-zinc-300'
 
 function Ocultos({ params, exceto }: { params: URLSearchParams; exceto: string[] }) {
   return <>{[...params].filter(([k]) => !exceto.includes(k) && k !== 'todas' && k !== 'pagina')
@@ -237,6 +241,9 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
   const total = lista.count ?? 0
   const paginas = Math.max(1, Math.ceil(total / tamanho))
   const ativos = descreverFiltro(filtro)
+  const maisFiltros = !!(filtro.modalidade || filtro.mes || filtro.localidade || filtro.ufs || filtro.numeros || filtro.execucao || filtro.plataformas
+    || filtro.regioes || filtro.situacoes || filtro.esferas || filtro.novasDias || filtro.naoVistas || filtro.publicadaDe || filtro.publicadaAte
+    || filtro.aberturaDe || filtro.aberturaAte || filtro.prazoDe || filtro.prazoAte)
   const semPagina = paramsOportunidades(filtro, { ...vista, pagina: 1 }).toString()
   const ehInicial = paramsOportunidades(filtro).toString() === paramsOportunidades(FILTRO_INICIAL).toString()
   // Atalhos e "Limpar" trocam o recorte: mantêm a vista e as colunas, e a ordem volta à padrão do recorte.
@@ -262,7 +269,7 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
     </header>
 
     <form action={ROTA_OPORTUNIDADES} className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-      <Ocultos params={canonica} exceto={['busca', 'municipio', 'orgao', 'fonte', 'modalidade', 'uf', 'valorMin', 'valorMax', 'abertas', 'favoritos', 'mes', 'localidade']} />
+      <Ocultos params={canonica} exceto={NO_FORMULARIO} />
       {/* Garante parâmetro mesmo com tudo em branco: sem ele a tela abriria na consulta guardada. */}
       {!canonica.has('vista') && <input type="hidden" name="vista" value="cards" />}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -292,20 +299,57 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
           <label className="flex items-center gap-2"><input type="checkbox" name="favoritos" value="1" defaultChecked={filtro.favoritos} />Só favoritas</label>
         </div>
       </div>
-      <details className="group" open={!!(filtro.modalidade || filtro.mes || filtro.localidade || filtro.ufs)}>
+      <details className="group" open={maisFiltros}>
         <summary className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200">
-          <SlidersHorizontal className="h-3.5 w-3.5" /> Mais filtros</summary>
-        <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <label className={rotulo}>Modalidade<input name="modalidade" defaultValue={filtro.modalidade} className={campo + ' uppercase'} /></label>
-          <label className={rotulo}>Mês da publicação<input type="month" name="mes" defaultValue={filtro.mes} className={campo} /></label>
-          <label className={rotulo}>Localidade informada pela fonte<input name="localidade" defaultValue={filtro.localidade} className={campo + ' uppercase'} /></label>
-          <label className={rotulo}>UF da unidade<input name="uf" defaultValue={filtro.ufs?.join(', ')} maxLength={20} className={campo + ' uppercase'} placeholder="Ex.: RJ" /></label>
+          <SlidersHorizontal className="h-3.5 w-3.5" /> Mais filtros{maisFiltros ? ' (em uso)' : ''}</summary>
+        <div className="mt-3 space-y-4">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <label className={rotulo}>Número do edital, processo ou compra
+              <input name="numero" defaultValue={filtro.numeros?.join(', ')} className={campo} placeholder="Ex.: 90012/2026, SEI-330001" /></label>
+            <label className={rotulo}>Município de execução confirmado
+              <input name="execucao" defaultValue={filtro.execucao?.join(', ')} className={campo} placeholder="Separe por vírgulas" /></label>
+            <label className={rotulo}>Plataforma de disputa (trecho do endereço)
+              <input name="plataforma" defaultValue={filtro.plataformas?.join(', ')} className={campo} placeholder="Ex.: bll, licitanet, compras.gov" /></label>
+            <label className={rotulo}>Novas nos últimos
+              <select name="novas" defaultValue={filtro.novasDias ?? ''} className={campo}>
+                <option value="">Qualquer data</option>
+                {OPCOES_NOVAS.map(d => <option key={d} value={d}>{d === 1 ? '1 dia (24 horas)' : `${d} dias`}</option>)}
+                {filtro.novasDias && !(OPCOES_NOVAS as readonly number[]).includes(filtro.novasDias) && <option value={filtro.novasDias}>{filtro.novasDias} dias</option>}
+              </select></label>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            <fieldset className="space-y-1.5"><legend className="mb-1 text-xs text-zinc-400">Região do IBGE (unidade ou execução)</legend>
+              {Object.entries(REGIOES).map(([c, nome]) => <label key={c} className={caixa}>
+                <input type="checkbox" name="regiao" value={c} defaultChecked={filtro.regioes?.includes(Number(c))} />{nome}</label>)}
+            </fieldset>
+            <fieldset className="space-y-1.5"><legend className="mb-1 text-xs text-zinc-400">Situação oficial (PNCP)</legend>
+              {Object.entries(SITUACOES).map(([c, nome]) => <label key={c} className={caixa}>
+                <input type="checkbox" name="situacao" value={c} defaultChecked={filtro.situacoes?.includes(Number(c))} />{nome}</label>)}
+            </fieldset>
+            <fieldset className="space-y-1.5"><legend className="mb-1 text-xs text-zinc-400">Esfera do órgão</legend>
+              {ESFERAS.map(e => <label key={e} className={caixa}>
+                <input type="checkbox" name="esfera" value={e} defaultChecked={filtro.esferas?.includes(e)} />{NOMES_ESFERAS[e]}</label>)}
+            </fieldset>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            {([['publicada', 'Publicação'], ['abertura', 'Início das propostas'], ['prazo', 'Fim do prazo de propostas']] as const).map(([k, nome]) =>
+              <fieldset key={k} className="grid grid-cols-2 gap-2"><legend className="col-span-2 mb-1 text-xs text-zinc-400">{nome} (dias de Brasília)</legend>
+                <label className={rotulo}>De<input type="date" name={`${k}De`} defaultValue={filtro[`${k}De`]} className={campo} /></label>
+                <label className={rotulo}>Até<input type="date" name={`${k}Ate`} defaultValue={filtro[`${k}Ate`]} className={campo} /></label>
+              </fieldset>)}
+          </div>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <label className={rotulo}>Modalidade<input name="modalidade" defaultValue={filtro.modalidade} className={campo + ' uppercase'} /></label>
+            <label className={rotulo}>Mês da publicação<input type="month" name="mes" defaultValue={filtro.mes} className={campo} /></label>
+            <label className={rotulo}>Localidade informada pela fonte<input name="localidade" defaultValue={filtro.localidade} className={campo + ' uppercase'} /></label>
+            <label className={rotulo}>UF da unidade<input name="uf" defaultValue={filtro.ufs?.join(', ')} maxLength={20} className={campo + ' uppercase'} placeholder="Ex.: RJ" /></label>
+          </div>
+          <label className={caixa}><input type="checkbox" name="naoVistas" value="1" defaultChecked={filtro.naoVistas} />Só as que ainda não abri</label>
         </div>
       </details>
       <div className="flex flex-wrap items-center gap-3">
         <button className="rounded-lg bg-[#FF5A1F] px-4 py-2 text-sm font-medium text-white hover:bg-[#ff6d39]">Pesquisar</button>
         <Link href={linkOportunidades({}, manter)} className="text-sm text-zinc-400 hover:text-zinc-200">Limpar filtros</Link>
-        {SEM_CONTROLE.some(k => canonica.has(k)) && <span className="text-xs text-zinc-500">Há filtros vindos de outra tela (veja abaixo); &quot;Limpar&quot; também os remove.</span>}
       </div>
     </form>
 

@@ -43,6 +43,15 @@ export function LembrarConsulta({ consulta }: { consulta: string }) {
   return null
 }
 
+/** 2.047 · Registra que quem está logado abriu esta oportunidade (filtro "Ainda não abertas por mim").
+ *  Antes da migração 0046 a função não existe e nada acontece. */
+export function MarcarVista({ chave }: { chave: string }) {
+  useEffect(() => {
+    supabase.rpc('licitacao_marcar_vista', { p_chave: chave }).then(() => {}, () => {})
+  }, [chave])
+  return null
+}
+
 const LOCAL_FAVORITOS = 'tyron-pncp-favoritos'
 const LOCAL_FILTROS = 'tyron-pncp-filtros'
 

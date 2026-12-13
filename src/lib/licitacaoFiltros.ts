@@ -10,6 +10,13 @@ export const TERMOS_ENGENHARIA = ['obras', 'engenharia', 'reforma', 'construçã
 
 export const FONTES = ['PNCP', 'Compras.gov.br', 'TCE-RJ'] as const
 export const ESFERAS = ['F', 'E', 'M', 'D', 'N'] as const
+export const NOMES_ESFERAS: Record<string, string> = { F: 'Federal', E: 'Estadual', M: 'Municipal', D: 'Distrital', N: 'Não se aplica' }
+/** Situações oficiais do PNCP (situacaoCompraId) presentes na base. */
+export const SITUACOES: Record<number, string> = { 1: 'Divulgada no PNCP', 2: 'Revogada', 3: 'Anulada', 4: 'Suspensa' }
+/** Regiões geográficas intermediárias do IBGE no RJ (divisão de 2017, migração 0023). */
+export const REGIOES: Record<number, string> = {
+  3301: 'Rio de Janeiro', 3302: 'Volta Redonda - Barra Mansa', 3303: 'Petrópolis', 3304: 'Campos dos Goytacazes', 3305: 'Macaé - Rio das Ostras - Cabo Frio',
+}
 
 export interface FiltroLicitacoes {
   /** Qualquer um dos termos no objeto, sem diferenciar acentos e maiúsculas. */
@@ -39,6 +46,21 @@ export interface FiltroLicitacoes {
   publicadaAte?: string
   prazoDe?: string
   prazoAte?: string
+  /** Início do recebimento de propostas, AAAA-MM-DD inclusivas (migração 0046). */
+  aberturaDe?: string
+  aberturaAte?: string
+  /** Trechos do número do edital, do processo ou da compra. */
+  numeros?: string[]
+  /** Trechos do endereço da plataforma de disputa. */
+  plataformas?: string[]
+  /** Trechos do nome do município de execução confirmado. */
+  execucao?: string[]
+  /** Regiões intermediárias do IBGE, pela unidade compradora ou pela execução. */
+  regioes?: number[]
+  /** Vistas pela primeira vez pela coleta nos últimos N dias. */
+  novasDias?: number
+  /** Ainda não abertas na página da oportunidade por quem consulta. */
+  naoVistas?: boolean
 }
 
 type Parametros = URLSearchParams | Record<string, string | string[] | undefined>
@@ -49,11 +71,17 @@ const NA_URL: Record<keyof FiltroLicitacoes, string> = {
   municipios: 'municipio', orgaos: 'orgao', valorMin: 'valorMin', valorMax: 'valorMax', abertas: 'abertas',
   situacoes: 'situacao', ufs: 'uf', esferas: 'esfera', favoritos: 'favoritos',
   publicadaDe: 'publicadaDe', publicadaAte: 'publicadaAte', prazoDe: 'prazoDe', prazoAte: 'prazoAte',
+  aberturaDe: 'aberturaDe', aberturaAte: 'aberturaAte', numeros: 'numero', plataformas: 'plataforma', execucao: 'execucao',
+  regioes: 'regiao', novasDias: 'novas', naoVistas: 'naoVistas',
 }
+/** Campos em lista: na URL, vírgulas ou o parâmetro repetido (caixas de marcar do formulário). */
+const LISTAS = new Set<keyof FiltroLicitacoes>(['termos', 'fontes', 'municipios', 'orgaos', 'situacoes', 'ufs', 'esferas', 'numeros', 'plataformas', 'execucao', 'regioes'])
+/** Opções de "Novas nos últimos" (dias). */
+export const OPCOES_NOVAS = [1, 3, 7, 30] as const
 
-function valor(params: Parametros, nome: string): string {
-  const bruto = params instanceof URLSearchParams ? params.get(nome) : params[nome]
-  return (Array.isArray(bruto) ? bruto[0] : bruto ?? '').trim()
+function valor(params: Parametros, nome: string, todos = false): string {
+  const bruto = params instanceof URLSearchParams ? (todos ? params.getAll(nome) : params.get(nome)) : params[nome]
+  return (Array.isArray(bruto) ? (todos ? bruto.join(',') : bruto[0]) : bruto ?? '').trim()
 }
 
 /** Separa por vírgulas, apara, remove vazios e repetidos; até 50 itens de 200 caracteres. */
@@ -75,7 +103,7 @@ function numero(texto: string): number | undefined {
 /** Lê e valida o filtro da URL. Valores inválidos são ignorados. */
 export function lerFiltro(params: Parametros): FiltroLicitacoes {
   const f: FiltroLicitacoes = {}
-  const v = (campo: keyof FiltroLicitacoes) => valor(params, NA_URL[campo])
+  const v = (campo: keyof FiltroLicitacoes) => valor(params, NA_URL[campo], LISTAS.has(campo))
   const termos = lista(v('termos')); if (termos.length) f.termos = termos
   const fontes = lista(v('fontes')).filter(x => (FONTES as readonly string[]).includes(x)); if (fontes.length) f.fontes = fontes
   const localidade = v('localidade').toLocaleUpperCase('pt-BR').slice(0, 160); if (localidade) f.localidade = localidade
@@ -92,7 +120,11 @@ export function lerFiltro(params: Parametros): FiltroLicitacoes {
   const esferas = lista(v('esferas')).map(e => e.toUpperCase()).filter(e => (ESFERAS as readonly string[]).includes(e))
   if (esferas.length) f.esferas = esferas
   if (v('favoritos') === '1') f.favoritos = true
-  for (const campo of ['publicadaDe', 'publicadaAte', 'prazoDe', 'prazoAte'] as const) {
+  for (const campo of ['numeros', 'plataformas', 'execucao'] as const) { const l = lista(v(campo)); if (l.length) f[campo] = l }
+  const regioes = lista(v('regioes')).map(Number).filter(n => n in REGIOES); if (regioes.length) f.regioes = [...new Set(regioes)]
+  const novas = Number(v('novasDias')); if (Number.isInteger(novas) && novas >= 1 && novas <= 365) f.novasDias = novas
+  if (v('naoVistas') === '1') f.naoVistas = true
+  for (const campo of ['publicadaDe', 'publicadaAte', 'prazoDe', 'prazoAte', 'aberturaDe', 'aberturaAte'] as const) {
     const d = data(v(campo)); if (d) f[campo] = d
   }
   return f
@@ -137,11 +169,18 @@ export function descreverFiltro(f: FiltroLicitacoes): string[] {
   if (f.valorMin) r.push('Valor a partir de ' + moeda.format(f.valorMin))
   if (f.valorMax) r.push('Valor até ' + moeda.format(f.valorMax))
   if (f.abertas) r.push('Prazo aberto')
-  if (f.situacoes) r.push('Situação: ' + f.situacoes.join(', '))
+  if (f.numeros) r.push('Número ou processo: ' + f.numeros.join(', '))
+  if (f.situacoes) r.push('Situação: ' + f.situacoes.map(s => SITUACOES[s] ?? s).join(', '))
+  if (f.plataformas) r.push('Plataforma: ' + f.plataformas.join(', '))
+  if (f.execucao) r.push('Execução em: ' + f.execucao.join(', '))
+  if (f.regioes) r.push('Região: ' + f.regioes.map(c => REGIOES[c] ?? c).join(', '))
   if (f.ufs) r.push('UF: ' + f.ufs.join(', '))
-  if (f.esferas) r.push('Esfera: ' + f.esferas.join(', '))
+  if (f.esferas) r.push('Esfera: ' + f.esferas.map(e => NOMES_ESFERAS[e] ?? e).join(', '))
   if (f.favoritos) r.push('Somente favoritos')
+  if (f.novasDias) r.push(f.novasDias === 1 ? 'Novas nas últimas 24 horas' : `Novas nos últimos ${f.novasDias} dias`)
+  if (f.naoVistas) r.push('Ainda não abertas por mim')
   if (f.publicadaDe || f.publicadaAte) r.push(`Publicação ${f.publicadaDe ? 'de ' + d(f.publicadaDe) : ''} ${f.publicadaAte ? 'até ' + d(f.publicadaAte) : ''}`.trim())
+  if (f.aberturaDe || f.aberturaAte) r.push(`Abertura ${f.aberturaDe ? 'de ' + d(f.aberturaDe) : ''} ${f.aberturaAte ? 'até ' + d(f.aberturaAte) : ''}`.trim())
   if (f.prazoDe || f.prazoAte) r.push(`Prazo ${f.prazoDe ? 'de ' + d(f.prazoDe) : ''} ${f.prazoAte ? 'até ' + d(f.prazoAte) : ''}`.trim())
   return r
 }

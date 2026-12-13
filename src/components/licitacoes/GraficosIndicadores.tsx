@@ -2,7 +2,7 @@
 // barra ou célula abre Oportunidades com o filtro atual mais o recorte. Magnitude em um só tom de azul
 // (rampa sequencial de referência, passos para fundo escuro); números sempre visíveis, sem depender da cor.
 import Link from 'next/link'
-import type { FiltroLicitacoes } from '@/lib/licitacaoFiltros'
+import { NOMES_ESFERAS as ESFERA, type FiltroLicitacoes } from '@/lib/licitacaoFiltros'
 import { linkOportunidades } from '@/lib/licitacaoOportunidades'
 
 export interface GraficosLicitacoes {
@@ -17,7 +17,6 @@ export interface GraficosLicitacoes {
 const BARRA = '#338ced'
 // Do quase zero (perto do fundo) ao maior; os dois mais claros recebem texto escuro.
 const RAMPA = ['#0e3d7e', '#1757ac', '#2370cd', '#338ced', '#6aabf1', '#9dc8f7']
-const ESFERA: Record<string, string> = { F: 'Federal', E: 'Estadual', M: 'Municipal', D: 'Distrital', N: 'Não se aplica' }
 const cartao = 'rounded-xl border border-zinc-800 bg-zinc-900 p-5'
 
 export function reaisCurtos(n: number) {

@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft, Briefcase, CalendarClock, ExternalLink, FileSearch, History, Info } from 'lucide-react'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 import { Ato, SeloEvento, quandoLegivel, resumoMudancas, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
-import { BotaoFavorito, LevarParaMinhas } from '@/components/licitacoes/OportunidadesCliente'
+import { BotaoFavorito, LevarParaMinhas, MarcarVista } from '@/components/licitacoes/OportunidadesCliente'
 import { STATUS } from '@/lib/licitacaoPainel'
 import { ROTA_OPORTUNIDADES, compararVersoes, diasAte, paginaOportunidade, rotuloPrazo } from '@/lib/licitacaoOportunidades'
 
@@ -146,6 +146,7 @@ export default async function OportunidadePage({ searchParams }: { searchParams:
           className="inline-flex items-center gap-2 rounded-lg border border-[#FF5A1F] px-4 py-2 text-sm font-medium text-[#FF8A5B] hover:bg-[#FF5A1F]/10">
           <Briefcase className="h-4 w-4" /> Abrir em Minhas licitações</Link>}
         <BotaoFavorito chave={o.chave} inicial={!!favorito.data} />
+        <MarcarVista chave={o.chave} />
         {o.link && <a href={o.link} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1.5 text-sm ${link}`}>
           Edital na fonte oficial <ExternalLink className="h-3.5 w-3.5" /></a>}
         {o.plataforma && <a href={o.plataforma} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1.5 text-sm ${link}`}>
