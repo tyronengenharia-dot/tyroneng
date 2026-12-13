@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { LayoutGrid, Rows3, SlidersHorizontal } from 'lucide-react'
+import { CalendarDays, LayoutGrid, Rows3, SlidersHorizontal } from 'lucide-react'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { SeloEvento, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
@@ -12,6 +12,7 @@ import {
   COLUNAS, CONTEXTO_OPORTUNIDADES, FILTRO_INICIAL, ORDENS, ROTA_OPORTUNIDADES, consultaInicial, diasAte, lerVista,
   linkOportunidades, paginaOportunidade, paramsOportunidades, rotuloPrazo, temVazio, type Coluna, type Vista,
 } from '@/lib/licitacaoOportunidades'
+import { linkCalendario } from '@/lib/licitacaoCalendario'
 
 // 2.037 · Uma só tela de procura: tudo o que as três fontes trouxeram, com o filtro comum (2.006)
 // aplicado no banco, em cards ou tabela (2.035). Substitui "Oportunidades abertas" e "Catálogo".
@@ -338,6 +339,8 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
             <LayoutGrid className="h-3.5 w-3.5" /> Cards</Link>
           <Link className={`${botao} ${vista.vista === 'tabela' ? ativo : inativo}`} href={linkOportunidades(filtro, { ...vista, vista: 'tabela', pagina: 1 })} aria-current={vista.vista === 'tabela' || undefined}>
             <Rows3 className="h-3.5 w-3.5" /> Tabela</Link>
+          {/* 2.038: o calendário com a mesma pesquisa. */}
+          <Link className={`${botao} ${inativo}`} href={linkCalendario(filtro)}><CalendarDays className="h-3.5 w-3.5" /> Calendário</Link>
         </div>
       </div>
 

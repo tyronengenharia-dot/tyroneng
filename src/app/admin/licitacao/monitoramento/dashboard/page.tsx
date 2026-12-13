@@ -6,6 +6,7 @@ import {
   descreverFiltro, filtroParaBanco, lerFiltro, type FiltroLicitacoes,
 } from '@/lib/licitacaoFiltros'
 import { linkOportunidades } from '@/lib/licitacaoOportunidades'
+import { GraficosIndicadores, type GraficosLicitacoes } from '@/components/licitacoes/GraficosIndicadores'
 
 const grupos = [
   ['fonte','Registros por fonte'],
@@ -25,12 +26,16 @@ export default async function DashboardLicitacoes({ searchParams }: { searchPara
   const filtro = lerFiltro(await searchParams)
   const ativos = descreverFiltro(filtro)
   const db = await createSupabaseServer()
-  const [{data,error}, situacao, eventos] = await Promise.all([
+  const [{data,error}, situacao, eventos, graficos] = await Promise.all([
     db.rpc('indicadores_licitacoes', { p_filtro: filtroParaBanco(filtro) }),
     db.from('licitacao_coletas_situacao').select(COLUNAS_SITUACAO),
     // 1.039: alterações recentes dos certames que passam no mesmo filtro.
     db.rpc('licitacao_eventos_recentes', { p_filtro: filtroParaBanco(filtro), p_dias: 30, p_limite: 40 }),
+    // 2.009, 2.017, 2.024, 2.026, 2.027 (migração 0045).
+    db.rpc('licitacao_indicadores_graficos', { p_filtro: filtroParaBanco(filtro) }),
   ])
+  if (graficos.error) console.error('Falha nos gráficos de Indicadores', graficos.error)
+  const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date())
   const indicadores: Indicador[] = data ?? []
   const total = indicadores.find(i => i.dimensao === 'total')?.quantidade
   return <div className="p-4 sm:p-8">
@@ -41,11 +46,14 @@ export default async function DashboardLicitacoes({ searchParams }: { searchPara
       {ativos.length > 0 && <p className="text-sm text-zinc-400">
         Filtros: {ativos.join(' · ')} · <Link href="/admin/licitacao/monitoramento/dashboard" className="text-blue-300 hover:underline">Limpar</Link>
       </p>}
+      {graficos.error
+        ? <p className="rounded-lg border border-amber-900 bg-amber-950 p-4 text-sm text-amber-200">Os gráficos de prazo, órgãos, valores e esfera não puderam ser lidos{graficos.error.code === 'PGRST202' ? ' (falta a migração 0045 no banco)' : ''}.</p>
+        : <GraficosIndicadores g={graficos.data as GraficosLicitacoes} filtro={filtro} hoje={hoje} />}
       {error ? <p role="alert">Falha ao consultar os indicadores.</p> : <>
-        <Link href={linkOportunidades(filtro)} className="block rounded-xl border border-zinc-700 bg-zinc-900 p-5 hover:border-blue-500">
+        {graficos.error && <Link href={linkOportunidades(filtro)} className="block rounded-xl border border-zinc-700 bg-zinc-900 p-5 hover:border-blue-500">
           <span className="block text-sm text-zinc-300">Oportunidades{ativos.length ? ' com estes filtros' : ' no total'} · ver a lista →</span>
           <strong className="text-3xl">{total?.toLocaleString('pt-BR')}</strong>
-        </Link>
+        </Link>}
         {eventos.error ? <p className="text-sm text-zinc-400">Não foi possível ler as alterações recentes.</p>
           : <PainelAlteracoes eventos={(eventos.data ?? []) as EventoLicitacao[]} dias={30} />}
         <div className="grid gap-4 md:grid-cols-2">{grupos.map(([dimensao,titulo]) => {
