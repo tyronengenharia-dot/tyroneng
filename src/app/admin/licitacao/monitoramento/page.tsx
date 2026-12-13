@@ -1,277 +1,362 @@
-'use client'
-
 import Link from 'next/link'
-import { useEffect, useRef, useState } from 'react'
-import type { ColetaPncp } from '@/lib/pncp'
-import { AvisoColetas, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
+import { redirect } from 'next/navigation'
+import { LayoutGrid, Rows3, SlidersHorizontal } from 'lucide-react'
+import { createSupabaseServer } from '@/lib/supabaseServer'
+import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { SeloEvento, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
-import { TERMOS_ENGENHARIA, filtroParaParams, lerFiltro, linkComFiltro } from '@/lib/licitacaoFiltros'
+import { BotaoFavorito, FavoritosDoNavegador, LembrarConsulta } from '@/components/licitacoes/OportunidadesCliente'
 import {
-  desfavoritar, favoritar, importarFavoritos, lerPreferencia, listarFavoritos, salvarPreferencia,
-} from '@/services/licitacaoPreferenciasService'
+  FONTES, TERMOS_ENGENHARIA, descreverFiltro, filtroParaBanco, lerFiltro, linkComFiltro, type FiltroLicitacoes,
+} from '@/lib/licitacaoFiltros'
+import {
+  COLUNAS, CONTEXTO_OPORTUNIDADES, FILTRO_INICIAL, ORDENS, ROTA_OPORTUNIDADES, consultaInicial, diasAte, lerVista,
+  linkOportunidades, paramsOportunidades, rotuloPrazo, temVazio, type Coluna, type Vista,
+} from '@/lib/licitacaoOportunidades'
 
-const termosEngenharia = TERMOS_ENGENHARIA.join(', ')
-const filtrosIniciais = { cidade: '', orgao: '', termos: termosEngenharia, minimo: '' }
-type Filtros = typeof filtrosIniciais
-const CONTEXTO = 'monitor_pncp'
-// Chaves usadas antes do 2.052, quando tudo ficava só no navegador.
-const LOCAL_FILTROS = 'tyron-pncp-filtros'
-const LOCAL_FAVORITOS = 'tyron-pncp-favoritos'
+// 2.037 · Uma só tela de procura: tudo o que as três fontes trouxeram, com o filtro comum (2.006)
+// aplicado no banco, em cards ou tabela (2.035). Substitui "Oportunidades abertas" e "Catálogo".
 
-function validarFiltros(valor: unknown): Filtros | null {
-  if (!valor || typeof valor !== 'object') return null
-  const v = valor as Record<string, unknown>
-  const texto = (chave: keyof Filtros) => typeof v[chave] === 'string' ? (v[chave] as string).slice(0, 2000) : filtrosIniciais[chave]
-  return { cidade: texto('cidade'), orgao: texto('orgao'), termos: texto('termos'), minimo: texto('minimo') }
+const COLUNAS_LIDAS = 'chave,fontes,objeto,orgao,orgao_cnpj,municipio_unidade,ente_informante,modalidade,valor_estimado,' +
+  'publicada_em,abertura_em,encerramento_em,link,situacao_id,situacao,plataforma,processo,numero_compra,primeira_observacao,atualizada'
+// A ordem só pode usar colunas lidas acima (ORDENS).
+interface Oportunidade {
+  chave: string
+  fontes: string[]
+  objeto: string | null
+  orgao: string | null
+  orgao_cnpj: string | null
+  municipio_unidade: string | null
+  ente_informante: string | null
+  modalidade: string | null
+  valor_estimado: number | null
+  publicada_em: string | null
+  abertura_em: string | null
+  encerramento_em: string | null
+  link: string | null
+  situacao_id: number | null
+  situacao: string | null
+  plataforma: string | null
+  processo: string | null
+  numero_compra: string | null
+  primeira_observacao: string
 }
-
-function lerLocal(chave: string): unknown {
-  try { return JSON.parse(localStorage.getItem(chave) ?? 'null') } catch { return null }
+interface Evidencia {
+  chave: string; fonte: string; identificador: string; codigo_ibge: number; municipio: string; documento: string
+  url_documento: string; trecho: string; pagina: number | null; item_documento: string | null; verificado_em: string
 }
+type Ultimo = Pick<EventoLicitacao, 'tipo' | 'ocorrido_em' | 'mudancas' | 'ato'>
 
-function apagarLocal(chave: string) {
-  try { localStorage.removeItem(chave) } catch {}
-}
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
-const dataHora = new Intl.DateTimeFormat('pt-BR', {
-  dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo',
-})
-const campo = 'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100'
-const botao = 'rounded-lg border border-zinc-700 px-3 py-2 text-sm hover:bg-zinc-800 disabled:opacity-50'
-
-function dataBrasilia(texto?: string | null) {
-  if (!texto) return NaN
-  return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(texto) ? texto : texto + '-03:00')
-}
-
+const diaHora = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
+const dia = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' })
+const quando = (t: string | null, f = diaHora) => t && Number.isFinite(Date.parse(t)) ? f.format(Date.parse(t)) : '—'
+const valor = (v: number | null) => v === null ? 'Valor não informado' : moeda.format(Number(v))
 function dominio(endereco: string) {
   try { return new URL(endereco).hostname } catch { return 'link externo' }
 }
 
-function formatarData(texto?: string | null) {
-  const data = dataBrasilia(texto)
-  return Number.isFinite(data) ? dataHora.format(data) : '—'
+const link = 'text-blue-300 hover:underline'
+const campo = 'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600'
+const rotulo = 'space-y-1 text-xs text-zinc-400'
+// Campos do filtro comum sem controle nesta tela; vêm de links (Painel, Indicadores) e são preservados.
+const SEM_CONTROLE = ['situacao', 'esfera', 'publicadaDe', 'publicadaAte', 'prazoDe', 'prazoAte']
+
+function Ocultos({ params, exceto }: { params: URLSearchParams; exceto: string[] }) {
+  return <>{[...params].filter(([k]) => !exceto.includes(k) && k !== 'todas' && k !== 'pagina')
+    .map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}</>
 }
 
-export default function MonitoramentoPage() {
-  const [coleta, setColeta] = useState<ColetaPncp & { coletas?: SituacaoColeta[]; eventos?: Record<string, Pick<EventoLicitacao, 'tipo' | 'ocorrido_em' | 'mudancas' | 'ato'>> }>()
-  const [filtros, setFiltros] = useState(filtrosIniciais)
-  const [favoritos, setFavoritos] = useState<string[]>([])
-  const [somenteFavoritos, setSomenteFavoritos] = useState(false)
-  const [erro, setErro] = useState('')
-  const [tentativa, setTentativa] = useState(0)
-  // Consulta enviada ao servidor (parâmetros do filtro comum) e a que já respondeu.
-  const [consultaAplicada, setConsultaAplicada] = useState<string | null>(null)
-  const [respondida, setRespondida] = useState('')
-  const [agora, setAgora] = useState(0)
-  // Favoritos que existiam só neste navegador e aguardam confirmação de titularidade.
-  const [favoritosLocais, setFavoritosLocais] = useState<string[]>([])
-  const [aviso, setAviso] = useState('')
-  const [contaCarregada, setContaCarregada] = useState(false)
-  const salvarFiltrosEm = useRef<ReturnType<typeof setTimeout>>(undefined)
+function Prazo({ item, agora }: { item: Oportunidade; agora: number }) {
+  const r = rotuloPrazo(diasAte(item.encerramento_em, agora))
+  return <span>
+    <strong className="font-medium text-zinc-100">{quando(item.encerramento_em)}</strong>
+    {r && <span className={`ml-1.5 ${r.cor}`}>· {r.texto}</span>}
+  </span>
+}
 
-  useEffect(() => {
-    let ativo = true
-    Promise.all([listarFavoritos(), lerPreferencia(CONTEXTO)])
-      .then(async ([daConta, preferencia]) => {
-        if (!ativo) return
-        setFavoritos(daConta)
-        const salvos = validarFiltros(preferencia)
-        if (salvos) {
-          setFiltros(salvos)
-        } else {
-          // Primeira visita após o 2.052: filtros do navegador passam para a conta.
-          const locais = validarFiltros(lerLocal(LOCAL_FILTROS))
-          if (locais) {
-            setFiltros(locais)
-            await salvarPreferencia(CONTEXTO, locais)
-          }
-        }
-        apagarLocal(LOCAL_FILTROS)
-        const locais = lerLocal(LOCAL_FAVORITOS)
-        const pendentes = Array.isArray(locais)
-          ? [...new Set(locais.filter((id): id is string => typeof id === 'string' && !daConta.includes(id)))]
-          : []
-        if (pendentes.length) setFavoritosLocais(pendentes)
-        else apagarLocal(LOCAL_FAVORITOS)
-        setContaCarregada(true)
-      })
-      .catch(error => {
-        if (ativo) setAviso(error instanceof Error ? error.message : 'Não foi possível carregar sua conta.')
-      })
-    return () => { ativo = false }
-  }, [])
+function Selos({ item, evento, agora }: { item: Oportunidade; evento?: Ultimo; agora: number }) {
+  const nova = agora - Date.parse(item.primeira_observacao) < 2 * 86_400_000
+  return <div className="flex flex-wrap items-center gap-1.5 text-xs">
+    {nova && <span className="rounded border border-emerald-800 bg-emerald-950 px-2 py-0.5 font-medium text-emerald-200">Nova</span>}
+    {evento && <SeloEvento evento={evento} />}
+    {item.situacao_id != null && item.situacao_id !== 1 &&
+      <span className="rounded bg-amber-950 px-2 py-0.5 font-medium text-amber-200">{item.situacao ?? 'Situação ' + item.situacao_id}</span>}
+    {item.fontes.map(f => <span key={f} className="rounded border border-zinc-700 px-2 py-0.5 text-zinc-300">{f}</span>)}
+    {item.modalidade && <span className="text-zinc-400">{item.modalidade}</span>}
+  </div>
+}
 
-  // Os filtros da tela viram o filtro comum (2.006) e são aplicados no banco,
-  // pelas mesmas regras do catálogo e do dashboard.
-  const filtroDaTela = lerFiltro({ busca: filtros.termos, municipio: filtros.cidade, orgao: filtros.orgao, valorMin: filtros.minimo })
-  const consulta = filtroParaParams(filtroDaTela).toString()
-  const pronto = contaCarregada || aviso !== ''
-  const chave = `${consultaAplicada}#${tentativa}`
-  const carregando = consultaAplicada === null || respondida !== chave
-
-  useEffect(() => {
-    if (!pronto) return
-    const espera = setTimeout(() => setConsultaAplicada(consulta), 400)
-    return () => clearTimeout(espera)
-  }, [consulta, pronto])
-
-  useEffect(() => {
-    if (consultaAplicada === null) return
-    const abort = new AbortController()
-    fetch('/api/monitoramento-pncp' + (consultaAplicada ? '?' + consultaAplicada : ''), { signal: abort.signal })
-      .then(async resposta => {
-        const dados = await resposta.json()
-        if (!resposta.ok) throw new Error(dados.erro)
-        setAgora(Date.now())
-        setColeta(dados)
-        setErro('')
-      })
-      .catch(error => {
-        if (!abort.signal.aborted) setErro(error.message || 'Falha ao carregar o monitoramento.')
-      })
-      .finally(() => {
-        if (!abort.signal.aborted) setRespondida(`${consultaAplicada}#${tentativa}`)
-      })
-    return () => abort.abort()
-  }, [consultaAplicada, tentativa])
-
-  function alterarFiltro(chave: keyof Filtros, valor: string) {
-    const novos = { ...filtros, [chave]: valor }
-    setFiltros(novos)
-    // Grava na conta depois que a digitação para; não sobrescreve antes de ler o que já estava salvo.
-    if (!contaCarregada) return
-    clearTimeout(salvarFiltrosEm.current)
-    salvarFiltrosEm.current = setTimeout(() => {
-      salvarPreferencia(CONTEXTO, novos).catch(error => setAviso(error.message))
-    }, 700)
-  }
-
-  function alternarFavorito(id: string) {
-    const marcado = favoritos.includes(id)
-    setFavoritos(atuais => marcado ? atuais.filter(item => item !== id) : [...atuais, id])
-    ;(marcado ? desfavoritar(id) : favoritar(id)).catch(error => {
-      setFavoritos(atuais => marcado ? [...atuais, id] : atuais.filter(item => item !== id))
-      setAviso(error.message)
-    })
-  }
-
-  async function decidirFavoritosLocais(importar: boolean) {
-    try {
-      if (importar) {
-        await importarFavoritos(favoritosLocais)
-        setFavoritos(atuais => [...new Set([...atuais, ...favoritosLocais])])
-      }
-      apagarLocal(LOCAL_FAVORITOS)
-      setFavoritosLocais([])
-    } catch (error) {
-      setAviso(error instanceof Error ? error.message : 'Não foi possível importar os favoritos.')
-    }
-  }
-
-  // Prazo vencido desde a consulta e favoritos ficam no navegador: desmarcar um favorito tem efeito imediato.
-  const resultados = (coleta?.oportunidades ?? []).filter(item =>
-    dataBrasilia(item.prazo) > agora && (!somenteFavoritos || favoritos.includes(item.id)))
-
-  return (
-    <div className="p-4 sm:p-8">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <header>
-          <h1 className="text-2xl font-semibold">Oportunidades abertas</h1>
-          <p className="mt-1 text-sm text-zinc-400">PNCP · Rio de Janeiro · Propostas abertas com prazo nos próximos 90 dias</p>
-          {/* Com filtro, os mesmos filtros seguem para os indicadores e o catálogo, que cobrem todas as fontes e prazos. */}
-          {consulta && <p className="mt-1 text-sm">
-            <Link href={linkComFiltro('/admin/licitacao/monitoramento/dashboard', filtroDaTela)} className="mr-4 text-blue-300 hover:underline">
-              Indicadores com estes filtros →
-            </Link>
-            <Link href={linkComFiltro('/admin/licitacao/monitoramento/catalogo', filtroDaTela)} className="text-blue-300 hover:underline">
-              Catálogo com estes filtros →
-            </Link>
-          </p>}
-        </header>
-
-        <section aria-label="Filtros" className="grid gap-4 rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:grid-cols-2">
-          <label className="space-y-1 text-sm">Municípios da unidade compradora
-            <input className={campo} placeholder="Separe por vírgulas" value={filtros.cidade}
-              onChange={e => alterarFiltro('cidade', e.target.value)} />
-          </label>
-          <label className="space-y-1 text-sm">Órgãos ou CNPJs
-            <input className={campo} placeholder="Separe por vírgulas" value={filtros.orgao}
-              onChange={e => alterarFiltro('orgao', e.target.value)} />
-          </label>
-          <label className="space-y-1 text-sm">Palavras no objeto (qualquer uma)
-            <textarea className={campo} rows={2} value={filtros.termos} onChange={e => alterarFiltro('termos', e.target.value)} />
-          </label>
-          <label className="space-y-1 text-sm">Valor estimado mínimo (R$)
-            <input className={campo} type="number" min="0" step="0.01" value={filtros.minimo}
-              onChange={e => alterarFiltro('minimo', e.target.value)} />
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={somenteFavoritos} onChange={e => setSomenteFavoritos(e.target.checked)} />
-            Apenas favoritos
-          </label>
-          <p className="text-xs text-zinc-400 sm:text-right">Filtros e favoritos salvos na sua conta.</p>
-        </section>
-
-        {coleta?.coletas && <AvisoColetas situacoes={coleta.coletas} fontes={['PNCP']} />}
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p role="status" className="text-sm text-zinc-300">
-            {carregando ? 'Consultando oportunidades…' : coleta && `${resultados.length} oportunidades · Coleta de ${formatarData(coleta.atualizada)}`}
-          </p>
-          <button className={botao} disabled={carregando} onClick={() => setTentativa(numero => numero + 1)}>Recarregar</button>
-        </div>
-
-        {favoritosLocais.length > 0 && (
-          <section aria-label="Favoritos deste navegador" className="space-y-3 rounded-xl border border-blue-900 bg-blue-950/40 p-4 text-sm">
-            <p>
-              Este navegador guarda {favoritosLocais.length === 1 ? '1 favorito marcado' : `${favoritosLocais.length} favoritos marcados`} antes
-              de os favoritos irem para a conta. Se foram marcados por você, importe-os; se o computador é compartilhado, descarte.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button className={botao} onClick={() => decidirFavoritosLocais(true)}>Importar para minha conta</button>
-              <button className={botao} onClick={() => decidirFavoritosLocais(false)}>Descartar</button>
-            </div>
-          </section>
-        )}
-        {aviso && <p role="alert" className="rounded-lg border border-amber-900 bg-amber-950 p-4 text-sm text-amber-200">{aviso}</p>}
-        {erro && <p role="alert" className="rounded-lg border border-red-900 bg-red-950 p-4 text-sm text-red-200">{erro}</p>}
-        {coleta && !resultados.length && <p className="rounded-lg border border-zinc-800 p-5 text-sm text-zinc-400">Nenhuma oportunidade com os filtros atuais.</p>}
-        <ul className="space-y-3">
-          {resultados.map(item => (
-            <li key={item.id} className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-              <p className="text-xs text-zinc-400">
-                {coleta?.eventos?.[item.id] && <SeloEvento evento={coleta.eventos[item.id]} />}
-                {item.situacaoId != null && item.situacaoId !== 1 && (
-                  <span className="mr-2 rounded bg-amber-950 px-2 py-0.5 font-medium text-amber-200">
-                    {item.situacao ?? 'Situação ' + item.situacaoId}
-                  </span>
-                )}
-                Unidade compradora: {item.municipio} · {item.orgao} · {item.modalidade}
-              </p>
-              <h2 className="text-sm font-medium">{item.objeto}</h2>
-              <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-zinc-300">
-                <span>{item.valor === null ? 'Valor indisponível' : moeda.format(item.valor)}</span>
-                <span>Publicação {formatarData(item.publicada)}</span>
-                <span>Abertura {formatarData(item.abertura)}</span>
-                <strong>Prazo {formatarData(item.prazo)}</strong>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <a href={item.link} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-300 hover:underline">Abrir edital no PNCP ↗</a>
-                {item.plataforma && (
-                  <a href={item.plataforma} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-300 hover:underline">
-                    Sistema da disputa ({dominio(item.plataforma)}) ↗
-                  </a>
-                )}
-                <button className={botao} disabled={!contaCarregada} aria-pressed={favoritos.includes(item.id)} onClick={() => alternarFavorito(item.id)}>
-                  {favoritos.includes(item.id) ? 'Remover favorito' : 'Favoritar'}
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
+function Cartao({ item, evento, favorito, execucao, evidencias, agora }: {
+  item: Oportunidade; evento?: Ultimo; favorito: boolean; execucao: string[]; evidencias: Evidencia[]; agora: number
+}) {
+  return <li className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+    <div className="flex items-start justify-between gap-3">
+      <Selos item={item} evento={evento} agora={agora} />
+      <BotaoFavorito chave={item.chave} inicial={favorito} compacto />
     </div>
-  )
+    <h2 className="text-sm font-medium leading-snug text-zinc-100">{item.objeto ?? 'Objeto não informado'}</h2>
+    <p className="text-xs text-zinc-400">
+      {item.orgao ?? 'Órgão não informado'}
+      {item.municipio_unidade && <> · Unidade em {item.municipio_unidade}</>}
+      {item.ente_informante && <> · Ente informante (TCE-RJ): {item.ente_informante}</>}
+      {(item.processo || item.numero_compra) && <> · {[item.processo && 'Processo ' + item.processo, item.numero_compra && 'Compra ' + item.numero_compra].filter(Boolean).join(' · ')}</>}
+    </p>
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-4">
+      <div><dt className="text-zinc-500">Valor estimado</dt><dd className="font-medium text-emerald-300">{valor(item.valor_estimado)}</dd></div>
+      <div><dt className="text-zinc-500">Publicação</dt><dd>{quando(item.publicada_em, dia)}</dd></div>
+      <div><dt className="text-zinc-500">Abertura</dt><dd>{quando(item.abertura_em)}</dd></div>
+      <div><dt className="text-zinc-500">Prazo da proposta</dt><dd><Prazo item={item} agora={agora} /></dd></div>
+    </dl>
+    <p className="text-xs text-zinc-400">Local de execução: {execucao.length ? execucao.join(', ') : 'a confirmar no edital'}</p>
+    {evidencias.length > 0 && <details className="rounded-lg border border-zinc-800 p-3 text-xs">
+      <summary className="cursor-pointer text-zinc-300">Comprovação do local de execução</summary>
+      {evidencias.map(e => <div key={[e.fonte, e.identificador, e.codigo_ibge].join('|')} className="mt-3 space-y-1">
+        <strong>{e.municipio}</strong>
+        <blockquote className="border-l-2 border-zinc-600 pl-3">{e.trecho}</blockquote>
+        <a className={link} href={e.url_documento + (e.pagina ? '#page=' + e.pagina : '')} target="_blank" rel="noreferrer">
+          {e.documento}{e.pagina && ' · pág. ' + e.pagina}{e.item_documento && ' · ' + e.item_documento} ↗</a>
+        <p className="text-zinc-500">Verificado em {quando(e.verificado_em, dia)} · {e.fonte}</p>
+      </div>)}
+    </details>}
+    <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 border-t border-zinc-800 pt-3 text-xs">
+      {item.link && <a href={item.link} target="_blank" rel="noopener noreferrer" className={link}>Edital na fonte oficial ↗</a>}
+      {item.plataforma && <a href={item.plataforma} target="_blank" rel="noopener noreferrer" className={link}>
+        Sistema da disputa ({dominio(item.plataforma)}) ↗</a>}
+      <Link className={link} href={'/admin/licitacao/monitoramento/revisao?' + new URLSearchParams({ chave: item.chave })}>Revisar localização</Link>
+    </div>
+  </li>
 }
 
+function Celula({ coluna, item, agora }: { coluna: Coluna; item: Oportunidade; agora: number }) {
+  switch (coluna) {
+    case 'orgao': return <>{item.orgao ?? '—'}</>
+    case 'municipio': return <>{item.municipio_unidade ?? item.ente_informante ?? '—'}</>
+    case 'modalidade': return <>{item.modalidade ?? '—'}</>
+    case 'valor': return <span className="whitespace-nowrap">{item.valor_estimado === null ? '—' : moeda.format(Number(item.valor_estimado))}</span>
+    case 'publicacao': return <span className="whitespace-nowrap">{quando(item.publicada_em, dia)}</span>
+    case 'abertura': return <span className="whitespace-nowrap">{quando(item.abertura_em)}</span>
+    case 'prazo': return <span className="whitespace-nowrap"><Prazo item={item} agora={agora} /></span>
+    case 'situacao': return <>{item.situacao ?? '—'}</>
+    case 'fontes': return <>{item.fontes.join(', ')}</>
+    case 'processo': return <>{[item.processo, item.numero_compra].filter(Boolean).join(' · ') || '—'}</>
+  }
+}
+
+function Tabela({ itens, vista, filtro, favoritos, agora }: {
+  itens: Oportunidade[]; vista: Vista; filtro: FiltroLicitacoes; favoritos: Set<string>; agora: number
+}) {
+  return <div className="overflow-x-auto rounded-xl border border-zinc-800">
+    <table className="w-full min-w-[56rem] text-left text-xs">
+      <thead className="bg-zinc-900 text-zinc-400">
+        <tr>
+          <th className="w-8 px-3 py-2.5"><span className="sr-only">Favorito</span></th>
+          <th className="px-3 py-2.5 font-medium">Objeto</th>
+          {vista.colunas.map(c => {
+            const ordem = COLUNAS[c].ordem
+            return <th key={c} className="px-3 py-2.5 font-medium" aria-sort={ordem && ordem === vista.ordem ? (ORDENS[ordem].crescente ? 'ascending' : 'descending') : undefined}>
+              {ordem ? <Link className={ordem === vista.ordem ? 'text-zinc-100' : 'hover:text-zinc-200'}
+                href={linkOportunidades(filtro, { ...vista, ordem, pagina: 1 })} title={ORDENS[ordem].rotulo}>
+                {COLUNAS[c].rotulo}{ordem === vista.ordem ? (ORDENS[ordem].crescente ? ' ↑' : ' ↓') : ''}</Link> : COLUNAS[c].rotulo}
+            </th>
+          })}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-zinc-800">
+        {itens.map(item => <tr key={item.chave} className="align-top hover:bg-zinc-900/60">
+          <td className="px-3 py-2.5"><BotaoFavorito chave={item.chave} inicial={favoritos.has(item.chave)} compacto /></td>
+          <td className="max-w-md px-3 py-2.5">
+            {item.link ? <a href={item.link} target="_blank" rel="noopener noreferrer" className="text-zinc-100 hover:underline">{item.objeto ?? 'Objeto não informado'}</a>
+              : item.objeto ?? 'Objeto não informado'}
+          </td>
+          {vista.colunas.map(c => <td key={c} className="px-3 py-2.5 text-zinc-300"><Celula coluna={c} item={item} agora={agora} /></td>)}
+        </tr>)}
+      </tbody>
+    </table>
+  </div>
+}
+
+export default async function Oportunidades({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams
+  const db = await createSupabaseServer()
+
+  // Sem parâmetros: abre na última consulta da pessoa (ou no recorte inicial de engenharia).
+  if (!Object.keys(params).length) {
+    const { data } = await db.from('licitacao_preferencias').select('contexto,valor').in('contexto', [CONTEXTO_OPORTUNIDADES, 'monitor_pncp'])
+    redirect(`${ROTA_OPORTUNIDADES}?${consultaInicial(data ?? [])}`)
+  }
+  const filtro = lerFiltro(params)
+  const vista = lerVista(params, filtro)
+  const canonica = paramsOportunidades(filtro, vista)
+  // Formulário enviado com campos em branco: volta para a URL limpa, que é a guardada na conta.
+  if (temVazio(params)) redirect(`${ROTA_OPORTUNIDADES}?${canonica}`)
+
+  const tamanho = vista.vista === 'tabela' ? 50 : 24
+  const ordem = ORDENS[vista.ordem]
+  const momento = new Date()
+  const agora = momento.getTime()
+  const daqui7 = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(agora + 7 * 86_400_000)
+  const p_filtro = filtroParaBanco(filtro)
+  const [lista, vencendo, situacao, eventos] = await Promise.all([
+    db.rpc('licitacao_oportunidades_filtradas', { p_filtro }, { count: 'exact' }).select(COLUNAS_LIDAS)
+      .order(ordem.coluna, { ascending: ordem.crescente, nullsFirst: false }).order('chave')
+      .range((vista.pagina - 1) * tamanho, vista.pagina * tamanho - 1),
+    db.rpc('licitacao_oportunidades_filtradas', { p_filtro: filtroParaBanco({ ...filtro, abertas: true, prazoAte: daqui7 }) },
+      { count: 'exact' }).select('chave').limit(1),
+    db.from('licitacao_coletas_situacao').select(COLUNAS_SITUACAO),
+    // 1.039: alteração mais recente de cada certame (30 dias), para o selo do cartão.
+    db.rpc('licitacao_eventos_recentes', { p_filtro, p_dias: 30, p_limite: 500 }),
+  ])
+  if (lista.error) console.error('Falha ao consultar as oportunidades', lista.error)
+  const itens = (lista.data ?? []) as unknown as Oportunidade[]
+  const chaves = itens.map(i => i.chave)
+  const [favoritos, consulta] = chaves.length ? await Promise.all([
+    db.from('licitacao_favoritos').select('chave').in('chave', chaves),
+    db.from('licitacao_consulta').select('chave,municipios_execucao').in('chave', chaves),
+  ]) : [{ data: [] }, { data: [] }]
+  const execucao = new Map(((consulta.data ?? []) as { chave: string; municipios_execucao: string[] | null }[])
+    .map(c => [c.chave, c.municipios_execucao ?? []]))
+  const comLocal = chaves.filter(c => execucao.get(c)?.length)
+  const evidencias = comLocal.length ? await db.from('licitacao_evidencias_execucao')
+    .select('chave,fonte,identificador,codigo_ibge,municipio,documento,url_documento,trecho,pagina,item_documento,verificado_em')
+    .in('chave', comLocal).order('municipio').order('fonte') : { data: [] }
+  const marcados = new Set(((favoritos.data ?? []) as { chave: string }[]).map(f => f.chave))
+  const ultimos = new Map<string, Ultimo>()
+  for (const e of (eventos.data ?? []) as EventoLicitacao[]) {
+    const atual = ultimos.get(e.chave)
+    if (!atual || atual.ocorrido_em < e.ocorrido_em) ultimos.set(e.chave, e)
+  }
+
+  const total = lista.count ?? 0
+  const paginas = Math.max(1, Math.ceil(total / tamanho))
+  const ativos = descreverFiltro(filtro)
+  const semPagina = paramsOportunidades(filtro, { ...vista, pagina: 1 }).toString()
+  const ehInicial = paramsOportunidades(filtro).toString() === paramsOportunidades(FILTRO_INICIAL).toString()
+  // Atalhos e "Limpar" trocam o recorte: mantêm a vista e as colunas, e a ordem volta à padrão do recorte.
+  const manter = { vista: vista.vista, colunas: vista.colunas }
+  const botao = 'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors'
+  const ativo = 'border-zinc-500 bg-zinc-800 text-zinc-100'
+  const inativo = 'border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
+
+  return <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
+    <LembrarConsulta consulta={semPagina} />
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-semibold">Oportunidades</h1>
+        <p className="mt-1 text-sm text-zinc-400">Tudo o que PNCP, Compras.gov.br e TCE-RJ trouxeram do Rio de Janeiro, com os filtros abaixo.
+          {' '}<Link className={link} href={linkComFiltro('/admin/licitacao/monitoramento/dashboard', filtro)}>Indicadores {ativos.length ? 'com estes filtros' : ''} →</Link></p>
+      </div>
+      <nav aria-label="Atalhos" className="flex flex-wrap gap-2">
+        <Link className={`${botao} ${ehInicial ? ativo : inativo}`} href={linkOportunidades(FILTRO_INICIAL, manter)}>Abertas de engenharia</Link>
+        <Link className={`${botao} ${filtro.favoritos && Object.keys(filtroParaBanco(filtro)).length === 1 ? ativo : inativo}`}
+          href={linkOportunidades({ favoritos: true }, manter)}>Minhas favoritas</Link>
+        <Link className={`${botao} ${!ativos.length ? ativo : inativo}`} href={linkOportunidades({}, manter)}>Tudo</Link>
+      </nav>
+    </header>
+
+    <form action={ROTA_OPORTUNIDADES} className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+      <Ocultos params={canonica} exceto={['busca', 'municipio', 'orgao', 'fonte', 'modalidade', 'uf', 'valorMin', 'valorMax', 'abertas', 'favoritos', 'mes', 'localidade']} />
+      {/* Garante parâmetro mesmo com tudo em branco: sem ele a tela abriria na consulta guardada. */}
+      {!canonica.has('vista') && <input type="hidden" name="vista" value="cards" />}
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <label className={`${rotulo} md:col-span-2`}>Palavras no objeto (qualquer uma, separe por vírgulas)
+          <input name="busca" defaultValue={filtro.termos?.join(', ')} maxLength={2000} className={campo} placeholder="Ex.: reforma, pavimentação" />
+        </label>
+        <label className={rotulo}>Município da unidade compradora
+          <input name="municipio" defaultValue={filtro.municipios?.join(', ')} className={campo} placeholder="Separe por vírgulas" />
+        </label>
+        <label className={rotulo}>Órgão ou CNPJ
+          <input name="orgao" defaultValue={filtro.orgaos?.join(', ')} className={campo} placeholder="Separe por vírgulas" />
+        </label>
+        <label className={rotulo}>Fonte
+          <select name="fonte" defaultValue={filtro.fontes?.join(',') ?? ''} className={campo}>
+            <option value="">Todas</option>{FONTES.map(f => <option key={f}>{f}</option>)}
+            {(filtro.fontes?.length ?? 0) > 1 && <option value={filtro.fontes!.join(',')}>Em todas: {filtro.fontes!.join(' + ')}</option>}
+          </select>
+        </label>
+        <label className={rotulo}>Valor estimado mínimo (R$)
+          <input type="number" min="0" step="0.01" name="valorMin" defaultValue={filtro.valorMin} className={campo} />
+        </label>
+        <label className={rotulo}>Valor estimado máximo (R$)
+          <input type="number" min="0" step="0.01" name="valorMax" defaultValue={filtro.valorMax} className={campo} />
+        </label>
+        <div className="flex flex-wrap items-end gap-4 pb-2 text-sm">
+          <label className="flex items-center gap-2"><input type="checkbox" name="abertas" value="1" defaultChecked={filtro.abertas} />Só prazo aberto</label>
+          <label className="flex items-center gap-2"><input type="checkbox" name="favoritos" value="1" defaultChecked={filtro.favoritos} />Só favoritas</label>
+        </div>
+      </div>
+      <details className="group" open={!!(filtro.modalidade || filtro.mes || filtro.localidade || filtro.ufs)}>
+        <summary className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200">
+          <SlidersHorizontal className="h-3.5 w-3.5" /> Mais filtros</summary>
+        <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <label className={rotulo}>Modalidade<input name="modalidade" defaultValue={filtro.modalidade} className={campo + ' uppercase'} /></label>
+          <label className={rotulo}>Mês da publicação<input type="month" name="mes" defaultValue={filtro.mes} className={campo} /></label>
+          <label className={rotulo}>Localidade informada pela fonte<input name="localidade" defaultValue={filtro.localidade} className={campo + ' uppercase'} /></label>
+          <label className={rotulo}>UF da unidade<input name="uf" defaultValue={filtro.ufs?.join(', ')} maxLength={20} className={campo + ' uppercase'} placeholder="Ex.: RJ" /></label>
+        </div>
+      </details>
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="rounded-lg bg-[#FF5A1F] px-4 py-2 text-sm font-medium text-white hover:bg-[#ff6d39]">Pesquisar</button>
+        <Link href={linkOportunidades({}, manter)} className="text-sm text-zinc-400 hover:text-zinc-200">Limpar filtros</Link>
+        {SEM_CONTROLE.some(k => canonica.has(k)) && <span className="text-xs text-zinc-500">Há filtros vindos de outra tela (veja abaixo); &quot;Limpar&quot; também os remove.</span>}
+      </div>
+    </form>
+
+    <FavoritosDoNavegador />
+    <AvisoColetas situacoes={(situacao.data ?? []) as unknown as SituacaoColeta[]} fontes={filtro.fontes ?? [...FONTES]} />
+
+    {lista.error ? <p role="alert" className="rounded-lg border border-red-900 bg-red-950 p-4 text-sm text-red-200">Falha ao consultar as oportunidades.</p> : <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
+          <p role="status" className="text-sm text-zinc-200">
+            <strong className="text-base">{total.toLocaleString('pt-BR')}</strong> {total === 1 ? 'oportunidade' : 'oportunidades'}
+            {!!vencendo.count && <> · <Link className="text-amber-300 hover:underline"
+              href={linkOportunidades({ ...filtro, abertas: true, prazoAte: daqui7 }, { ...vista, ordem: 'prazo', pagina: 1 })}>
+              {vencendo.count.toLocaleString('pt-BR')} com prazo até 7 dias</Link></>}
+          </p>
+          {ativos.length > 0 && <p className="text-xs text-zinc-500">
+            {ativos.map(a => a.startsWith('Objeto: ') && filtro.termos?.join('|') === TERMOS_ENGENHARIA.join('|') ? 'Objeto: termos de engenharia' : a).join(' · ')}
+          </p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <form action={ROTA_OPORTUNIDADES} className="flex items-center gap-2">
+            <Ocultos params={canonica} exceto={['ordem']} />
+            {!canonica.has('vista') && <input type="hidden" name="vista" value="cards" />}
+            <label className="text-xs text-zinc-400" htmlFor="ordem">Ordenar por</label>
+            <select id="ordem" name="ordem" defaultValue={vista.ordem} className="rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs">
+              {Object.entries(ORDENS).map(([k, o]) => <option key={k} value={k}>{o.rotulo}</option>)}
+            </select>
+            <button className="rounded-lg border border-zinc-700 px-2.5 py-1.5 text-xs hover:bg-zinc-800">Aplicar</button>
+          </form>
+          <Link className={`${botao} ${vista.vista === 'cards' ? ativo : inativo}`} href={linkOportunidades(filtro, { ...vista, vista: 'cards', pagina: 1 })} aria-current={vista.vista === 'cards' || undefined}>
+            <LayoutGrid className="h-3.5 w-3.5" /> Cards</Link>
+          <Link className={`${botao} ${vista.vista === 'tabela' ? ativo : inativo}`} href={linkOportunidades(filtro, { ...vista, vista: 'tabela', pagina: 1 })} aria-current={vista.vista === 'tabela' || undefined}>
+            <Rows3 className="h-3.5 w-3.5" /> Tabela</Link>
+        </div>
+      </div>
+
+      {vista.vista === 'tabela' && <details className="rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-xs">
+        <summary className="cursor-pointer text-zinc-400 hover:text-zinc-200">Escolher colunas</summary>
+        <form action={ROTA_OPORTUNIDADES} className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Ocultos params={canonica} exceto={['colunas']} />
+          {(Object.keys(COLUNAS) as Coluna[]).map(c => <label key={c} className="flex items-center gap-1.5">
+            <input type="checkbox" name="colunas" value={c} defaultChecked={vista.colunas.includes(c)} />{COLUNAS[c].rotulo}</label>)}
+          <button className="rounded-lg border border-zinc-700 px-2.5 py-1 hover:bg-zinc-800">Aplicar</button>
+        </form>
+      </details>}
+
+      {!itens.length ? <p className="rounded-xl border border-zinc-800 p-6 text-sm text-zinc-400">
+        Nenhuma oportunidade com estes filtros{vista.pagina > 1 ? ' nesta página' : ''}.</p>
+        : vista.vista === 'tabela'
+          ? <Tabela itens={itens} vista={vista} filtro={filtro} favoritos={marcados} agora={agora} />
+          : <ul className="grid gap-3 lg:grid-cols-2">{itens.map(item => <Cartao key={item.chave} item={item} evento={ultimos.get(item.chave)}
+            favorito={marcados.has(item.chave)} execucao={execucao.get(item.chave) ?? []} agora={agora}
+            evidencias={((evidencias.data ?? []) as Evidencia[]).filter(e => e.chave === item.chave)} />)}</ul>}
+
+      {paginas > 1 && <nav aria-label="Páginas" className="flex items-center justify-center gap-4 text-sm">
+        {vista.pagina > 1 ? <Link className={link} href={linkOportunidades(filtro, { ...vista, pagina: vista.pagina - 1 })}>← Anterior</Link> : <span className="text-zinc-600">← Anterior</span>}
+        <span className="text-zinc-400">Página {vista.pagina.toLocaleString('pt-BR')} de {paginas.toLocaleString('pt-BR')}</span>
+        {vista.pagina < paginas ? <Link className={link} href={linkOportunidades(filtro, { ...vista, pagina: vista.pagina + 1 })}>Próxima →</Link> : <span className="text-zinc-600">Próxima →</span>}
+      </nav>}
+    </>}
+  </div>
+}

@@ -1,4 +1,4 @@
-// Teste da barra de módulos da Central de Licitações (2.083).
+// Teste da barra de módulos da Central de Licitações (2.083; Oportunidades única desde o 2.037).
 // Uso: node teste-central-nav.mjs C:/Projetos/TyronGestão
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -21,27 +21,27 @@ const casos = {
   [B]: B, [`${B}/minhas`]: `${B}/minhas`, [`${B}/0b6f5c2e-1111-4222-8333-944455556666`]: `${B}/minhas`,
   [`${B}/monitoramento`]: `${B}/monitoramento`,
   [`${B}/monitoramento/dashboard`]: `${B}/monitoramento/dashboard`,
-  [`${B}/monitoramento/catalogo`]: `${B}/monitoramento/catalogo`,
-  [`${B}/monitoramento/revisao`]: `${B}/monitoramento/catalogo`,
+  [`${B}/monitoramento/catalogo`]: `${B}/monitoramento`,
+  [`${B}/monitoramento/revisao`]: `${B}/monitoramento`,
   [`${B}/monitoramento/fontes`]: `${B}/monitoramento/fontes`,
   [`${B}/monitoramento/categorias`]: `${B}/monitoramento/categorias`,
   [`${B}/monitoramentox`]: `${B}/minhas`, '/admin/obras': null, '/admin/licitacaox': null,
 }
 for (const [caminho, esperado] of Object.entries(casos)) assert.equal(moduloAtivo(caminho), esperado, caminho)
-console.log('módulo ativo: Painel só no endereço exato; o mais específico nos demais; detalhe antigo em Minhas licitações; revisão no catálogo; fora da Central, nenhum')
+console.log('módulo ativo: Painel só no endereço exato; o mais específico nos demais; detalhe antigo em Minhas licitações; catálogo antigo e revisão em Oportunidades; fora da Central, nenhum')
 
 const rotulos = MODULOS_CENTRAL.flat().map(m => m.nome)
-assert.deepEqual(MODULOS_CENTRAL.map(g => g.map(m => m.nome)), [['Painel', 'Minhas licitações'], ['Oportunidades abertas', 'Catálogo', 'Indicadores'], ['Fontes e coletas', 'Categorias']])
+assert.deepEqual(MODULOS_CENTRAL.map(g => g.map(m => m.nome)), [['Painel', 'Minhas licitações'], ['Oportunidades', 'Indicadores'], ['Fontes e coletas', 'Categorias']])
 for (const [caminho, esperado] of Object.entries(casos)) {
   globalThis.__caminho = caminho
   const html = renderToStaticMarkup(React.createElement(CentralNav))
   const atuais = [...html.matchAll(/<a [^>]*aria-current="page"[^>]*>/g)]
   assert.equal(atuais.length, esperado ? 1 : 0, caminho)
   if (esperado) assert.match(atuais[0][0], new RegExp(`href="${esperado}"`))
-  assert.equal([...html.matchAll(/<a /g)].length, 7)
+  assert.equal([...html.matchAll(/<a /g)].length, 6)
 }
 const html = renderToStaticMarkup(React.createElement(CentralNav))
 assert.match(html, /<nav aria-label="Central de Licitações"/)
 assert.ok(rotulos.every(r => html.includes(r)))
-console.log('barra: sete módulos em três grupos (gestão, procura, configuração), um só marcado como atual, com rótulo acessível')
+console.log('barra: seis módulos em três grupos (gestão, procura, configuração), um só marcado como atual, com rótulo acessível')
 console.log('OK — todos os testes passaram')

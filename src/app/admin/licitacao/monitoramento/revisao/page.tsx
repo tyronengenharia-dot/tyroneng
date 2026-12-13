@@ -13,7 +13,7 @@ export default async function Revisao({ searchParams }: { searchParams: Promise<
   ])
   const erro = [item,fontes,municipios,revisoes].some(r=>r.error)
   return <div className="mx-auto max-w-4xl space-y-5 p-4 sm:p-8">
-    <Link href="/admin/licitacao/monitoramento/catalogo" className="text-sm text-blue-300 hover:underline">← Voltar ao catálogo</Link>
+    <Link href="/admin/licitacao/monitoramento" className="text-sm text-blue-300 hover:underline">← Voltar às oportunidades</Link>
     <h1 className="text-2xl font-semibold">Revisão do local de execução</h1>
     {erro ? <p role="alert">Falha ao carregar a revisão.</p> : !item.data ? <p>Certame indisponível.</p> : <>
       <p>{item.data.dados.objeto}</p>

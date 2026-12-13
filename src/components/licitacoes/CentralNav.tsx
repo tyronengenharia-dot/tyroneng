@@ -6,7 +6,7 @@
 // Grupos: gestão (o que a Tyron disputa), procura (oportunidades e dados) e configuração.
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BarChart3, Briefcase, DatabaseZap, LayoutDashboard, Library, Radar, Tags, type LucideIcon } from 'lucide-react'
+import { BarChart3, Briefcase, DatabaseZap, LayoutDashboard, Radar, Tags, type LucideIcon } from 'lucide-react'
 
 export interface ModuloCentral { nome: string; href: string; icone: LucideIcon; tambem?: string[]; exato?: boolean }
 
@@ -17,8 +17,8 @@ export const MODULOS_CENTRAL: ModuloCentral[][] = [
     { nome: 'Minhas licitações', href: `${BASE}/minhas`, icone: Briefcase },
   ],
   [
-    { nome: 'Oportunidades abertas', href: `${BASE}/monitoramento`, icone: Radar },
-    { nome: 'Catálogo', href: `${BASE}/monitoramento/catalogo`, icone: Library, tambem: [`${BASE}/monitoramento/revisao`] },
+    // 2.037: uma só tela de procura; o catálogo e a revisão de localização pertencem a ela.
+    { nome: 'Oportunidades', href: `${BASE}/monitoramento`, icone: Radar },
     { nome: 'Indicadores', href: `${BASE}/monitoramento/dashboard`, icone: BarChart3 },
   ],
   [

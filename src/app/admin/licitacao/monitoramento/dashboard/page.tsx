@@ -3,10 +3,10 @@ import { createSupabaseServer } from '@/lib/supabaseServer'
 import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { PainelAlteracoes, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
 import {
-  descreverFiltro, filtroParaBanco, lerFiltro, linkComFiltro, type FiltroLicitacoes,
+  descreverFiltro, filtroParaBanco, lerFiltro, type FiltroLicitacoes,
 } from '@/lib/licitacaoFiltros'
+import { linkOportunidades } from '@/lib/licitacaoOportunidades'
 
-const catalogo = '/admin/licitacao/monitoramento/catalogo'
 const grupos = [
   ['fonte','Registros por fonte'],
   ['mes','Publicações por mês'],
@@ -15,7 +15,7 @@ const grupos = [
 ] as const
 interface Indicador { dimensao: string; rotulo: string; quantidade: number }
 
-// Cada barra abre o catálogo com o filtro atual mais o recorte da barra (2.006).
+// Cada barra abre Oportunidades com o filtro atual mais o recorte da barra (2.006, 2.037).
 // Fontes exigem todas as indicadas, então a fonte da barra soma-se às já filtradas.
 function recorte(filtro: FiltroLicitacoes, dimensao: typeof grupos[number][0], rotulo: string): Partial<FiltroLicitacoes> {
   return dimensao === 'fonte' ? { fontes: [...new Set([...(filtro.fontes ?? []), rotulo])] } : { [dimensao]: rotulo }
@@ -35,15 +35,15 @@ export default async function DashboardLicitacoes({ searchParams }: { searchPara
   const total = indicadores.find(i => i.dimensao === 'total')?.quantidade
   return <div className="p-4 sm:p-8">
     <div className="mx-auto max-w-6xl space-y-6">
-      <h1 className="text-2xl font-semibold">Indicadores do catálogo</h1>
+      <h1 className="text-2xl font-semibold">Indicadores das oportunidades</h1>
       {/* 1.034: aviso quando alguma fonte não está em dia; falha na consulta não bloqueia os indicadores. */}
       <AvisoColetas situacoes={(situacao.data ?? []) as unknown as SituacaoColeta[]} />
       {ativos.length > 0 && <p className="text-sm text-zinc-400">
         Filtros: {ativos.join(' · ')} · <Link href="/admin/licitacao/monitoramento/dashboard" className="text-blue-300 hover:underline">Limpar</Link>
       </p>}
       {error ? <p role="alert">Falha ao consultar os indicadores.</p> : <>
-        <Link href={linkComFiltro(catalogo, filtro)} className="block rounded-xl border border-zinc-700 bg-zinc-900 p-5 hover:border-blue-500">
-          <span className="block text-sm text-zinc-300">Registros no catálogo{ativos.length ? ' com estes filtros' : ''}</span>
+        <Link href={linkOportunidades(filtro)} className="block rounded-xl border border-zinc-700 bg-zinc-900 p-5 hover:border-blue-500">
+          <span className="block text-sm text-zinc-300">Oportunidades{ativos.length ? ' com estes filtros' : ' no total'} · ver a lista →</span>
           <strong className="text-3xl">{total?.toLocaleString('pt-BR')}</strong>
         </Link>
         {eventos.error ? <p className="text-sm text-zinc-400">Não foi possível ler as alterações recentes.</p>
@@ -55,7 +55,7 @@ export default async function DashboardLicitacoes({ searchParams }: { searchPara
           return <section key={dimensao} className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
             <h2 className="mb-3 font-semibold">{titulo}</h2>
             {!linhas.length && <p className="text-sm text-zinc-400">Sem dados disponíveis.</p>}
-            {linhas.map(i=><Link key={i.rotulo} href={linkComFiltro(catalogo, filtro, recorte(filtro, dimensao, i.rotulo))}
+            {linhas.map(i=><Link key={i.rotulo} href={linkOportunidades({ ...filtro, ...recorte(filtro, dimensao, i.rotulo) })}
               className="block rounded px-1 py-2 text-sm hover:bg-zinc-800">
               <span className="flex justify-between gap-3"><span>{i.rotulo}</span><strong>{i.quantidade.toLocaleString('pt-BR')}</strong></span>
               <span className="mt-1 block h-1 rounded bg-zinc-800"><span className="block h-full rounded bg-blue-400" style={{width:`${100*i.quantidade/maior}%`}} /></span>

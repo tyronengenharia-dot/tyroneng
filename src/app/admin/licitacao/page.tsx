@@ -4,6 +4,7 @@ import { createSupabaseServer } from '@/lib/supabaseServer'
 import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { PainelAlteracoes, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
 import { TERMOS_ENGENHARIA, filtroParaBanco } from '@/lib/licitacaoFiltros'
+import { FILTRO_INICIAL, linkOportunidades } from '@/lib/licitacaoOportunidades'
 import {
   STATUS, diasEntre, hojeBrasilia, reais, reaisCurto, resumirLicitacoes, rotuloDia,
   type LinhaChecklist, type LinhaLicitacao, type StatusLicitacao,
@@ -12,7 +13,7 @@ import {
 // Painel da Central: o que a Tyron está disputando (Minhas licitações), o que vence nos próximos
 // dias, urgências e as novas oportunidades. As abas seguintes têm a procura e a parte técnica.
 const MINHAS = '/admin/licitacao/minhas'
-const OPORTUNIDADES = '/admin/licitacao/monitoramento'
+const OPORTUNIDADES = linkOportunidades(FILTRO_INICIAL)
 const cartao = 'rounded-xl border border-zinc-800 bg-zinc-900/70 p-5'
 const link = 'text-sm text-blue-300 hover:underline'
 interface Oportunidade { chave: string; objeto: string | null; orgao: string | null; localidade: string | null;
@@ -145,7 +146,7 @@ export default async function PainelCentral() {
                 <span className="line-clamp-2 text-white">{o.objeto}</span>
                 <span className="block text-xs text-zinc-400">{[o.orgao, o.localidade, o.valor_estimado ? reais(Number(o.valor_estimado)) : null, `prazo ${prazo(o.encerramento_em)}`].filter(Boolean).join(' · ')}</span>
               </li>)}</ul>
-              <p className="mt-3"><Link href={OPORTUNIDADES} className={link}>Ver oportunidades abertas →</Link></p>
+              <p className="mt-3"><Link href={OPORTUNIDADES} className={link}>Ver as oportunidades →</Link></p>
             </>}
           </section>
 
