@@ -13,9 +13,12 @@ const { renderToStaticMarkup } = exigir('react-dom/server')
 const falsos = fileURLToPath(new URL('./falsos-mapa/', import.meta.url))
 mkdirSync(falsos, { recursive: true })
 writeFileSync(falsos + 'navigation.mjs', 'export const useRouter = () => ({ refresh() {}, push() {} }); export const usePathname = () => "/"')
-const jiti = exigir('jiti').createJiti(`${repo}/package.json`, { jsx: true, alias: { 'next/navigation': falsos + 'navigation.mjs', '@': `${repo}/src` } })
+writeFileSync(falsos + 'supabase.mjs', 'export const supabase = {}')
+const jiti = exigir('jiti').createJiti(`${repo}/package.json`, { jsx: true, alias: {
+  'next/navigation': falsos + 'navigation.mjs', '@/lib/supabaseClient': falsos + 'supabase.mjs', '@': `${repo}/src` } })
 const M = await jiti.import(`${repo}/src/lib/licitacaoMapa.ts`)
 const { MapaCliente } = await jiti.import(`${repo}/src/components/licitacoes/MapaCliente.tsx`)
+const { SedeEmpresa, lerCoordenadas } = await jiti.import(`${repo}/src/components/licitacoes/SedeEmpresa.tsx`)
 
 // Malha: os 92 municípios do cadastro da 0022, com os mesmos nomes, contornos válidos e centro dentro da área.
 const malha = JSON.parse(readFileSync(`${repo}/src/lib/malhaRj.json`, 'utf8'))
@@ -97,4 +100,54 @@ assert.match(tb, /Municípios por valor estimado/)
 const vazio = renderToStaticMarkup(React.createElement(MapaCliente, { dados: { ...dados, municipios: [] }, filtro: {}, vistaInicial: 'calor', medidaInicial: 'abertas', selecionadoInicial: 3300100 }))
 assert.match(vazio.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /Angra dos Reis .* Nenhuma oportunidade neste município com estes filtros\. .* Nenhum município com oportunidades nestes filtros\./)
 console.log('componente (bolhas): bolha só onde há registro, contorno do escolhido, detalhe com links da lista e do calendário; vazio explicado')
+
+// 2.073, 2.077 · Sede, distância e raio.
+const P = malha.projecao
+const geo = c => malha.municipios.find(m => m.codigo === c).geo
+for (const m of malha.municipios) {
+  const [x, y] = M.projetar(m.geo, P)
+  assert.ok(x >= 0 && x <= malha.largura && y >= 0 && y <= malha.altura, m.nome)
+  if (m.origem === 'ibge') assert.ok(Math.hypot(x - m.centro[0], y - m.centro[1]) < 0.2, m.nome)   // mesmo ponto do centro desenhado
+}
+// 100 km na malha ≈ distância de 100 km medida no chão (norte–sul e leste–oeste).
+const km100 = M.kmNaMalha(100, P)
+const [a, b] = [M.projetar([-43, -22.5], P), M.projetar([-43, -22.5 - 100 / 111.195], P)]
+assert.ok(Math.abs(Math.hypot(a[0] - b[0], a[1] - b[1]) - km100) < 0.5)
+const lon = 100 / (111.195 * Math.cos(-22.06 * Math.PI / 180))
+assert.ok(Math.abs(M.distanciaKm([-43, -22.06], [-43 + lon, -22.06]) - 100) < 0.2)
+assert.equal(M.distanciaKm(geo(3304557), geo(3303302)), 41.3)
+assert.equal(M.formatarKm(41.3), '41 km'); assert.equal(M.formatarKm(8.44), '8,4 km'); assert.equal(M.formatarKm(0), '0 km'); assert.equal(M.formatarKm(248.5), '249 km')
+assert.deepEqual(lerCoordenadas('-22.9744, -43.3925'), [-22.9744, -43.3925])
+assert.deepEqual(lerCoordenadas(' -22,97441 ; -43,39251 '), [-22.97441, -43.39251])
+assert.deepEqual(lerCoordenadas('-22.9744 -43.3925'), [-22.9744, -43.3925])
+for (const ruim of ['-43.39, -22.97', '-23.9, -43.3', '22.97, 43.39', 'Barra', '', '-22.97']) assert.equal(lerCoordenadas(ruim), null, ruim)
+console.log('sede: projeção igual à da malha, raio do círculo na escala certa, distância de haversine, km curtos, coordenadas coladas do Google Maps lidas e as trocadas recusadas')
+
+const sede = { endereco: 'Avenida Ator José Wilker, 600 · Barra Olímpica · Rio de Janeiro/RJ', codigoIbge: 3304557, latitude: geo(3304557)[1], longitude: geo(3304557)[0],
+  origem: 'municipio', fonte: null, alteradaEm: '2026-12-14T20:00:00Z' }
+const comSede = renderToStaticMarkup(React.createElement(MapaCliente, { dados, filtro: { abertas: true, raioKm: 50 }, vistaInicial: 'calor', medidaInicial: 'quantidade', selecionadoInicial: 3303302, sede }))
+const ts = comSede.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+assert.match(ts, /Distância da sede: qualquer até 25 km até 50 km até 100 km até 200 km em linha reta até o centro do município/)
+assert.match(comSede, /aria-current="true"[^>]*>até 50 km/)
+assert.match(comSede, /href="\/admin\/licitacao\/monitoramento\/mapa\?abertas=1&amp;sel=3303302"[^>]*>qualquer/)
+assert.match(comSede, /href="\/admin\/licitacao\/monitoramento\/mapa\?abertas=1&amp;raio=100&amp;sel=3303302"/)
+const [sx, sy] = M.projetar(geo(3304557), P)
+assert.ok(comSede.includes(`r="${M.kmNaMalha(50, P)}" fill="none"`), 'círculo de 50 km')
+assert.ok(comSede.includes(`cx="${sx}" cy="${sy}" r="8"`), 'marcador da sede')
+assert.match(ts, /Sede · tracejado: 50 km/)
+assert.match(ts, /Niterói 41 km da sede, em linha reta até o centro do município/)
+assert.match(ts, /Da sede/); assert.match(ts, /Niterói 223 34 R\$ 1,3 bi 10 sem valor 41 km/); assert.match(ts, /Rio de Janeiro 57 16 R\$ 400 mi 0 km/)
+assert.match(comSede, /href="\/admin\/licitacao\/monitoramento\?abertas=1&amp;(local=3303302&amp;raio=50|raio=50&amp;local=3303302)"/)   // a lista leva o raio junto
+const semSede = renderToStaticMarkup(React.createElement(MapaCliente, { dados, filtro: {}, vistaInicial: 'calor', medidaInicial: 'quantidade', selecionadoInicial: null, sede: null }))
+assert.doesNotMatch(semSede, /Distância da sede|Da sede|r="8"/)
+const est = renderToStaticMarkup(React.createElement(MapaCliente, { dados, filtro: { raioKm: 50 }, vistaInicial: 'calor', medidaInicial: 'quantidade', selecionadoInicial: null, sede }))
+assert.match(est.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /280 em municípios do RJ, no mapa, com centro até 50 km da sede/)
+console.log('mapa com sede: botões de distância com o atual marcado e os demais filtros mantidos, marcador, círculo tracejado, distância no detalhe e na tabela, lista com o raio; sem sede, nada disso')
+
+const card = renderToStaticMarkup(React.createElement(SedeEmpresa, { sede })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+assert.match(card, /Sede da empresa Avenida Ator José Wilker, 600 · Barra Olímpica · Rio de Janeiro\/RJ Posição no mapa: centro do município \(IBGE\) de Rio de Janeiro · -22,9255, -43,458 · alterada em 14\/12\/2026/)
+assert.match(card, /Distância em linha reta da sede até o centro do município da oportunidade \(centroide do IBGE\), não pela estrada\. Alterar/)
+const informada = renderToStaticMarkup(React.createElement(SedeEmpresa, { sede: { ...sede, origem: 'informada', fonte: 'Google Maps', latitude: -22.9744, longitude: -43.3925 } }))
+assert.match(informada.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /coordenadas informadas pela Tyron \(fonte: Google Maps\) · -22,9744, -43,3925/)
+console.log('cartão da sede: endereço, origem e coordenadas da posição, data e como a distância é medida')
 console.log('OK — todos os testes passaram')

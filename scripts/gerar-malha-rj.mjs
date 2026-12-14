@@ -83,7 +83,8 @@ const municipios = malha.features.map(f => {
   const maior = projetados.slice().sort((p, q) => area(q[0]) - area(p[0]))[0]
   let centro = projetar(centroPorCodigo.get(codigo)), origem = 'ibge'
   if (!dentro(centro, maior[0])) { centro = pontoInterno(maior).map(r1); origem = 'interno' }
-  return { codigo: Number(codigo), nome, d, centro, origem }
+  // geo: centroide do IBGE em graus [longitude, latitude], o mesmo gravado no banco (0050) para medir distâncias.
+  return { codigo: Number(codigo), nome, d, centro, origem, geo: centroPorCodigo.get(codigo) }
 }).sort((a, b) => a.codigo - b.codigo)
 
 const saida = {
@@ -91,7 +92,7 @@ const saida = {
   geradaEm: new Date().toISOString().slice(0, 10),
   largura: LARGURA, altura: ALTURA,
   // Para converter coordenadas: x = (lon - oeste) · cosLat · escala; y = (norte - lat) · escala.
-  projecao: { oeste: x0, norte: y1, cosLat: Number(cosLat.toFixed(8)), escala: Number(escala.toFixed(6)) },
+  projecao: { oeste: x0, norte: y1, sul: y0, leste: x1, cosLat: Number(cosLat.toFixed(8)), escala: Number(escala.toFixed(6)) },
   municipios,
 }
 writeFileSync(new URL('../src/lib/malhaRj.json', import.meta.url), JSON.stringify(saida))

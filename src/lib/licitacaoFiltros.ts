@@ -64,7 +64,12 @@ export interface FiltroLicitacoes {
   naoVistas?: boolean
   /** Municípios do mapa (códigos do IBGE): execução confirmada; sem ela, unidade compradora ou ente do TCE-RJ (0049). */
   locais?: number[]
+  /** Até N km da sede, em linha reta até o centro do município da oportunidade (0050). */
+  raioKm?: number
 }
+
+/** Opções de distância da sede (km), em Oportunidades e no Mapa. */
+export const OPCOES_RAIO = [25, 50, 100, 200] as const
 
 /** Nome do município do RJ pelo código do IBGE (malha do IBGE, scripts/gerar-malha-rj.mjs). */
 export const nomeMunicipioRj = (codigo: number): string | undefined => (MUNICIPIOS_RJ as Record<string, string>)[codigo]
@@ -78,7 +83,7 @@ const NA_URL: Record<keyof FiltroLicitacoes, string> = {
   situacoes: 'situacao', ufs: 'uf', esferas: 'esfera', favoritos: 'favoritos',
   publicadaDe: 'publicadaDe', publicadaAte: 'publicadaAte', prazoDe: 'prazoDe', prazoAte: 'prazoAte',
   aberturaDe: 'aberturaDe', aberturaAte: 'aberturaAte', numeros: 'numero', plataformas: 'plataforma', execucao: 'execucao',
-  regioes: 'regiao', novasDias: 'novas', naoVistas: 'naoVistas', locais: 'local',
+  regioes: 'regiao', novasDias: 'novas', naoVistas: 'naoVistas', locais: 'local', raioKm: 'raio',
 }
 /** Campos em lista: na URL, vírgulas ou o parâmetro repetido (caixas de marcar do formulário). */
 const LISTAS = new Set<keyof FiltroLicitacoes>(['termos', 'fontes', 'municipios', 'orgaos', 'situacoes', 'ufs', 'esferas', 'numeros', 'plataformas', 'execucao', 'regioes', 'locais'])
@@ -132,6 +137,7 @@ export function lerFiltro(params: Parametros): FiltroLicitacoes {
   if (v('naoVistas') === '1') f.naoVistas = true
   const locais = lista(v('locais')).filter(c => /^\d{7}$/.test(c)).map(Number).filter(n => n >= 1100000 && n <= 5399999)
   if (locais.length) f.locais = [...new Set(locais)]
+  const raio = Number(v('raioKm')); if (Number.isInteger(raio) && raio >= 1 && raio <= 1000) f.raioKm = raio
   for (const campo of ['publicadaDe', 'publicadaAte', 'prazoDe', 'prazoAte', 'aberturaDe', 'aberturaAte'] as const) {
     const d = data(v(campo)); if (d) f[campo] = d
   }
@@ -187,6 +193,7 @@ export function descreverFiltro(f: FiltroLicitacoes): string[] {
   if (f.favoritos) r.push('Somente favoritos')
   if (f.novasDias) r.push(f.novasDias === 1 ? 'Novas nas últimas 24 horas' : `Novas nos últimos ${f.novasDias} dias`)
   if (f.naoVistas) r.push('Ainda não abertas por mim')
+  if (f.raioKm) r.push(`Até ${f.raioKm} km da sede`)
   if (f.locais) r.push('Município no mapa: ' + f.locais.map(c => nomeMunicipioRj(c) ?? `código ${c}`).join(', '))
   if (f.publicadaDe || f.publicadaAte) r.push(`Publicação ${f.publicadaDe ? 'de ' + d(f.publicadaDe) : ''} ${f.publicadaAte ? 'até ' + d(f.publicadaAte) : ''}`.trim())
   if (f.aberturaDe || f.aberturaAte) r.push(`Abertura ${f.aberturaDe ? 'de ' + d(f.aberturaDe) : ''} ${f.aberturaAte ? 'até ' + d(f.aberturaAte) : ''}`.trim())

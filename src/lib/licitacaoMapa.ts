@@ -117,3 +117,42 @@ export function descreverOrigens(m: MunicipioMapa): string[] {
   return (Object.keys(ORIGENS) as (keyof typeof ORIGENS)[]).filter(o => m[o] > 0)
     .map(o => `${m[o].toLocaleString('pt-BR')} · ${noMeio(ORIGENS[o])}`)
 }
+
+/** Distância em linha reta (haversine, Terra com 6.371 km), em km com uma casa; a mesma conta da 0050.
+ *  Pontos em [longitude, latitude]. */
+export function distanciaKm([lon1, lat1]: readonly number[], [lon2, lat2]: readonly number[]): number {
+  const r = (g: number) => (g * Math.PI) / 180
+  const a = Math.sin(r(lat2 - lat1) / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(r(lon2 - lon1) / 2) ** 2
+  return Math.round(2 * 6371 * Math.asin(Math.sqrt(a)) * 10) / 10
+}
+
+// 2.073, 2.077 · Sede da empresa (licitacao_sede, 0050) e distância até cada município.
+export interface SedeMapa {
+  endereco: string
+  codigoIbge: number
+  latitude: number
+  longitude: number
+  origem: 'municipio' | 'informada'
+  fonte: string | null
+  alteradaEm: string
+}
+export const ORIGENS_SEDE: Record<SedeMapa['origem'], string> = {
+  municipio: 'centro do município (IBGE)',
+  informada: 'coordenadas informadas pela Tyron',
+}
+/** Como a distância é medida: dita junto de todo número de distância. */
+export const COMO_MEDE_DISTANCIA = 'Distância em linha reta da sede até o centro do município da oportunidade (centroide do IBGE), não pela estrada.'
+
+interface Projecao { oeste: number; norte: number; cosLat: number; escala: number }
+/** [longitude, latitude] para a posição na malha (a mesma conta de scripts/gerar-malha-rj.mjs). */
+export function projetar([lon, lat]: readonly number[], p: Projecao): [number, number] {
+  return [(lon - p.oeste) * p.cosLat * p.escala, (p.norte - lat) * p.escala]
+}
+/** Raio em km na escala da malha (1 grau de latitude = 2π·6.371/360 km). */
+export function kmNaMalha(km: number, p: Projecao): number {
+  return (km / ((2 * Math.PI * 6371) / 360)) * p.escala
+}
+/** "12 km", "8,4 km", "0 km": uma casa só abaixo de 10 km. */
+export function formatarKm(km: number): string {
+  return `${(km < 10 ? Math.round(km * 10) / 10 : Math.round(km)).toLocaleString('pt-BR')} km`
+}
