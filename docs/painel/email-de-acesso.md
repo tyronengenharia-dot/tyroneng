@@ -11,6 +11,12 @@ Siga os passos abaixo uma vez, na ordem. Nada disso exige mudança de código.
 
 ---
 
+## 0. Cadastro público continua desligado (de propósito)
+
+Em **Authentication** → **Sign In / Providers**, "Allow new users to sign up" fica **desligado**. Assim ninguém cria conta sozinho. A conta do cliente é criada pelo próprio sistema no primeiro pedido de código, e só para e-mail cadastrado numa obra com o painel ligado. Para isso o servidor precisa da variável `SUPABASE_SERVICE_ROLE_KEY`, que já existe no Worker. Para testar no computador, ela também precisa estar no `.env.local`.
+
+Sem SMTP próprio (passo 2), o Supabase só entrega e-mails para quem é membro da equipe do projeto no painel do Supabase. Qualquer outro endereço recebe erro, e a tela mostra "Não conseguimos enviar o código agora".
+
 ## 1. Verificar o domínio no Resend
 
 Sem domínio verificado, o Resend só entrega para o dono da conta. Os clientes não receberiam nada.
@@ -102,5 +108,7 @@ Cloudflare → Workers → `tyron` → **Settings** → **Variables and Secrets*
 6. Abra o link do convite numa janela anônima → digite o e-mail → **Receber código**.
 7. Confira: o código chega, a entrada funciona pelo código **e** pelo botão, e a obra aparece com os dados certos.
 8. Teste uma decisão: crie uma na aba, aprove pelo celular e veja o registro "quem e quando" voltar para a aba.
+
+Se a tela disser "Não conseguimos enviar o código agora": nos logs do Worker (Cloudflare → Workers → `tyron` → Logs) procure `[painel]`. A linha mostra o motivo exato, como chave de serviço ausente, SMTP ou limite de envio.
 
 Se o código não chegar: Supabase → **Authentication** → **Logs** mostra o erro do SMTP. As causas mais comuns são o domínio ainda não verificado e a senha (API key) errada.

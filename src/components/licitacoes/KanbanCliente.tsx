@@ -75,7 +75,7 @@ export function KanbanCliente({ cartoes: iniciais, totais, filtro, podeMover }: 
     if (erro) {
       setCartoes(antes)
       setAviso({ texto: mensagemErroMover(erro), erro: true })
-      if (erro.code === '40001') router.refresh()
+      if (erro.code === 'PT409' || erro.code === '40001') router.refresh()
       return
     }
     setAviso({ texto: `"${c.titulo.slice(0, 80)}" foi para ${rotuloEtapa(para)}.`, erro: false })

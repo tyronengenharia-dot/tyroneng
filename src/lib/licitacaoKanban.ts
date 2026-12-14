@@ -109,7 +109,7 @@ export function linkKanban(filtro: FiltroLicitacoes): string {
 /** Mensagem do banco para quem move: conflito (outra pessoa moveu), motivo, acesso. */
 export function mensagemErroMover(erro: { code?: string; message?: string } | null | undefined): string {
   if (!erro) return ''
-  if (erro.code === '40001') {
+  if (erro.code === 'PT409' || erro.code === '40001') {
     const etapa = /"([a-z_]+)"/.exec(erro.message ?? '')?.[1]
     return `Outra pessoa já moveu esta licitação${etapa ? ` para "${rotuloEtapa(etapa)}"` : ''}. O quadro foi atualizado.`
   }

@@ -44,8 +44,11 @@ async function montar(tipoStatus) {
 
 for (const tipo of ['texto', 'enum']) {
   const db = await montar(tipo)
-  const subir = () => db.exec(migracao(repo, '0051_licitacao_etapas_kanban.sql'))
+  // Como na produção: 0051 e depois 0052 (conflito com PT409, que o PostgREST não repete; 40001 ele repetia sem parar).
+  const subir = async () => { await db.exec(migracao(repo, '0051_licitacao_etapas_kanban.sql')); await db.exec(migracao(repo, '0052_licitacao_mover_conflito.sql')) }
   await subir(); await subir()
+  const corpo = (await db.query(`select prosrc from pg_proc where proname = 'licitacao_mover'`)).rows[0].prosrc
+  assert.ok(!corpo.includes('40001') && (corpo.match(/'PT409'/g) ?? []).length === 2)
   const linha = id => db.query('select etapa, etapa_desde, status::text status, resultado_em from public.licitacoes where id = $1', [id]).then(r => r.rows[0])
   const [B1, B2, B3] = ['b1', 'b2', 'b3'].map(s => `00000000-0000-0000-0000-0000000000${s}`)
   assert.deepEqual([(await linha(B1)).etapa, (await linha(B2)).etapa, (await linha(B3)).etapa], ['documentacao', 'vencida', 'em_analise'])
@@ -74,7 +77,7 @@ for (const tipo of ['texto', 'enum']) {
   console.log(`[${tipo}] mover: status antigo acompanha a etapa, data do resultado ao vencer e limpa ao voltar; histórico com de, para e autor`)
 
   // Concorrência: a tela mostrava outra etapa.
-  await assert.rejects(mover(FUNCIONARIO, B3, 'em_disputa', 'perdida'), e => e.code === '40001' && /"em_recurso"/.test(e.message))
+  await assert.rejects(mover(FUNCIONARIO, B3, 'em_disputa', 'perdida'), e => e.code === 'PT409' && /"em_recurso"/.test(e.message))
   assert.equal((await linha(B3)).etapa, 'em_recurso'); assert.equal((await movs(B3)).length, 4)
   await assert.rejects(mover(ADMIN, B3, 'em_recurso', 'descartada'), e => e.code === '22023' && /motivo/.test(e.message))
   await assert.rejects(mover(ADMIN, B3, 'em_recurso', 'descartada', '  ab '), e => e.code === '22023')
@@ -152,7 +155,7 @@ assert.deepEqual(K.acaoDeMover({ ...op, etapa: 'favoritada' }, 'nova'), { tipo: 
 assert.deepEqual(K.acaoDeMover(op, 'orcamento'), { tipo: 'levar', chave: 'c', para: 'orcamento' })
 assert.deepEqual(K.acaoDeMover(reg, 'descartada'), { tipo: 'mover', id: 'i', de: 'em_analise', para: 'descartada', pedeMotivo: true })
 assert.deepEqual(K.acaoDeMover(reg, 'em_analise'), { tipo: 'nada' })
-assert.equal(K.mensagemErroMover({ code: '40001', message: 'Outra pessoa já moveu esta licitação para "em_disputa".' }),
+assert.equal(K.mensagemErroMover({ code: 'PT409', message: 'Outra pessoa já moveu esta licitação para "em_disputa".' }),
   'Outra pessoa já moveu esta licitação para "Em disputa". O quadro foi atualizado.')
 assert.equal(K.mensagemErroMover({ code: 'PGRST202' }), 'Falta aplicar a migração 0051 no banco para mover entre etapas.')
 assert.equal(K.mensagemErroMover({ code: '22023', message: 'Diga o motivo do descarte.' }), 'Diga o motivo do descarte.')

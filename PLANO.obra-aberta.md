@@ -392,3 +392,10 @@ Conforme seção 13 do brief (admin + portfólio, depois).
 - **Testes:** PGlite com o esquema real dos dois documentos: **55/55 OK** (inclui: só com a 0048, `painel_obra` falha com 42703; com a 0051, funciona; down e up). `tsc`, ESLint e build OK. No sistema local contra o banco real: a aba agora pede a 0051; "Docs & Contratos" abre sem erro.
 - **Pendente:** Rodrigo aplicar a 0051. Próximo ID continua **4.07**.
 
+### 14/12/2026 — Fase 4 (correção: primeiro acesso do cliente)
+- **Sintoma (Rodrigo):** e-mail de teste cadastrado numa obra, tela "Não conseguimos enviar o código agora".
+- **Causa:** reproduzido com a mesma chamada ao Supabase Auth: `422 signup_disabled` ("Signups not allowed for this instance"). O projeto tem o cadastro público desligado, e o primeiro pedido de código precisava criar o usuário. `painel_email_autorizado` respondeu `true`, então a 0048 e a 0051 estavam certas.
+- **Decisão:** manter o cadastro público desligado. Ligar deixaria qualquer pessoa criar conta. A conta do cliente passa a ser criada pelo servidor (`src/lib/painel/contaCliente.ts`, chave de serviço) só depois de o e-mail ser autorizado; depois o envio é repetido com `shouldCreateUser: false`. Trava extra: se o banco criar o perfil da conta nova com papel de equipe, a conta é desfeita. Conferido: o `/admin` trata usuário sem perfil como "viewer" e o barra.
+- **Testes:** `tsc`, ESLint e build OK. Não testado de ponta a ponta: o `.env.local` não tem `SUPABASE_SERVICE_ROLE_KEY`; o teste real é no Worker, que tem a chave. Guia atualizado (passo 0 e diagnóstico pelos logs do Worker).
+- **Pendente:** publicar no Worker e repetir o pedido de código. Se o e-mail de teste não for membro da equipe no Supabase, o envio só funciona depois do SMTP próprio (passo 2 do guia). Próximo ID: **4.07**.
+
