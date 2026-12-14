@@ -17,6 +17,8 @@ export interface LinhaLicitacao {
   valor_proposta?: number | string | null
   valor_contratado?: number | string | null
   resultado_em?: string | null
+  /** Migração 0051: etapa do Kanban. Descartada tem status "perdeu", mas não foi disputada. */
+  etapa?: string | null
 }
 export interface LinhaChecklist { licitacao_id: string; status: string }
 
@@ -55,6 +57,8 @@ export interface ResumoPainel {
   valorPropostas: number
   propostasSemValor: number
   perdidas: number
+  /** Descartadas no Kanban (0051): não entram em perdidas nem na taxa de êxito. */
+  descartadas: number
   taxaExito: number | null
   semana: Compromisso[]
   urgencias: Urgencia[]
@@ -73,7 +77,9 @@ export const hojeBrasilia = (agora = new Date()) =>
 
 export function resumirLicitacoes(linhas: LinhaLicitacao[], checklist: LinhaChecklist[], hoje: string): ResumoPainel {
   const porStatus = { analise: 0, preparacao: 0, enviada: 0, ganhou: 0, perdeu: 0 } as Record<StatusLicitacao, number>
-  for (const l of linhas) if (l.status in porStatus) porStatus[l.status as StatusLicitacao]++
+  // Descartada (0051) fica com status "perdeu", mas não houve proposta: fora de perdidas, propostas e êxito.
+  const descartada = (l: LinhaLicitacao) => l.etapa === 'descartada'
+  for (const l of linhas) if (l.status in porStatus && !descartada(l)) porStatus[l.status as StatusLicitacao]++
   const andamento = linhas.filter(l => EM_ANDAMENTO.includes(l.status))
   const ganhas = linhas.filter(l => l.status === 'ganhou')
   const pendencias = new Map<string, number>()
@@ -108,7 +114,7 @@ export function resumirLicitacoes(linhas: LinhaLicitacao[], checklist: LinhaChec
   const decididas = porStatus.ganhou + porStatus.perdeu
   const comContrato = ganhas.filter(l => informado(l.valor_contratado))
   const semContrato = ganhas.filter(l => !informado(l.valor_contratado))
-  const apresentadas = linhas.filter(l => ['enviada', 'ganhou', 'perdeu'].includes(l.status))
+  const apresentadas = linhas.filter(l => ['enviada', 'ganhou', 'perdeu'].includes(l.status) && !descartada(l))
   return {
     total: linhas.length,
     porStatus,
@@ -122,6 +128,7 @@ export function resumirLicitacoes(linhas: LinhaLicitacao[], checklist: LinhaChec
     valorPropostas: apresentadas.filter(l => informado(l.valor_proposta)).reduce((s, l) => s + Number(l.valor_proposta), 0),
     propostasSemValor: apresentadas.filter(l => !informado(l.valor_proposta)).length,
     perdidas: porStatus.perdeu,
+    descartadas: linhas.filter(descartada).length,
     taxaExito: decididas ? porStatus.ganhou / decididas : null,
     semana: compromissos.filter(c => c.dias >= 0 && c.dias <= 7)
       .sort((a, b) => a.data.localeCompare(b.data) || (a.hora ?? '').localeCompare(b.hora ?? '')),

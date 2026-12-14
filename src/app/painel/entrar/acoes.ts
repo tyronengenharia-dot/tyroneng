@@ -3,6 +3,7 @@
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createSupabaseServer } from '@/lib/supabaseServer'
+import { garantirContaCliente } from '@/lib/painel/contaCliente'
 
 // Entrada do cliente no painel (sem senha). 1) e-mail → código de 6 dígitos (e
 // link) enviado pelo Supabase, só se o e-mail tiver acesso a alguma obra com o
@@ -45,15 +46,24 @@ export async function pedirCodigo(_: EstadoEntrada, form: FormData): Promise<Est
 
   if (autorizado) {
     const next = destinoSeguro(form.get('next'))
-    const { error: erroEnvio } = await db.auth.signInWithOtp({
-      email,
-      options: {
-        shouldCreateUser: true,
-        emailRedirectTo: `${await origem()}/painel/auth/confirmar?next=${encodeURIComponent(next)}`,
-      },
-    })
+    const enviar = async () =>
+      db.auth.signInWithOtp({
+        email,
+        options: {
+          // O cadastro público do Supabase fica desligado; a conta é criada abaixo.
+          shouldCreateUser: false,
+          emailRedirectTo: `${await origem()}/painel/auth/confirmar?next=${encodeURIComponent(next)}`,
+        },
+      })
+    let { error: erroEnvio } = await enviar()
+    // Primeiro acesso: ainda não há conta. Cria (só para e-mail autorizado) e tenta de novo.
+    if (erroEnvio && ['otp_disabled', 'signup_disabled', 'user_not_found'].includes(erroEnvio.code ?? '')) {
+      const conta = await garantirContaCliente(email)
+      if (conta.ok) ({ error: erroEnvio } = await enviar())
+      else console.error('[painel] conta do cliente', conta.motivo)
+    }
     if (erroEnvio) {
-      console.error('[painel] signInWithOtp', erroEnvio.status, erroEnvio.message)
+      console.error('[painel] signInWithOtp', erroEnvio.status, erroEnvio.code, erroEnvio.message)
       return {
         etapa: 'email',
         email,

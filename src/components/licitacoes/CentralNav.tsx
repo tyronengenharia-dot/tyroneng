@@ -6,7 +6,7 @@
 // Grupos: gestão (o que a Tyron disputa), procura (oportunidades e dados) e configuração.
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BarChart3, Briefcase, CalendarDays, DatabaseZap, HardDrive, LayoutDashboard, Map as Mapa, Radar, Tags, type LucideIcon } from 'lucide-react'
+import { BarChart3, Briefcase, CalendarDays, Columns3, DatabaseZap, HardDrive, LayoutDashboard, Map as Mapa, Radar, Tags, type LucideIcon } from 'lucide-react'
 
 export interface ModuloCentral { nome: string; href: string; icone: LucideIcon; tambem?: string[]; exato?: boolean }
 
@@ -15,6 +15,8 @@ export const MODULOS_CENTRAL: ModuloCentral[][] = [
   [
     { nome: 'Painel', href: BASE, icone: LayoutDashboard, exato: true },
     { nome: 'Minhas licitações', href: `${BASE}/minhas`, icone: Briefcase },
+    // 2.069–2.071, 2.038: Minhas licitações nas 14 etapas, com as oportunidades novas da pesquisa.
+    { nome: 'Kanban', href: `${BASE}/monitoramento/kanban`, icone: Columns3 },
   ],
   [
     // 2.037: uma só tela de procura; o catálogo e a revisão de localização pertencem a ela.
@@ -56,11 +58,14 @@ export function CentralNav() {
         {MODULOS_CENTRAL.map((grupo, i) => <div key={i} className={`flex shrink-0 items-center gap-0.5 ${i ? 'ml-1 border-l border-white/10 pl-2' : ''}`}>
           {grupo.map(({ nome, href, icone: Icone }) => {
             const atual = ativo === href
-            return <Link key={href} href={href} aria-current={atual ? 'page' : undefined}
+            // Configuração (último grupo): só o ícone, com o nome na dica e para leitor de tela, salvo na
+            // própria página; assim os dez módulos cabem em 1440 px sem rolar a barra.
+            const soIcone = i === MODULOS_CENTRAL.length - 1 && !atual
+            return <Link key={href} href={href} aria-current={atual ? 'page' : undefined} title={soIcone ? nome : undefined}
               className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 py-3.5 text-sm transition-colors ${atual
                 ? 'border-[#FF5A1F] font-medium text-white'
                 : 'border-transparent text-zinc-400 hover:border-white/20 hover:text-white'}`}>
-              <Icone aria-hidden className="h-4 w-4" />{nome}
+              <Icone aria-hidden className="h-4 w-4" />{soIcone ? <span className="sr-only">{nome}</span> : nome}
             </Link>
           })}
         </div>)}

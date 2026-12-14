@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { CalendarDays, Download, LayoutGrid, Map as Mapa, Rows3, SlidersHorizontal } from 'lucide-react'
+import { CalendarDays, Columns3, Download, LayoutGrid, Map as Mapa, Rows3, SlidersHorizontal } from 'lucide-react'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { SeloEvento, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
@@ -15,6 +15,7 @@ import {
 } from '@/lib/licitacaoOportunidades'
 import { linkCalendario } from '@/lib/licitacaoCalendario'
 import { linkMapa } from '@/lib/licitacaoMapa'
+import { linkKanban } from '@/lib/licitacaoKanban'
 import { MAX_LINHAS_CSV } from '@/lib/licitacaoCsv'
 
 // 2.037 · Uma só tela de procura: tudo o que as três fontes trouxeram, com o filtro comum (2.006)
@@ -399,6 +400,7 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
           {/* 2.038: o calendário com a mesma pesquisa. */}
           <Link className={`${botao} ${inativo}`} href={linkCalendario(filtro)}><CalendarDays className="h-3.5 w-3.5" /> Calendário</Link>
           <Link className={`${botao} ${inativo}`} href={linkMapa(filtro)}><Mapa className="h-3.5 w-3.5" /> Mapa</Link>
+          <Link className={`${botao} ${inativo}`} href={linkKanban(filtro)}><Columns3 className="h-3.5 w-3.5" /> Kanban</Link>
           {/* 2.098: mesma lista, filtro e ordem, em planilha. */}
           {total > 0 && <a className={`${botao} ${inativo}`} href={`/api/licitacoes/exportar?${semPagina}`} download
             title={total > MAX_LINHAS_CSV ? `Exporta as primeiras ${MAX_LINHAS_CSV.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}, na ordem da tela` : `Exporta as ${total.toLocaleString('pt-BR')} da lista para planilha`}>

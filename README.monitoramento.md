@@ -30,6 +30,8 @@ Mapa (1.058, 2.074–2.078, migração 0049): `/admin/licitacao/monitoramento/ma
 
 Sede e distância (2.073, 2.077, migração 0050): `licitacao_sede` guarda o endereço e a posição da sede com a origem (centro do município do IBGE ou coordenadas informadas, com a fonte); só o admin altera, pelo cartão "Sede da empresa" do Mapa. A chave `raioKm` do filtro (`?raio=`) mantém as oportunidades cujo município (regra de `licitacao_locais`) tem o centro até N km da sede, em linha reta (`licitacao_distancia_km`, haversine; a mesma conta está em `distanciaKm` para a tela). Os centros dos municípios vêm da mesma API do IBGE que a malha.
 
+Kanban (2.069–2.071, 2.038, migração 0051): `/admin/licitacao/monitoramento/kanban` mostra Minhas licitações nas 14 etapas de `licitacoes.etapa` (mais vencida, perdida e descartada) e, em "Nova oportunidade" e "Favoritada", as oportunidades da pesquisa ainda não levadas. O status antigo é derivado da etapa por gatilho (`licitacao_status_da_etapa`); mudar só o status move a etapa para a primeira da mesma situação. `licitacao_mover(id, de, para, motivo)` confere a etapa que a tela mostrava (erro 40001 se outra pessoa moveu) e exige motivo para descartar; cada mudança fica em `licitacao_movimentacoes`. As etapas e as regras da tela ficam em `src/lib/licitacaoKanban.ts`.
+
 ## Ativação
 
 1. Aplique as migrações de `supabase/migrations` em ordem no Supabase do projeto, pelo SQL Editor e com o arquivo inteiro. Cada uma tem um `.down.sql` de reversão quando aplicável.
