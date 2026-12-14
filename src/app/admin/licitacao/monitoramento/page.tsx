@@ -1,19 +1,20 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { CalendarDays, LayoutGrid, Rows3, SlidersHorizontal } from 'lucide-react'
+import { CalendarDays, Download, LayoutGrid, Rows3, SlidersHorizontal } from 'lucide-react'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { SeloEvento, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
-import { BotaoFavorito, FavoritosDoNavegador, LembrarConsulta } from '@/components/licitacoes/OportunidadesCliente'
+import { BotaoFavorito, FavoritosDoNavegador, LembrarConsulta, PesquisasSalvas } from '@/components/licitacoes/OportunidadesCliente'
 import {
   ESFERAS, FONTES, NOMES_ESFERAS, OPCOES_NOVAS, REGIOES, SITUACOES, TERMOS_ENGENHARIA, descreverFiltro, filtroParaBanco, lerFiltro,
   linkComFiltro, type FiltroLicitacoes,
 } from '@/lib/licitacaoFiltros'
 import {
-  COLUNAS, CONTEXTO_OPORTUNIDADES, FILTRO_INICIAL, ORDENS, ROTA_OPORTUNIDADES, consultaInicial, diasAte, lerVista,
+  COLUNAS, CONTEXTO_OPORTUNIDADES, CONTEXTO_PESQUISAS, FILTRO_INICIAL, lerPesquisas, ORDENS, ROTA_OPORTUNIDADES, consultaInicial, diasAte, lerVista,
   linkOportunidades, paginaOportunidade, paramsOportunidades, rotuloPrazo, temVazio, type Coluna, type Vista,
 } from '@/lib/licitacaoOportunidades'
 import { linkCalendario } from '@/lib/licitacaoCalendario'
+import { MAX_LINHAS_CSV } from '@/lib/licitacaoCsv'
 
 // 2.037 · Uma só tela de procura: tudo o que as três fontes trouxeram, com o filtro comum (2.006)
 // aplicado no banco, em cards ou tabela (2.035). Substitui "Oportunidades abertas" e "Catálogo".
@@ -205,7 +206,7 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
   const agora = momento.getTime()
   const daqui7 = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(agora + 7 * 86_400_000)
   const p_filtro = filtroParaBanco(filtro)
-  const [lista, vencendo, situacao, eventos] = await Promise.all([
+  const [lista, vencendo, situacao, eventos, pesquisas] = await Promise.all([
     db.rpc('licitacao_oportunidades_filtradas', { p_filtro }, { count: 'exact' }).select(COLUNAS_LIDAS)
       .order(ordem.coluna, { ascending: ordem.crescente, nullsFirst: false }).order('chave')
       .range((vista.pagina - 1) * tamanho, vista.pagina * tamanho - 1),
@@ -214,6 +215,8 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
     db.from('licitacao_coletas_situacao').select(COLUNAS_SITUACAO),
     // 1.039: alteração mais recente de cada certame (30 dias), para o selo do cartão.
     db.rpc('licitacao_eventos_recentes', { p_filtro, p_dias: 30, p_limite: 500 }),
+    // 2.051: pesquisas salvas de quem consulta.
+    db.from('licitacao_preferencias').select('valor').eq('contexto', CONTEXTO_PESQUISAS).maybeSingle(),
   ])
   if (lista.error) console.error('Falha ao consultar as oportunidades', lista.error)
   const itens = (lista.data ?? []) as unknown as Oportunidade[]
@@ -353,6 +356,7 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
       </div>
     </form>
 
+    <PesquisasSalvas iniciais={lerPesquisas(pesquisas.data?.valor)} consulta={semPagina} />
     <FavoritosDoNavegador />
     <AvisoColetas situacoes={(situacao.data ?? []) as unknown as SituacaoColeta[]} fontes={filtro.fontes ?? [...FONTES]} />
 
@@ -385,6 +389,10 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
             <Rows3 className="h-3.5 w-3.5" /> Tabela</Link>
           {/* 2.038: o calendário com a mesma pesquisa. */}
           <Link className={`${botao} ${inativo}`} href={linkCalendario(filtro)}><CalendarDays className="h-3.5 w-3.5" /> Calendário</Link>
+          {/* 2.098: mesma lista, filtro e ordem, em planilha. */}
+          {total > 0 && <a className={`${botao} ${inativo}`} href={`/api/licitacoes/exportar?${semPagina}`} download
+            title={total > MAX_LINHAS_CSV ? `Exporta as primeiras ${MAX_LINHAS_CSV.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}, na ordem da tela` : `Exporta as ${total.toLocaleString('pt-BR')} da lista para planilha`}>
+            <Download className="h-3.5 w-3.5" /> CSV{total > MAX_LINHAS_CSV ? ` (${MAX_LINHAS_CSV.toLocaleString('pt-BR')} primeiras)` : ''}</a>}
         </div>
       </div>
 

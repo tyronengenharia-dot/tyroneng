@@ -151,3 +151,52 @@ export function compararVersoes(antes: Record<string, unknown>, depois: Record<s
     novos: rotulos(chaves.filter(k => vazio(antes[k]) && !vazio(depois[k]))),
   }
 }
+
+// ── 2.051 · Pesquisas salvas com nome, por pessoa (preferência `pesquisas`, tabela da 0034) ─────────
+export const CONTEXTO_PESQUISAS = 'pesquisas'
+export const MAX_PESQUISAS = 20
+/** A preferência aceita até 16 KB; folga para o restante do objeto. */
+const MAX_BYTES_PESQUISAS = 15000
+export interface PesquisaSalva { nome: string; consulta: string; criada: string }
+
+/** Consulta revalidada pelo filtro comum e sem página, como a tela gravaria. */
+export function canonizarConsulta(consulta: string): string {
+  const params = new URLSearchParams(consulta.slice(0, 4000))
+  const filtro = lerFiltro(params)
+  return paramsOportunidades(filtro, { ...lerVista(params, filtro), pagina: 1 }).toString()
+}
+
+const limparNome = (nome: string) => nome.replace(/\s+/g, ' ').trim().slice(0, 60)
+const mesmoNome = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0
+
+/** Lista guardada, revalidada: ignora itens malformados, repetidos ou além do limite. */
+export function lerPesquisas(valor: unknown): PesquisaSalva[] {
+  const lista = (valor as { lista?: unknown } | null)?.lista
+  if (!Array.isArray(lista)) return []
+  const r: PesquisaSalva[] = []
+  for (const item of lista) {
+    const p = item as Partial<PesquisaSalva>
+    if (typeof p?.nome !== 'string' || typeof p.consulta !== 'string') continue
+    const nome = limparNome(p.nome)
+    if (!nome || r.some(x => mesmoNome(x.nome, nome))) continue
+    r.push({ nome, consulta: canonizarConsulta(p.consulta), criada: typeof p.criada === 'string' ? p.criada : '' })
+    if (r.length === MAX_PESQUISAS) break
+  }
+  return r
+}
+
+/** Guarda no topo. Mesmo nome substitui; a mesma consulta com outro nome é renomeada. */
+export function guardarPesquisa(lista: PesquisaSalva[], nome: string, consulta: string, agora: Date):
+  { lista: PesquisaSalva[] } | { erro: string } {
+  const limpo = limparNome(nome)
+  if (!limpo) return { erro: 'Dê um nome à pesquisa.' }
+  const canonica = canonizarConsulta(consulta)
+  const resto = lista.filter(p => !mesmoNome(p.nome, limpo) && p.consulta !== canonica)
+  if (resto.length >= MAX_PESQUISAS) return { erro: `Limite de ${MAX_PESQUISAS} pesquisas salvas; apague alguma antes.` }
+  const nova = [{ nome: limpo, consulta: canonica, criada: agora.toISOString() }, ...resto]
+  if (new TextEncoder().encode(JSON.stringify({ lista: nova })).length > MAX_BYTES_PESQUISAS)
+    return { erro: 'As pesquisas salvas chegaram ao limite de espaço; apague alguma antes.' }
+  return { lista: nova }
+}
+
+export const removerPesquisa = (lista: PesquisaSalva[], nome: string) => lista.filter(p => !mesmoNome(p.nome, nome))
