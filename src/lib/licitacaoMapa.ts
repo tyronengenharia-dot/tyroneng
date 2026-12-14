@@ -109,8 +109,11 @@ export function formatarMedida(medida: MedidaMapa, valor: number): string {
   return medida === 'valor' ? reaisMapa(valor) : valor.toLocaleString('pt-BR')
 }
 
+/** Só a primeira letra em minúscula, para usar o rótulo no meio da frase sem estragar siglas (TCE-RJ). */
+export const noMeio = (rotulo: string) => rotulo.charAt(0).toLowerCase() + rotulo.slice(1)
+
 /** Frase de precisão do município (2.074): quantas por cada regra, da mais precisa para a menos. */
 export function descreverOrigens(m: MunicipioMapa): string[] {
   return (Object.keys(ORIGENS) as (keyof typeof ORIGENS)[]).filter(o => m[o] > 0)
-    .map(o => `${m[o].toLocaleString('pt-BR')} · ${ORIGENS[o].toLowerCase()}`)
+    .map(o => `${m[o].toLocaleString('pt-BR')} · ${noMeio(ORIGENS[o])}`)
 }

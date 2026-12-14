@@ -11,7 +11,7 @@ import { linkComFiltro, type FiltroLicitacoes } from '@/lib/licitacaoFiltros'
 import { linkOportunidades } from '@/lib/licitacaoOportunidades'
 import {
   COR_BOLHA, COR_SEM_REGISTRO, MEDIDAS_MAPA, ORIGENS, RAMPA_MAPA, VISTAS_MAPA, descreverOrigens, faixa, formatarMedida, limitesFaixas,
-  linkMapa, medir, raio, reaisMapa, type DadosMapa, type MedidaMapa, type MunicipioMapa, type VistaMapa,
+  linkMapa, medir, noMeio, raio, reaisMapa, type DadosMapa, type MedidaMapa, type MunicipioMapa, type VistaMapa,
 } from '@/lib/licitacaoMapa'
 
 interface Contorno { codigo: number; nome: string; d: string; centro: [number, number]; origem: string }
@@ -220,6 +220,6 @@ function Detalhe({ codigo, nome, m, filtro, fechar }: { codigo: number; nome: st
           Prazos deste município no calendário</Link>
       </div>
     </>}
-    <p className="text-xs text-zinc-500">A posição é a do município, não a da obra. {ORIGENS.execucao} vale primeiro; sem ela, {ORIGENS.unidade.toLowerCase()}; sem ela, {ORIGENS.ente.toLowerCase()}.</p>
+    <p className="text-xs text-zinc-500">A posição é a do município, não a da obra. {ORIGENS.execucao} vale primeiro; sem ela, {noMeio(ORIGENS.unidade)}; sem ela, {noMeio(ORIGENS.ente)}.</p>
   </div>
 }

@@ -52,12 +52,12 @@ export function CentralNav() {
   return <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0f0f0f]">
     <div className="flex items-center gap-4 px-4 sm:px-6">
       <span className="hidden shrink-0 text-sm font-semibold tracking-tight text-white 2xl:block">Central de Licitações</span>
-      <nav aria-label="Central de Licitações" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
-        {MODULOS_CENTRAL.map((grupo, i) => <div key={i} className={`flex shrink-0 items-center gap-1 ${i ? 'ml-1 border-l border-white/10 pl-2' : ''}`}>
+      <nav aria-label="Central de Licitações" className="flex w-0 min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+        {MODULOS_CENTRAL.map((grupo, i) => <div key={i} className={`flex shrink-0 items-center gap-0.5 ${i ? 'ml-1 border-l border-white/10 pl-2' : ''}`}>
           {grupo.map(({ nome, href, icone: Icone }) => {
             const atual = ativo === href
             return <Link key={href} href={href} aria-current={atual ? 'page' : undefined}
-              className={`flex items-center gap-2 whitespace-nowrap border-b-2 px-2.5 py-3.5 text-sm transition-colors ${atual
+              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 py-3.5 text-sm transition-colors ${atual
                 ? 'border-[#FF5A1F] font-medium text-white'
                 : 'border-transparent text-zinc-400 hover:border-white/20 hover:text-white'}`}>
               <Icone aria-hidden className="h-4 w-4" />{nome}
