@@ -1,12 +1,12 @@
-// Teste das migrations 0048 e 0051 (Obra Aberta: painel do cliente) num Postgres embutido,
+// Teste das migrations 0048, 0051 e 0054 (Obra Aberta: painel do cliente) num Postgres embutido,
 // com esquema simulado das tabelas da obra. Não toca no banco real.
 // Rodar na raiz do projeto:
 //   npm i --no-save @electric-sql/pglite@0.3
-//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql supabase/migrations/0051_obra_aberta_documentos.sql supabase/migrations/0051_obra_aberta_documentos.down.sql
+//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql supabase/migrations/0051_obra_aberta_documentos.sql supabase/migrations/0051_obra_aberta_documentos.down.sql supabase/migrations/0054_obra_fotos.sql supabase/migrations/0054_obra_fotos.down.sql
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 
-const [, , up, down, up51, down51] = process.argv
+const [, , up, down, up51, down51, up54, down54] = process.argv
 const db = new PGlite()
 let falhas = 0
 const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FALHA'} ${msg}`); if (!cond) falhas++ }
@@ -34,6 +34,14 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema auth to anon, authenticated, service_role;
 grant execute on all functions in schema auth to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
+
+-- Storage do Supabase, só o necessário para as policies da 0054
+create schema storage;
+create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, metadata jsonb, created_at timestamptz default now(), owner uuid);
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated, service_role;
+grant select, insert, update, delete on storage.objects to authenticated;
 
 create table profiles (id uuid primary key, role text default 'viewer');
 create table obras (id uuid primary key, name text, client text, location text, budget numeric, status text, start_date date, end_date date, description text, contrato jsonb default '{}', custo_real_espelho jsonb);
@@ -108,6 +116,8 @@ const sqlUp = readFileSync(up, 'utf8')
 const sqlDown = readFileSync(down, 'utf8')
 const sqlUp51 = readFileSync(up51, 'utf8')
 const sqlDown51 = readFileSync(down51, 'utf8')
+const sqlUp54 = readFileSync(up54, 'utf8')
+const sqlDown54 = readFileSync(down54, 'utf8')
 await db.exec(sqlUp)
 ok(true, 'migration 0048 aplicada')
 await db.exec(sqlUp)
@@ -117,6 +127,9 @@ ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('
 await db.exec(sqlUp51)
 await db.exec(sqlUp51)
 ok(true, 'migration 0051 aplicada duas vezes (idempotente)')
+await db.exec(sqlUp54)
+await db.exec(sqlUp54)
+ok((await q(`select public from storage.buckets where id='obra-fotos'`))[0]?.public === false, 'migration 0054 aplicada duas vezes; bucket obra-fotos privado')
 ok((await q(`select table_name from information_schema.columns where table_schema='public' and column_name='visivel_cliente' and table_name like 'documentos%'`)).map(r => r.table_name).join() === 'documentos_obras', '0051: visibilidade só em documentos_obras')
 
 // 1.5.02b
@@ -193,13 +206,52 @@ ok((await como('authenticated', staff, () => erro(db.query(`update obra_decisoes
 const p2 = (await como('authenticated', cliente, () => q(`select painel_obra('${OBRA}') r`)))[0].r
 ok(p2.decisoes.length === 1 && p2.decisoes[0].aditivo_numero === 2, 'cancelada some do painel; aditivo ligado aparece')
 
+// Fotos no bucket privado (0054)
+{
+  const [d12, d13] = (await q(`select id from diarios_obra where obra_id='${OBRA}' order by numero`)).map(r => r.id)
+  const f = (dia, nome) => `${OBRA}/${dia}/${nome}`
+  await como('authenticated', staff, () => db.query(`insert into storage.objects (bucket_id, name, metadata, created_at) values
+    ('obra-fotos', '${f(d12, 'a.jpg')}', '{"size":300000}', now() - interval '2 hours'),
+    ('obra-fotos', '${f(d12, 'a-p.jpg')}', '{"size":40000}', now() - interval '2 hours'),
+    ('obra-fotos', '${f(d13, 'b.jpg')}', '{"size":200000}', now() - interval '2 hours'),
+    ('obra-fotos', '${f(d12, 'solta.jpg')}', '{"size":100000}', now() - interval '2 hours'),
+    ('obra-fotos', '${f(d12, 'enviando.jpg')}', '{"size":50000}', now()),
+    ('obra-fotos', '${OBRA2}/x/c.jpg', '{"size":7}', now() - interval '2 hours')`))
+  ok((await como('authenticated', cliente, () => erro(db.query(`insert into storage.objects (bucket_id, name) values ('obra-fotos', '${f(d12, 'z.jpg')}')`)))) === '42501', 'fotos: cliente não envia arquivo')
+  const vistos = (await como('authenticated', cliente, () => q(`select name from storage.objects where bucket_id='obra-fotos' order by name`))).map(r => r.name)
+  ok(vistos.length === 4 && vistos.every(n => n.startsWith(`${OBRA}/${d12}/`)), 'fotos: cliente lê só as do diário liberado da obra dele')
+  ok((await como('authenticated', intruso, () => q(`select name from storage.objects where bucket_id='obra-fotos'`))).length === 0, 'fotos: e-mail sem acesso não lê nada')
+  ok((await como('authenticated', cliente, () => q(`update storage.objects set name = 'x' where bucket_id='obra-fotos' returning name`))).length === 0, 'fotos: cliente não altera arquivo')
+
+  await como('authenticated', staff, () => db.query(`update diarios_obra set fotos = $1 where id = $2`, [JSON.stringify([
+    { url: 'https://x/1.jpg', legenda: 'antiga' },
+    { url: `/api/obra-foto/${f(d12, 'a.jpg')}`, path: f(d12, 'a.jpg'), previa: f(d12, 'a-p.jpg'), legenda: 'nova' },
+    { url: 'forjada', path: `${OBRA2}/x/c.jpg` },
+    { url: 'forjada', path: `${OBRA}/${d13}/b.jpg` },
+    { url: 'forjada', path: `${OBRA}/${d12}/../${d13}/b.jpg` },
+  ]), d12]))
+  const pf = (await como('authenticated', cliente, () => q(`select painel_obra('${OBRA}') r`)))[0].r
+  const fotos = pf.diario[0].fotos
+  ok(fotos.length === 2 && fotos[1].url === `/api/obra-foto/${f(d12, 'a.jpg')}` && fotos[1].previa === `/api/obra-foto/${f(d12, 'a-p.jpg')}`, 'painel_obra: foto do bucket vira /api/obra-foto com prévia')
+  ok(!JSON.stringify(fotos).includes('forjada'), 'painel_obra: caminho de outra obra, de outro diário ou com ".." é descartado')
+
+  const uso = (await como('authenticated', staff, () => q(`select obra_fotos_uso('${OBRA}') r`)))[0].r
+  ok(Number(uso.arquivos) === 5 && Number(uso.bytes) === 690000, 'uso: soma só os arquivos da obra')
+  // b.jpg é citada (na entrada forjada acima), então não é solta; enviando.jpg é da última hora
+  ok(uso.soltas.length === 1 && uso.soltas[0] === f(d12, 'solta.jpg') && Number(uso.soltas_bytes) === 100000, 'uso: soltas = sem diário que cite, fora a última hora')
+  ok((await como('authenticated', cliente, () => erro(db.query(`select obra_fotos_uso('${OBRA}')`)))) === '42501', 'uso: cliente não consulta')
+}
+
 // Painel desligado
 await como('authenticated', staff, () => db.query(`update obra_painel set ativo=false where obra_id='${OBRA}'`))
 ok((await como('authenticated', cliente, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === '42501', 'painel desligado: cliente não abre')
 ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === null, 'painel desligado: equipe ainda vê (prévia)')
 ok((await como('authenticated', staff, () => q(`select painel_minhas_obras() r`)))[0].r.length === 1, 'equipe lista obras com painel configurado')
+ok((await como('authenticated', cliente, () => q(`select name from storage.objects where bucket_id='obra-fotos'`))).length === 0, 'painel desligado: cliente não lê fotos')
 
 // Reverter e reaplicar
+await db.exec(sqlDown54)
+ok((await q(`select count(*)::int n from pg_proc where proname in ('obra_fotos_uso','obra_foto_visivel')`))[0].n === 0, 'down 0054: funções removidas')
 await db.exec(sqlDown51)
 ok((await q(`select count(*)::int n from information_schema.columns where table_name='documentos_obras' and column_name='visivel_cliente'`))[0].n === 0, 'down 0051: coluna sai de documentos_obras')
 await db.exec(sqlDown)
@@ -207,7 +259,8 @@ ok((await q(`select to_regclass('public.obra_decisoes') r`))[0].r === null, 'dow
 ok((await como('authenticated', cliente, () => erro(db.query(`select fechar_aditivo('${OBRA}')`)))) !== '42501', 'down: RPC volta ao original (sem checagem)')
 await db.exec(sqlUp)
 await db.exec(sqlUp51)
-ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === null, 'up 0048 + 0051 de novo depois do down: painel_obra funciona')
+await db.exec(sqlUp54)
+ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === null, 'up 0048 + 0051 + 0054 de novo depois do down: painel_obra funciona')
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo')
 process.exit(falhas ? 1 : 0)

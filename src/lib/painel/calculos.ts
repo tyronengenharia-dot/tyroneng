@@ -77,7 +77,7 @@ export function situacaoEtapa(e: EtapaPainel, hoje: string): SituacaoEtapa {
   return 'futura'
 }
 
-export type StatusGeral = 'no_prazo' | 'atencao' | 'atrasada' | 'concluida' | 'a_iniciar'
+export type StatusGeral = 'no_prazo' | 'atencao' | 'atrasada' | 'concluida' | 'a_iniciar' | 'planejamento'
 
 /** Período da obra: datas do cadastro, ou do cronograma quando faltarem. */
 export function periodoObra(d: DadosPainel) {
@@ -94,9 +94,13 @@ export function resumoObra(d: DadosPainel, hoje = hojeISO()) {
   const { inicio, fim } = periodoObra(d)
   const situacoes = d.etapas.map(e => situacaoEtapa(e, hoje))
 
+  // Sem nenhuma etapa com datas não há como medir prazo: a obra está em planejamento.
+  const semCronograma = !d.etapas.some(e => e.data_inicio && e.data_fim)
+
   let status: StatusGeral
   if (d.etapas.length && situacoes.every(s => s === 'concluida')) status = 'concluida'
   else if (d.obra.status === 'concluida') status = 'concluida'
+  else if (semCronograma) status = 'planejamento'
   else if (inicio && hoje < inicio && avanco === 0) status = 'a_iniciar'
   else if (situacoes.includes('atrasada') || (fim && hoje > fim)) status = 'atrasada'
   else if (previsto - avanco > 10) status = 'atencao'
@@ -116,7 +120,7 @@ export function resumoObra(d: DadosPainel, hoje = hojeISO()) {
   const pendentes = d.decisoes.filter(x => x.status === 'pendente')
   const fotos = d.diario.flatMap(x => x.fotos.map(f => ({ ...f, data: x.data })))
 
-  return { hoje, avanco, previsto, status, inicio, fim, semana, diasParaEntrega, emAndamento, proximas, pendentes, fotos }
+  return { hoje, avanco, previsto, status, semCronograma, inicio, fim, semana, diasParaEntrega, emAndamento, proximas, pendentes, fotos }
 }
 
 export const ROTULO_STATUS: Record<StatusGeral, string> = {
@@ -125,4 +129,5 @@ export const ROTULO_STATUS: Record<StatusGeral, string> = {
   atrasada: 'Atrasada',
   concluida: 'Concluída',
   a_iniciar: 'A iniciar',
+  planejamento: 'Em planejamento',
 }

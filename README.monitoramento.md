@@ -32,6 +32,8 @@ Sede e distância (2.073, 2.077, migração 0050): `licitacao_sede` guarda o end
 
 Kanban (2.069–2.071, 2.038, migração 0051): `/admin/licitacao/monitoramento/kanban` mostra Minhas licitações nas 14 etapas de `licitacoes.etapa` (mais vencida, perdida e descartada) e, em "Nova oportunidade" e "Favoritada", as oportunidades da pesquisa ainda não levadas. O status antigo é derivado da etapa por gatilho (`licitacao_status_da_etapa`); mudar só o status move a etapa para a primeira da mesma situação. `licitacao_mover(id, de, para, motivo)` confere a etapa que a tela mostrava (erro PT409, HTTP 409, se outra pessoa moveu; nunca use 40001 numa função chamada pelo PostgREST, que repete a transação sem parar) e exige motivo para descartar; cada mudança fica em `licitacao_movimentacoes`. As etapas e as regras da tela ficam em `src/lib/licitacaoKanban.ts`.
 
+Histórico e notas (2.066, 2.071, migração 0053): cada licitação de Minhas licitações mostra a linha do tempo das movimentações e das notas ou decisões (`licitacao_notas`; só o autor edita; o autor ou um admin apaga). `licitacao_autores(ids)` devolve o nome de quem escreveu ou moveu, só para a equipe. As regras da tela ficam em `src/lib/licitacaoHistorico.ts`.
+
 ## Ativação
 
 1. Aplique as migrações de `supabase/migrations` em ordem no Supabase do projeto, pelo SQL Editor e com o arquivo inteiro. Cada uma tem um `.down.sql` de reversão quando aplicável.

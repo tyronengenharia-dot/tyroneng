@@ -73,7 +73,7 @@ export default async function Inicio({ params }: Props) {
           <div className="painel-entrar mt-12 grid items-center gap-10 [animation-delay:240ms] md:grid-cols-[auto_1fr] md:gap-16">
             <Anel valor={s.avanco} tamanho={184} />
             <dl className="grid grid-cols-2 gap-x-8 gap-y-8 lg:grid-cols-4">
-              <Numero superficie="escuro" rotulo="Previsto hoje" valor={pct(s.previsto)} detalhe="pelo cronograma" />
+              <Numero superficie="escuro" rotulo="Previsto hoje" valor={s.semCronograma ? '—' : pct(s.previsto)} detalhe={s.semCronograma ? 'cronograma em montagem' : 'pelo cronograma'} />
               <Numero superficie="escuro" rotulo="Início" valor={dataCurta(s.inicio, false)} detalhe={s.inicio?.slice(0, 4)} />
               <Numero
                 superficie="escuro"
@@ -155,7 +155,13 @@ export default async function Inicio({ params }: Props) {
                 ))}
               </ul>
             ) : (
-              <p className="border-y border-concreto py-6 text-aco">Nenhuma etapa em andamento neste momento.</p>
+              <p className="border-y border-concreto py-6 text-aco">
+                {s.semCronograma
+                  ? 'O cronograma está sendo montado. As etapas aparecem aqui assim que tiverem datas.'
+                  : s.status === 'concluida'
+                    ? 'Todas as etapas foram concluídas.'
+                    : 'Nenhuma etapa em andamento neste momento.'}
+              </p>
             )}
           </div>
           <div>
@@ -171,7 +177,9 @@ export default async function Inicio({ params }: Props) {
                 ))}
               </ol>
             ) : (
-              <p className="text-aco">Todas as etapas já começaram.</p>
+              <p className="text-aco">
+                {s.semCronograma ? 'Aguardando o cronograma.' : s.status === 'concluida' ? 'Nada pendente.' : 'Todas as etapas já começaram.'}
+              </p>
             )}
           </div>
         </section>

@@ -18,6 +18,8 @@ import { LicitacaoMetrics } from '@/components/licitacoes/LicitacaoMetrics'
 import { LicitacaoDisputa } from '@/components/licitacoes/LicitacaoDisputa'
 import { ChecklistTable } from '@/components/licitacoes/ChecklistTable'
 import { LicitacaoForm } from '@/components/licitacoes/LicitacaoForm'
+import { HistoricoLicitacao } from '@/components/licitacoes/HistoricoLicitacao'
+import { mensagemErroMover, statusDaEtapa, type Etapa } from '@/lib/licitacaoKanban'
 
 
 export default function LicitacoesPage() {
@@ -28,6 +30,8 @@ export default function LicitacoesPage() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<Licitacao | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
+  // Muda a cada movimentação feita aqui, para o histórico recarregar.
+  const [versaoHistorico, setVersaoHistorico] = useState(0)
 
   const selected = licitacoes.find(l => l.id === selectedId) ?? null
 
@@ -86,6 +90,26 @@ export default function LicitacoesPage() {
     setLicitacoes(prev => prev.map(l => l.id === selectedId
       ? { ...l, status, resultadoEm: decidida ? (l.resultadoEm || hoje) : '' } : l))
     await updateStatus(selectedId, status)
+  }
+
+  // 2.069 · Mesma movimentação do Kanban (licitacao_mover, 0051): confere a etapa que a tela mostrava.
+  async function handleEtapaChange(para: Etapa, motivo: string | null): Promise<string | null> {
+    const lic = licitacoes.find(l => l.id === selectedId)
+    if (!lic) return null
+    const de = lic.etapa ?? null
+    const decidida = statusDaEtapa(para) === 'ganhou' || statusDaEtapa(para) === 'perdeu'
+    const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+    setLicitacoes(prev => prev.map(l => l.id === lic.id ? { ...l, etapa: para, etapaDesde: new Date().toISOString(),
+      status: statusDaEtapa(para), resultadoEm: decidida ? (l.resultadoEm || hoje) : '' } : l))
+    const { error } = await supabase.rpc('licitacao_mover', { p_id: lic.id, p_de: de, p_para: para, p_motivo: motivo })
+    if (error) {
+      // Volta ao que o banco tem (no conflito, a etapa em que outra pessoa deixou).
+      setLicitacoes(prev => prev.map(l => l.id === lic.id ? lic : l))
+      getLicitacoes().then(setLicitacoes).catch(() => {})
+      return mensagemErroMover(error)
+    }
+    setVersaoHistorico(v => v + 1)
+    return null
   }
 
   // ─── checklist ──────────────────────────────────────────────────────────────
@@ -149,6 +173,7 @@ export default function LicitacoesPage() {
             <LicitacaoTopbar
               lic={selected}
               onStatusChange={handleStatusChange}
+              onEtapaChange={handleEtapaChange}
               onEdit={() => { setEditTarget(selected); setModalOpen(true) }}
             />
             <div className="flex-1 overflow-y-auto p-7 space-y-5">
@@ -164,6 +189,7 @@ export default function LicitacoesPage() {
                 onChangeStatus={handleChangeStatus}
                 onDelete={handleDeleteItem}
               />
+              <HistoricoLicitacao licitacaoId={selected.id} meuId={userId} versao={versaoHistorico} />
             </div>
           </>
         ) : (

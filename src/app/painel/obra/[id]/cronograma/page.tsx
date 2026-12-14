@@ -56,7 +56,11 @@ export default async function Cronograma({ params }: Props) {
 
       <dl className="grid grid-cols-2 gap-8 border-y border-concreto py-8 md:grid-cols-4">
         <Numero rotulo="Avanço físico" valor={pct(s.avanco)} />
-        <Numero rotulo="Previsto para hoje" valor={pct(s.previsto)} detalhe={s.avanco >= s.previsto ? 'em dia ou adiantada' : `${pct(s.previsto - s.avanco)} abaixo`} />
+        <Numero
+          rotulo="Previsto para hoje"
+          valor={s.semCronograma ? '—' : pct(s.previsto)}
+          detalhe={s.semCronograma ? 'cronograma em montagem' : s.avanco >= s.previsto ? 'em dia ou adiantada' : `${pct(s.previsto - s.avanco)} abaixo`}
+        />
         <Numero rotulo="Etapas concluídas" valor={`${concluidas} de ${d.etapas.length}`} />
         <Numero rotulo="Entrega prevista" valor={dataCurta(s.fim)} />
       </dl>

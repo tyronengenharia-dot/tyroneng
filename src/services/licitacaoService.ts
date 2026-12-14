@@ -25,6 +25,8 @@ interface LicitacaoRow {
   valor_contratado?: number | string | null
   resultado_em?: string | null
   oportunidade_chave?: string | null
+  etapa?: string | null
+  etapa_desde?: string | null
 }
 
 const numeroOuNulo = (v: number | string | null | undefined) => v === null || v === undefined || v === '' ? null : Number(v)
@@ -60,6 +62,7 @@ function rowToLicitacao(row: LicitacaoRow, checklist: ChecklistItem[] = []): Lic
     valorContratado: numeroOuNulo(row.valor_contratado),
     resultadoEm:     row.resultado_em ?? '',
     oportunidadeChave: row.oportunidade_chave ?? null,
+    ...('etapa' in row ? { etapa: row.etapa ?? null, etapaDesde: row.etapa_desde ?? null } : {}),
     checklist,
   }
 }

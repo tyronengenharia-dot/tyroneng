@@ -53,6 +53,10 @@ export interface Licitacao {
   resultadoEm: string
   /** 2.068 · Oportunidade da procura que originou o cadastro (migração 0044). */
   oportunidadeChave: string | null
+  /** 2.069 · Etapa do Kanban (migração 0051); ausente antes dela. O status acima é derivado dela. */
+  etapa?: string | null
+  /** Desde quando está na etapa atual. */
+  etapaDesde?: string | null
   checklist: ChecklistItem[]
 }
 

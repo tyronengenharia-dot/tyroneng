@@ -126,7 +126,7 @@ export function Anel({ valor, tamanho = 168, rotulo = 'Avanço físico' }: { val
 }
 
 export function ChipStatus({ status, superficie = 'claro' }: { status: StatusGeral; superficie?: 'claro' | 'escuro' }) {
-  const mapa = { no_prazo: 'no_prazo', concluida: 'no_prazo', a_iniciar: 'atencao', atencao: 'atencao', atrasada: 'atrasada' } as const
+  const mapa = { no_prazo: 'no_prazo', concluida: 'no_prazo', a_iniciar: 'atencao', planejamento: 'atencao', atencao: 'atencao', atrasada: 'atrasada' } as const
   return (
     <StatusChip status={mapa[status]} superficie={superficie}>
       {ROTULO_STATUS[status]}
