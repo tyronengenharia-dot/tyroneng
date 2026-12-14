@@ -93,7 +93,7 @@ function Chave({ ligada, onClick, rotulo, disabled }: { ligada: boolean; onClick
 
 export function ObraAbertaTab({ obra_id }: Props) {
   const [carregando, setCarregando] = useState(true)
-  const [semMigracao, setSemMigracao] = useState(false)
+  const [semMigracao, setSemMigracao] = useState<string | null>(null)
   const [config, setConfig] = useState<Config>({ ativo: false, capa_url: null, capa_posicao: null, apresentacao: null })
   const [existeConfig, setExisteConfig] = useState(false)
   const [acessos, setAcessos] = useState<Acesso[]>([])
@@ -112,12 +112,20 @@ export function ObraAbertaTab({ obra_id }: Props) {
       supabase.from('obra_acessos').select('id, email, nome, papel, pode_aprovar, ativo, convite_enviado_em, ultimo_acesso_em').eq('obra_id', obra_id).order('criado_em'),
       supabase.from('obra_decisoes').select('id, titulo, descricao, valor, prazo_dias, responder_ate, status, aditivo_planilha_id, criada_em, decidida_em, decidida_por_nome, comentario_cliente').eq('obra_id', obra_id).order('criada_em', { ascending: false }),
       supabase.from('diarios_obra').select('id, data, numero, visivel_cliente, fotos').eq('obra_id', obra_id).order('data', { ascending: false }),
-      supabase.from('documentos').select('id, nome, tipo, visivel_cliente, url').eq('obra_id', obra_id).order('created_at', { ascending: false }),
+      supabase.from('documentos_obras').select('id, nome, tipo, visivel_cliente, url').eq('obra_id', obra_id).order('created_at', { ascending: false }),
       supabase.from('planilhas').select('id, aditivo_numero, status').eq('obra_id', obra_id).eq('tipo', 'aditivo').order('aditivo_numero'),
     ])
-    const faltaTabela = [c.error, a.error, d.error].some(e => e && (e.code === '42P01' || e.code === 'PGRST205' || e.code === '42703'))
-    const faltaColuna = [di.error, dc.error].some(e => e && (e.code === '42703' || e.code === 'PGRST204'))
-    setSemMigracao(faltaTabela || faltaColuna)
+    // Só conta como "migration faltando" o que as migrations do painel criam:
+    // as 3 tabelas (0048) e a coluna visivel_cliente (0048 no diário, 0051 nos
+    // documentos). Qualquer outro erro aparece como erro, para não esconder a causa.
+    const faltaTabela = [c.error, a.error, d.error].some(e => e && (e.code === '42P01' || e.code === 'PGRST205'))
+    const faltaColuna = [di.error, dc.error].some(e => e && (e.code === '42703' || e.code === 'PGRST204') && e.message.includes('visivel_cliente'))
+    setSemMigracao(faltaTabela ? '0048_obra_aberta_painel.sql' : faltaColuna ? (di.error ? '0048_obra_aberta_painel.sql' : '0051_obra_aberta_documentos.sql') : null)
+    const outro = [c.error, a.error, d.error, di.error, dc.error, ad.error].find(e => e && !['42P01', 'PGRST205', '42703', 'PGRST204'].includes(e.code))
+    if (outro) {
+      console.error('[obra-aberta] carga', outro.code, outro.message)
+      toast.error(`Não foi possível carregar tudo (${outro.code}). Recarregue a página.`)
+    }
     if (c.data) {
       setConfig(c.data as Config)
       setExisteConfig(true)
@@ -209,7 +217,7 @@ export function ObraAbertaTab({ obra_id }: Props) {
   }
 
   async function alternarDoc(id: string, v: boolean) {
-    const { error } = await supabase.from('documentos').update({ visivel_cliente: v }).eq('id', id)
+    const { error } = await supabase.from('documentos_obras').update({ visivel_cliente: v }).eq('id', id)
     if (error) return toast.error('Não foi possível atualizar')
     setDocs(l => l.map(x => (x.id === id ? { ...x, visivel_cliente: v } : x)))
   }
@@ -219,9 +227,9 @@ export function ObraAbertaTab({ obra_id }: Props) {
   if (semMigracao) {
     return (
       <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-6 text-sm leading-relaxed text-amber-200/80">
-        <p className="font-semibold text-amber-300">Painel do cliente ainda não instalado no banco</p>
+        <p className="font-semibold text-amber-300">Painel do cliente: falta aplicar uma migration no banco</p>
         <p className="mt-2">
-          Aplique <code className="rounded bg-black/30 px-1.5 py-0.5">supabase/migrations/0048_obra_aberta_painel.sql</code> no SQL Editor do Supabase e
+          Aplique <code className="rounded bg-black/30 px-1.5 py-0.5">supabase/migrations/{semMigracao}</code> no SQL Editor do Supabase e
           recarregue esta página.
         </p>
       </div>

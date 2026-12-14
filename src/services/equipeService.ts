@@ -58,10 +58,12 @@ export async function deleteMembro(id: string): Promise<boolean> {
 }
 
 // ── Documentos ───────────────────────────────────────────────────────────────
+// Documentos de cada obra ficam em `documentos_obras`. A tabela `documentos` é a
+// dos documentos gerais da empresa (sem obra_id) e não serve aqui.
 
 export async function getDocumentosByObra(obra_id: string): Promise<Documento[]> {
   const { data, error } = await supabase
-    .from('documentos')
+    .from('documentos_obras')
     .select('*')
     .eq('obra_id', obra_id)
     .order('created_at', { ascending: false })
@@ -77,7 +79,7 @@ export async function createDocumento(
   payload: Omit<Documento, 'id' | 'created_at'>
 ): Promise<Documento | null> {
   const { data, error } = await supabase
-    .from('documentos')
+    .from('documentos_obras')
     .insert(payload)
     .select()
     .single()
@@ -90,7 +92,7 @@ export async function createDocumento(
 }
 
 export async function deleteDocumento(id: string): Promise<boolean> {
-  const { error } = await supabase.from('documentos').delete().eq('id', id)
+  const { error } = await supabase.from('documentos_obras').delete().eq('id', id)
   if (error) return false
   return true
 }

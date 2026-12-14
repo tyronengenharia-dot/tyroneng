@@ -1,12 +1,12 @@
-// Teste da migration 0048 (Obra Aberta: painel do cliente) num Postgres embutido,
+// Teste das migrations 0048 e 0051 (Obra Aberta: painel do cliente) num Postgres embutido,
 // com esquema simulado das tabelas da obra. Não toca no banco real.
 // Rodar na raiz do projeto:
 //   npm i --no-save @electric-sql/pglite@0.3
-//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql
+//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql supabase/migrations/0051_obra_aberta_documentos.sql supabase/migrations/0051_obra_aberta_documentos.down.sql
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 
-const [, , up, down] = process.argv
+const [, , up, down, up51, down51] = process.argv
 const db = new PGlite()
 let falhas = 0
 const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FALHA'} ${msg}`); if (!cond) falhas++ }
@@ -39,7 +39,9 @@ create table profiles (id uuid primary key, role text default 'viewer');
 create table obras (id uuid primary key, name text, client text, location text, budget numeric, status text, start_date date, end_date date, description text, contrato jsonb default '{}', custo_real_espelho jsonb);
 create table etapas (id uuid primary key default gen_random_uuid(), obra_id uuid, nome text, ordem int, data_inicio date, data_fim date, duracao_dias int, percentual_fisico numeric, percentual_financeiro numeric, valor numeric, status text);
 create table diarios_obra (id uuid primary key default gen_random_uuid(), obra_id uuid, data date, numero int, clima_manha text, clima_tarde text, temperatura_max numeric, temperatura_min numeric, chuva_mm numeric, horas_improdutivas numeric, funcionarios jsonb, total_funcionarios int, servicos jsonb, ocorrencias text, observacoes text, fotos jsonb, responsavel_nome text, responsavel_cargo text);
-create table documentos (id uuid primary key default gen_random_uuid(), obra_id uuid, nome text, tipo text, url text, descricao text, data_upload date, created_at timestamptz default now());
+-- Como no banco real: documentos = gerais da empresa (sem obra_id); documentos_obras = de cada obra
+create table documentos (id uuid primary key default gen_random_uuid(), nome text, arquivo_url text, descricao text, status text, user_id uuid, created_at timestamptz default now());
+create table documentos_obras (id uuid primary key default gen_random_uuid(), obra_id uuid, nome text, tipo text, url text, descricao text, tamanho_kb int, data_upload date, created_at timestamptz default now());
 create table planilhas (id uuid primary key default gen_random_uuid(), obra_id uuid references obras(id), tipo text, aditivo_numero int, status text, aprovado_em timestamptz, aprovado_por uuid, fechado_em timestamptz);
 create table planilha_categorias (id uuid primary key default gen_random_uuid(), obra_id uuid, planilha_id uuid, tipo text, nome text, ordem int);
 create table planilha_itens (id uuid primary key default gen_random_uuid(), categoria_id uuid, obra_id uuid, planilha_id uuid, tipo text, codigo text, descricao text, quantidade numeric, unidade text, valor_unitario numeric, ordem int);
@@ -54,7 +56,7 @@ revoke all on function public.is_staff() from public, anon;
 grant execute on function public.is_staff() to authenticated, service_role;
 
 do $$ declare t text; begin
-  foreach t in array array['profiles','obras','etapas','diarios_obra','documentos','planilhas','planilha_categorias','planilha_itens','medicao_boletins','medicao_itens','empresa_config','venda_bdi'] loop
+  foreach t in array array['profiles','obras','etapas','diarios_obra','documentos','documentos_obras','planilhas','planilha_categorias','planilha_itens','medicao_boletins','medicao_itens','empresa_config','venda_bdi'] loop
     execute format('alter table %I enable row level security', t);
     execute format('grant select, insert, update, delete on %I to authenticated', t);
     execute format('create policy equipe_tudo on %I for all to authenticated using ((select public.is_staff())) with check ((select public.is_staff()))', t);
@@ -82,7 +84,7 @@ insert into etapas (obra_id,nome,ordem,data_inicio,data_fim,duracao_dias,percent
 insert into diarios_obra (obra_id,data,numero,servicos,fotos,observacoes,ocorrencias,funcionarios,total_funcionarios) values
  ('${OBRA}','2026-12-10',12,'[{"descricao":"Fiação","percentual_executado":30,"observacao":"interno"}]','[{"url":"https://x/1.jpg","legenda":"a"},{"url":"javascript:alert(1)"}]','NOTA INTERNA','ACIDENTE','[{"nome":"José"}]',6),
  ('${OBRA}','2026-12-11',13,'[]','[]','x','y','[]',4);
-insert into documentos (obra_id,nome,tipo,url) values ('${OBRA}','ART','art','https://drive/art'),('${OBRA}','Contrato fornecedor','contrato','https://drive/forn');
+insert into documentos_obras (obra_id,nome,tipo,url) values ('${OBRA}','ART','art','https://drive/art'),('${OBRA}','Contrato fornecedor','contrato','https://drive/forn');
 insert into planilhas (id,obra_id,tipo,status) values ('00000000-0000-0000-0000-00000000000a','${OBRA}','venda','rascunho'),('00000000-0000-0000-0000-00000000000b','${OBRA}','custo_planejado','rascunho'),('00000000-0000-0000-0000-00000000000c','${OBRA}','aditivo','fechada'),('00000000-0000-0000-0000-00000000000d','${OBRA}','aditivo','rascunho');
 update planilhas set aditivo_numero = 1 where id='00000000-0000-0000-0000-00000000000c';
 update planilhas set aditivo_numero = 2 where id='00000000-0000-0000-0000-00000000000d';
@@ -104,10 +106,18 @@ insert into medicao_itens (boletim_id,planilha_item_id,quantidade,valor_unitario
 
 const sqlUp = readFileSync(up, 'utf8')
 const sqlDown = readFileSync(down, 'utf8')
+const sqlUp51 = readFileSync(up51, 'utf8')
+const sqlDown51 = readFileSync(down51, 'utf8')
 await db.exec(sqlUp)
 ok(true, 'migration 0048 aplicada')
 await db.exec(sqlUp)
 ok(true, 'migration 0048 aplicada de novo (idempotente)')
+// Defeito real da 0048 sozinha: painel_obra lia documentos.obra_id (não existe)
+ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === '42703', 'só com a 0048: painel_obra falha (documentos sem obra_id)')
+await db.exec(sqlUp51)
+await db.exec(sqlUp51)
+ok(true, 'migration 0051 aplicada duas vezes (idempotente)')
+ok((await q(`select table_name from information_schema.columns where table_schema='public' and column_name='visivel_cliente' and table_name like 'documentos%'`)).map(r => r.table_name).join() === 'documentos_obras', '0051: visibilidade só em documentos_obras')
 
 // 1.5.02b
 ok((await como('authenticated', cliente, () => erro(db.query(`select fechar_venda('${OBRA}')`)))) === '42501', 'cliente não executa fechar_venda')
@@ -123,7 +133,7 @@ ok((await como('anon', {}, () => q(`select painel_email_autorizado('cliente@x.co
 await como('authenticated', staff, async () => {
   await db.query(`insert into obra_painel (obra_id, ativo) values ('${OBRA}', true)`)
   await db.query(`insert into obra_acessos (obra_id, email, nome, papel, pode_aprovar) values ('${OBRA}', 'cliente@x.com', 'Ana Souza', 'titular', true), ('${OBRA}', 'arq@x.com', 'Bia Arquiteta', 'arquiteto', false)`)
-  await db.query(`update documentos set visivel_cliente = true where nome = 'ART'`)
+  await db.query(`update documentos_obras set visivel_cliente = true where nome = 'ART'`)
   await db.query(`update diarios_obra set visivel_cliente = false where numero = 13`)
   await db.query(`insert into obra_decisoes (obra_id, titulo, valor, prazo_dias, aditivo_planilha_id, status, decidida_por_nome) values ('${OBRA}', 'Troca do porcelanato', 2300, 2, '00000000-0000-0000-0000-00000000000d', 'aprovada', 'forjado')`)
   await db.query(`insert into obra_decisoes (obra_id, titulo, valor, prazo_dias) values ('${OBRA}', 'Bancada de granito', -800, 0)`)
@@ -190,11 +200,14 @@ ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('
 ok((await como('authenticated', staff, () => q(`select painel_minhas_obras() r`)))[0].r.length === 1, 'equipe lista obras com painel configurado')
 
 // Reverter e reaplicar
+await db.exec(sqlDown51)
+ok((await q(`select count(*)::int n from information_schema.columns where table_name='documentos_obras' and column_name='visivel_cliente'`))[0].n === 0, 'down 0051: coluna sai de documentos_obras')
 await db.exec(sqlDown)
 ok((await q(`select to_regclass('public.obra_decisoes') r`))[0].r === null, 'down: tabelas removidas')
 ok((await como('authenticated', cliente, () => erro(db.query(`select fechar_aditivo('${OBRA}')`)))) !== '42501', 'down: RPC volta ao original (sem checagem)')
 await db.exec(sqlUp)
-ok(true, 'up de novo depois do down')
+await db.exec(sqlUp51)
+ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === null, 'up 0048 + 0051 de novo depois do down: painel_obra funciona')
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo')
 process.exit(falhas ? 1 : 0)

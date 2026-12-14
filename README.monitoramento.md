@@ -28,6 +28,8 @@ Guarda sob pedido (1.041, migração 0047): "Guardar documentos" na aba chama `P
 
 Mapa (1.058, 2.074–2.078, migração 0049): `/admin/licitacao/monitoramento/mapa` lê `licitacao_mapa(p_filtro)` com o mesmo filtro comum. O município de cada oportunidade vem da vista `licitacao_locais`: execução confirmada; sem ela, a unidade compradora (código do IBGE ou nome); sem ela, o ente informante do TCE-RJ (com grafias antigas, como "TRAJANO DE MORAIS"). A chave `locais` do filtro (`?local=` na URL) usa a mesma regra, então o mapa abre a lista e o calendário do município. Os contornos são a malha do IBGE em `src/lib/malhaRj.json`, gerada por `node scripts/gerar-malha-rj.mjs` (rodar de novo só se o IBGE mudar a malha); o desenho e a interação ficam em `src/components/licitacoes/MapaCliente.tsx` e as regras de cor, tamanho e URL em `src/lib/licitacaoMapa.ts`.
 
+Sede e distância (2.073, 2.077, migração 0050): `licitacao_sede` guarda o endereço e a posição da sede com a origem (centro do município do IBGE ou coordenadas informadas, com a fonte); só o admin altera, pelo cartão "Sede da empresa" do Mapa. A chave `raioKm` do filtro (`?raio=`) mantém as oportunidades cujo município (regra de `licitacao_locais`) tem o centro até N km da sede, em linha reta (`licitacao_distancia_km`, haversine; a mesma conta está em `distanciaKm` para a tela). Os centros dos municípios vêm da mesma API do IBGE que a malha.
+
 ## Ativação
 
 1. Aplique as migrações de `supabase/migrations` em ordem no Supabase do projeto, pelo SQL Editor e com o arquivo inteiro. Cada uma tem um `.down.sql` de reversão quando aplicável.
