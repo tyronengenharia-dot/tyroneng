@@ -6,7 +6,7 @@
 // Grupos: gestão (o que a Tyron disputa), procura (oportunidades e dados) e configuração.
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BarChart3, Briefcase, CalendarDays, DatabaseZap, LayoutDashboard, Radar, Tags, type LucideIcon } from 'lucide-react'
+import { BarChart3, Briefcase, CalendarDays, DatabaseZap, HardDrive, LayoutDashboard, Map as Mapa, Radar, Tags, type LucideIcon } from 'lucide-react'
 
 export interface ModuloCentral { nome: string; href: string; icone: LucideIcon; tambem?: string[]; exato?: boolean }
 
@@ -21,11 +21,15 @@ export const MODULOS_CENTRAL: ModuloCentral[][] = [
     { nome: 'Oportunidades', href: `${BASE}/monitoramento`, icone: Radar },
     // 2.079–2.080: prazos das oportunidades com o mesmo filtro, e os compromissos de Minhas licitações.
     { nome: 'Calendário', href: `${BASE}/monitoramento/calendario`, icone: CalendarDays },
+    // 1.058, 2.074–2.078: as mesmas oportunidades por município do RJ.
+    { nome: 'Mapa', href: `${BASE}/monitoramento/mapa`, icone: Mapa },
     { nome: 'Indicadores', href: `${BASE}/monitoramento/dashboard`, icone: BarChart3 },
   ],
   [
     { nome: 'Fontes e coletas', href: `${BASE}/monitoramento/fontes`, icone: DatabaseZap },
     { nome: 'Categorias', href: `${BASE}/monitoramento/categorias`, icone: Tags },
+    // 1.041: espaço usado pelos documentos guardados sob pedido e limpeza.
+    { nome: 'Armazenamento', href: `${BASE}/monitoramento/armazenamento`, icone: HardDrive },
   ],
 ]
 

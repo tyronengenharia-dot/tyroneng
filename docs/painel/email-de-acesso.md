@@ -1,0 +1,106 @@
+# Obra Aberta: e-mail de acesso do cliente
+
+O cliente entra no painel sem senha. Ele digita o e-mail na tela `/painel/entrar` e recebe uma mensagem com:
+
+- um **código de 6 dígitos**, para digitar na mesma tela (funciona mesmo que o e-mail seja aberto em outro aparelho);
+- um **botão de acesso**, que entra direto.
+
+Quem envia essa mensagem é o **Supabase Auth**. O convite inicial ("Você foi convidado para acompanhar a obra") sai do próprio sistema pelo **Resend** (aba Obra Aberta → Convidar).
+
+Siga os passos abaixo uma vez, na ordem. Nada disso exige mudança de código.
+
+---
+
+## 1. Verificar o domínio no Resend
+
+Sem domínio verificado, o Resend só entrega para o dono da conta. Os clientes não receberiam nada.
+
+1. Abra resend.com → **Domains** → **Add domain** → `tyronengenharia.com`.
+2. O Resend mostra os registros DNS (MX e TXT do `send`, DKIM `resend._domainkey`).
+3. Crie esses registros na **Cloudflare** (DNS do domínio), com o proxy **desligado** (nuvem cinza).
+4. Volte ao Resend e clique em **Verify**. Pode levar alguns minutos.
+
+> Os registros do Resend usam o subdomínio `send.` e o `resend._domainkey`. Eles **não** mexem no MX principal, então o e-mail da Zoho continua funcionando.
+
+## 2. SMTP próprio no Supabase
+
+O envio padrão do Supabase só entrega para membros da equipe do projeto e tem limite de poucas mensagens por hora. Para clientes, é obrigatório usar SMTP próprio.
+
+Supabase → **Authentication** → **Emails** → **SMTP Settings** → **Enable custom SMTP**:
+
+| Campo | Valor |
+|---|---|
+| Sender email | `obra@tyronengenharia.com` (ou outro endereço do domínio verificado) |
+| Sender name | `Tyron Engenharia` |
+| Host | `smtp.resend.com` |
+| Port | `465` |
+| Username | `resend` |
+| Password | uma **API key do Resend** (pode ser a mesma do `RESEND_API_KEY` ou uma nova só para isso) |
+
+Salve. Em **Rate Limits**, confira o limite de e-mails por hora (o padrão com SMTP próprio é 30; suficiente).
+
+## 3. Modelos de e-mail
+
+Supabase → **Authentication** → **Emails** → **Templates**.
+
+Edite **dois** modelos: **Magic Link** (cliente que já entrou antes) e **Confirm signup** (primeiro acesso). Use o mesmo texto nos dois.
+
+**Assunto:**
+
+```
+Seu código de acesso: {{ .Token }}
+```
+
+**Corpo (HTML):**
+
+```html
+<div style="font-family:Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;color:#0D0E10">
+  <p style="font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#6B6E73;margin:0 0 24px">Tyron Engenharia · Obra Aberta</p>
+  <h1 style="font-size:24px;font-weight:600;margin:0 0 12px">Seu acesso à obra</h1>
+  <p style="font-size:15px;line-height:1.6;margin:0 0 24px">Digite este código na tela de entrada. Ele vale por 1 hora e só pode ser usado uma vez.</p>
+  <p style="font-family:'Courier New',monospace;font-size:34px;letter-spacing:.3em;font-weight:700;margin:0 0 28px;padding:18px 0;text-align:center;background:#F4F2EE;border-radius:6px">{{ .Token }}</p>
+  <p style="font-size:15px;line-height:1.6;margin:0 0 16px">Ou entre direto por este botão:</p>
+  <p style="margin:0 0 32px">
+    <a href="{{ .SiteURL }}/painel/auth/confirmar?token_hash={{ .TokenHash }}&type=email"
+       style="display:inline-block;background:#FF5A1F;color:#ffffff;text-decoration:none;font-weight:600;padding:14px 22px;border-radius:4px">Abrir minha obra</a>
+  </p>
+  <p style="font-size:13px;line-height:1.6;color:#6B6E73;margin:0">Se você não pediu este acesso, ignore esta mensagem. Ninguém entra sem o código.</p>
+</div>
+```
+
+Em **Authentication** → **Providers** → **Email**, deixe **Email OTP Length** em `6` e **Email OTP Expiration** em `3600` (1 hora, como diz o texto). A tela aceita códigos de 6 a 10 dígitos.
+
+O botão aponta para `/painel/auth/confirmar` com `token_hash`. Isso funciona em qualquer aparelho, ao contrário do link padrão do Supabase, que exige abrir no mesmo navegador.
+
+## 4. URLs de redirecionamento
+
+Supabase → **Authentication** → **URL Configuration**:
+
+- **Site URL**: o endereço principal do sistema (hoje `https://tyron.tyronengenharia.workers.dev`; depois da virada do domínio, `https://tyronengenharia.com`). O botão do e-mail usa esse valor.
+- **Redirect URLs**: acrescente
+  - `https://tyron.tyronengenharia.workers.dev/painel/auth/confirmar`
+  - `https://tyronengenharia.com/painel/auth/confirmar` (já pode deixar cadastrada)
+  - `http://localhost:3000/painel/auth/confirmar` (para testes locais)
+
+## 5. Variável do convite no Worker (Cloudflare)
+
+Cloudflare → Workers → `tyron` → **Settings** → **Variables and Secrets**:
+
+| Nome | Tipo | Valor |
+|---|---|---|
+| `PAINEL_EMAIL_DE` | texto | `Tyron Engenharia <obra@tyronengenharia.com>` |
+
+`RESEND_API_KEY` já existe (é a mesma do aviso de pedidos). Sem `PAINEL_EMAIL_DE`, o convite usa `LEAD_AVISO_DE`. Se nenhuma das duas existir, a aba mostra "Envio de e-mail não configurado".
+
+## 6. Teste completo (uma vez)
+
+1. Aplique `supabase/migrations/0048_obra_aberta_painel.sql` no SQL Editor (se ainda não aplicou).
+2. No sistema: **Obras** → uma obra → aba **Obra Aberta**.
+3. Em **Quem acompanha**, adicione um e-mail seu que **não** seja da equipe (por exemplo, um Gmail pessoal), papel "Titular", com "pode aprovar".
+4. Ligue o painel no interruptor do topo.
+5. Clique em **Convidar**. O e-mail de convite deve chegar.
+6. Abra o link do convite numa janela anônima → digite o e-mail → **Receber código**.
+7. Confira: o código chega, a entrada funciona pelo código **e** pelo botão, e a obra aparece com os dados certos.
+8. Teste uma decisão: crie uma na aba, aprove pelo celular e veja o registro "quem e quando" voltar para a aba.
+
+Se o código não chegar: Supabase → **Authentication** → **Logs** mostra o erro do SMTP. As causas mais comuns são o domínio ainda não verificado e a senha (API key) errada.

@@ -2,6 +2,7 @@
 // O mesmo objeto é lido da URL, gravado em links e enviado ao banco, onde
 // licitacao_aceita (migração 0035) aplica as regras. Catálogo, dashboard e
 // monitor usam este módulo para devolver o mesmo conjunto com os mesmos filtros.
+import MUNICIPIOS_RJ from './municipiosRj.json'
 
 /** Termos padrão de engenharia: filtro inicial do monitor e recorte das oportunidades do Painel
  *  até a triagem por categoria (1.046–1.047) substituir. */
@@ -61,7 +62,12 @@ export interface FiltroLicitacoes {
   novasDias?: number
   /** Ainda não abertas na página da oportunidade por quem consulta. */
   naoVistas?: boolean
+  /** Municípios do mapa (códigos do IBGE): execução confirmada; sem ela, unidade compradora ou ente do TCE-RJ (0049). */
+  locais?: number[]
 }
+
+/** Nome do município do RJ pelo código do IBGE (malha do IBGE, scripts/gerar-malha-rj.mjs). */
+export const nomeMunicipioRj = (codigo: number): string | undefined => (MUNICIPIOS_RJ as Record<string, string>)[codigo]
 
 type Parametros = URLSearchParams | Record<string, string | string[] | undefined>
 
@@ -72,10 +78,10 @@ const NA_URL: Record<keyof FiltroLicitacoes, string> = {
   situacoes: 'situacao', ufs: 'uf', esferas: 'esfera', favoritos: 'favoritos',
   publicadaDe: 'publicadaDe', publicadaAte: 'publicadaAte', prazoDe: 'prazoDe', prazoAte: 'prazoAte',
   aberturaDe: 'aberturaDe', aberturaAte: 'aberturaAte', numeros: 'numero', plataformas: 'plataforma', execucao: 'execucao',
-  regioes: 'regiao', novasDias: 'novas', naoVistas: 'naoVistas',
+  regioes: 'regiao', novasDias: 'novas', naoVistas: 'naoVistas', locais: 'local',
 }
 /** Campos em lista: na URL, vírgulas ou o parâmetro repetido (caixas de marcar do formulário). */
-const LISTAS = new Set<keyof FiltroLicitacoes>(['termos', 'fontes', 'municipios', 'orgaos', 'situacoes', 'ufs', 'esferas', 'numeros', 'plataformas', 'execucao', 'regioes'])
+const LISTAS = new Set<keyof FiltroLicitacoes>(['termos', 'fontes', 'municipios', 'orgaos', 'situacoes', 'ufs', 'esferas', 'numeros', 'plataformas', 'execucao', 'regioes', 'locais'])
 /** Opções de "Novas nos últimos" (dias). */
 export const OPCOES_NOVAS = [1, 3, 7, 30] as const
 
@@ -124,6 +130,8 @@ export function lerFiltro(params: Parametros): FiltroLicitacoes {
   const regioes = lista(v('regioes')).map(Number).filter(n => n in REGIOES); if (regioes.length) f.regioes = [...new Set(regioes)]
   const novas = Number(v('novasDias')); if (Number.isInteger(novas) && novas >= 1 && novas <= 365) f.novasDias = novas
   if (v('naoVistas') === '1') f.naoVistas = true
+  const locais = lista(v('locais')).filter(c => /^\d{7}$/.test(c)).map(Number).filter(n => n >= 1100000 && n <= 5399999)
+  if (locais.length) f.locais = [...new Set(locais)]
   for (const campo of ['publicadaDe', 'publicadaAte', 'prazoDe', 'prazoAte', 'aberturaDe', 'aberturaAte'] as const) {
     const d = data(v(campo)); if (d) f[campo] = d
   }
@@ -179,6 +187,7 @@ export function descreverFiltro(f: FiltroLicitacoes): string[] {
   if (f.favoritos) r.push('Somente favoritos')
   if (f.novasDias) r.push(f.novasDias === 1 ? 'Novas nas últimas 24 horas' : `Novas nos últimos ${f.novasDias} dias`)
   if (f.naoVistas) r.push('Ainda não abertas por mim')
+  if (f.locais) r.push('Município no mapa: ' + f.locais.map(c => nomeMunicipioRj(c) ?? `código ${c}`).join(', '))
   if (f.publicadaDe || f.publicadaAte) r.push(`Publicação ${f.publicadaDe ? 'de ' + d(f.publicadaDe) : ''} ${f.publicadaAte ? 'até ' + d(f.publicadaAte) : ''}`.trim())
   if (f.aberturaDe || f.aberturaAte) r.push(`Abertura ${f.aberturaDe ? 'de ' + d(f.aberturaDe) : ''} ${f.aberturaAte ? 'até ' + d(f.aberturaAte) : ''}`.trim())
   if (f.prazoDe || f.prazoAte) r.push(`Prazo ${f.prazoDe ? 'de ' + d(f.prazoDe) : ''} ${f.prazoAte ? 'até ' + d(f.prazoAte) : ''}`.trim())

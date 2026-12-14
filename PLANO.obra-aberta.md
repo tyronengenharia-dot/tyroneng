@@ -2,7 +2,11 @@
 
 Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão de 11/12/2026. Este plano é separado do `PLANO.central-licitacoes.md`; não misturar os dois.
 
-## Ponto de retomada — 11/12/2026
+## Ponto de retomada — 14/12/2026 (Fase 4)
+
+**Fase 4 (painel do cliente "Obra Aberta") construída: 4.01–4.06 prontas, 4.07 parcial.** O código está na branch `obra-aberta/fase-1`, sem commit (o Rodrigo commita). **Falta o Rodrigo:** (1) aplicar `supabase/migrations/0048_obra_aberta_painel.sql` no SQL Editor; (2) seguir `docs/painel/email-de-acesso.md` (domínio no Resend, SMTP próprio no Supabase, modelos Magic Link e Confirm signup, URLs de redirecionamento, `PAINEL_EMAIL_DE` no Worker). **Próximo ID: 4.07** (teste com um e-mail pessoal como cliente pelo fluxo real; roteiro no passo 6 do guia). 4.08 (ligar "Área do cliente" no site) só com o OK do Rodrigo.
+
+## Ponto de retomada anterior — 11/12/2026
 
 **Fases 1 e 1.5 (exceto 1.5.02b/1.5.03) prontas; 0027/0028 aplicadas.** O Rodrigo vai commitar e juntar a branch na `main` por conta própria. Até isso, produção (`main` em `f7b7e20`) segue com `/propostas` e `/acervotecnico` quebrados (código antigo × banco fechado).
 **Fase 2 em andamento:** layout, home, `/contato`, `/privacidade`, `/admin/leads` e parceiros prontos, atrás da chave `SITE_PUBLICO`. Formulário testado ponta a ponta (grava + e-mail). **Falta o Rodrigo:** aplicar `0030_leads_guarda.sql`; ativar o CallMeBot e pôr `CALLMEBOT_TELEFONE`/`CALLMEBOT_APIKEY`; conferir na Vercel as mesmas variáveis do `.env.local` (formato `NOME=valor`, sem `;`). `0030` aplicada. **Direção visual revisada (2.04c)** a pedido do Rodrigo ("site antigo é mais sofisticado"): home, header, rodapé, contato no novo estilo; aguarda OK dele e 3 fotos de obra (`src/content/fotos.ts`). **2ª revisão (2.04d)**: home "editorial" que se revela ao rolar. Versões anteriores fora do git: `scratchpad/versao-A` e `versao-B`. 2.05 `/como-funciona` e 2.06 `/obras` + case pronto. 2.07 a 2.10 prontas: **Fase 2 concluída no código.** Para ligar o site faltam só os dados do Rodrigo (**0 pendências: o site pode ser ligado com o OK do Rodrigo** — próximos passos: domínio no Cloudflare (3.02) e lançamento (3.03); fotos do Magari provisórias até chegarem as do fotógrafo) e o OK dele. **Fase 3:** 3.01 (mapa de redirecionamentos do Wix) pronta e decidida. **Domínio em transferência do Wix para a Cloudflare** (pedido feito no Wix em 12/12; vence 22/01/2027; site segue na Vercel; ver 3.02). Próximo ID: 3.02 (domínio e DNS), só depois do merge e das pendências. **Decidido (12/12):** a Tyron não vende projeto de arquitetura; trabalha com escritórios parceiros (ver diário).
@@ -130,9 +134,40 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 - [ ] **3.04** Search Console: verificar domínio, enviar o sitemap novo, acompanhar 404 por 4 semanas.
 - [ ] **3.05** Perfil da Empresa no Google: site, endereço, horário (sem "7h–22h"), fotos reais.
 
-### Fases 4 a 7
+### Fase 4 — Painel do cliente "Obra Aberta" (aplicativo)
 
-Conforme seção 13 do brief (painel v1, painel v2, admin + portfólio, depois).
+Pedido do Rodrigo (14/12/2026): "aplicativo para o cliente ver a sua obra; planejado, completo, premium". Entrega o que o site já promete (`/como-funciona`, FAQ e `PainelPreview`): cronograma previsto × realizado, avanço físico, financeiro do contrato (Contratado · Pago · Aditivos), diário com fotos, documentos e alterações para aprovar, com registro de quem decidiu e quando; acesso por e-mail, sem senha; acesso para cônjuge e arquiteto.
+
+**Arquitetura (decidida nesta rodada):**
+- **Aplicativo = PWA** em `/painel` (mesmo projeto, mesmo domínio): instala na tela inicial do celular (Android e iPhone), abre sem barra do navegador, ícone do logo. Sem loja de aplicativos (o FAQ diz "não precisa instalar aplicativo": o PWA é opcional).
+- **O cliente nunca lê tabela.** Tudo passa por funções `painel_*` (security definer) que devolvem só os campos permitidos. Motivo: `planilha_itens` guarda venda e custo na mesma tabela e a RLS filtra linha, não coluna; uma policy errada vazaria custo. Com funções, a lista branca de campos fica num lugar só e é testável.
+- **Acesso por e-mail:** tabela `obra_acessos` (obra, e-mail, nome, papel, pode aprovar). O cliente entra com código de 6 dígitos ou link (Supabase OTP); a função confere o e-mail do token. Sem chave de serviço no projeto (mesma regra dos leads).
+- **Equipe vê como o cliente vê:** a equipe logada abre o mesmo `/painel/obra/<id>` (faixa "Visualização da equipe"), sem precisar de conta de cliente.
+- **Decisões:** tabela `obra_decisoes` (título, descrição, impacto em R$ e em dias, aditivo ligado, prazo para responder). O cliente aprova ou recusa no painel; fica gravado quem, quando e o comentário; depois de decidida, a decisão não pode ser alterada nem apagada (trigger).
+- **O que o cliente nunca vê:** custo planejado, custo real, BDI, margem, preço de fornecedor, lista de compras, contas bancárias, empréstimos, riscos, observações internas do diário, nomes da equipe.
+
+- [x] **4.01** Plano e arquitetura (este bloco).
+- [x] **4.02** Migration `0048_obra_aberta_painel.sql` (+ `.down.sql`): 1.5.02b (as 6 RPCs de planilha/medição passam a exigir `is_staff()`), `obra_painel`, `obra_acessos`, `obra_decisoes` (trava de auditoria), `diarios_obra.visivel_cliente` (padrão sim), `documentos.visivel_cliente` (padrão não), funções `painel_email_autorizado`, `painel_minhas_obras`, `painel_obra`, `painel_decidir`.
+- [x] **4.03** Entrada do cliente: `/painel/entrar` (e-mail → código de 6 dígitos ou link), `/painel/auth/confirmar`, sair; proxy protege `/painel`.
+- [x] **4.04** Aplicativo: manifesto, ícones, cor de tema, sugestão de instalação (Android e iPhone).
+- [x] **4.05** Telas do cliente: Início (capa, status, avanço, semana X de Y, próximas etapas, último diário, decisões pendentes, resumo financeiro, quem acompanha, responsável técnico), Cronograma (Gantt previsto × hoje), Diário (linha do tempo + galeria), Financeiro (contratado por etapa, medições, aditivos), Documentos, Decisões (aprovar/recusar com confirmação).
+- [x] **4.06** Admin: aba "Obra Aberta" na obra (ligar painel, capa, mensagem, acessos com convite por e-mail, decisões, o que o cliente vê do diário e dos documentos, botão "Ver como o cliente").
+- [ ] **4.07** Verificação com dados reais pelo fluxo normal (equipe em modo visualização; cliente de teste depois da 0048). *Parcial:* telas conferidas com dados de demonstração (removidos); falta o fluxo real depois da 0048 e do e-mail.
+- [ ] **4.08** Ligar "Área do cliente" no site (`PAINEL_NO_AR`) quando houver uma obra real no painel (OK do Rodrigo).
+
+**Pendências do Rodrigo para o cliente entrar:** aplicar 0048; no Supabase, SMTP próprio (Resend) e modelo do e-mail "Magic Link" com o código (`{{ .Token }}`), guia em `docs/painel/email-de-acesso.md`; acrescentar `/painel/auth/confirmar` nas URLs de redirecionamento.
+
+### Fase 5 — Painel v2 (depois do uso real)
+
+- [ ] **5.01** Upload de fotos do diário direto no admin (hoje são URLs coladas), com redução de tamanho e sem metadados de localização.
+- [ ] **5.02** Avisos ao cliente: e-mail quando entra diário novo, medição ou decisão pendente; depois, notificação no celular (push do PWA).
+- [ ] **5.03** Entrega: termo de entrega, garantias por item e manual de uso e manutenção dentro do painel.
+- [ ] **5.04** O titular convida e remove pessoas sozinho.
+- [ ] **5.05** Documentos e comprovantes em bucket privado com URL assinada (depende de 1.5.03).
+
+### Fases 6 e 7
+
+Conforme seção 13 do brief (admin + portfólio, depois).
 
 - [ ] **7.x** Página de investidores em `/investimento` (pedido do Rodrigo, 12/12/2026): trazer a oferta do Wix (cotas em empreendimentos) numa fórmula melhor para atrair investidores. Antes de escrever: regras da CVM para oferta pública de investimento (captação coletiva / sociedade em conta de participação) e o que pode ser anunciado; sem promessa de rentabilidade sem base.
 
@@ -340,4 +375,12 @@ Conforme seção 13 do brief (painel v1, painel v2, admin + portfólio, depois).
 - Conferido no painel depois do deploy: as 10 variáveis continuam lá; ligações IMAGES e WORKER_SELF_REFERENCE criadas; crons 10:00 e 11:00 UTC; Smart Placement; logs ligados.
 - No `workers.dev`: `/` → `/admin` → login (200, sem erro no console, URL do Supabase embutida no build); páginas do site 404 (`SITE_PUBLICO=0`); APIs das coletas 401 sem o segredo; arquivos e `/_next/image` 200.
 - Pendente: Rodrigo acrescentar `https://tyron.tyronengenharia.workers.dev` no Supabase (Authentication → URL Configuration) e testar login, admin, PDFs e pedido; acompanhar a coleta de 14/12 nos logs do Worker. Cada envio para `obra-aberta/fase-1` agora publica o Worker.
+
+### 14/12/2026 — Fase 4 (4.01–4.06, 4.07 parcial): painel do cliente
+- **Feito:** migration `0048` (+ `.down`); entrada sem senha (`/painel/entrar`, código de 6 dígitos ou link, `/painel/auth/confirmar`, sair); `proxy.ts` protege `/painel/**`; aplicativo instalável (manifesto, 4 ícones em `public/painel/`, cor de tema, sugestão de instalação para Android e iPhone); telas Início, Cronograma, Diário, Financeiro, Documentos e Decisões (`src/app/painel/**`, `src/components/painel/**`, `src/lib/painel/**`); aba "Obra Aberta" no admin (`src/components/obras/obra-aberta/ObraAbertaTab.tsx`) com convite por e-mail (`/api/painel/convite`, Resend); guia `docs/painel/email-de-acesso.md`.
+- **Decisões:** o cliente nunca lê tabela; tudo passa por funções `painel_*` (security definer) que devolvem só campos liberados. Motivo: `planilha_itens` guarda venda e custo na mesma tabela, e RLS filtra linha, não coluna. O cliente não vê custo, BDI, margem, fornecedor, compras, contas, empréstimos, riscos, observações e ocorrências do diário, nem nomes da equipe. Contratado = venda + aditivos fechados; Medido = boletins aprovados + pagos; Pago = boletins pagos. Decisão só muda de status por `painel_decidir` (trava no banco); decidida fica imutável e não pode ser apagada. Diário visível por padrão, documentos ocultos por padrão. 1.5.02b resolvido na 0048: as 6 RPCs de planilha/medição passam a exigir equipe.
+- **Testes:** `scripts/testes-painel/teste-0048.mjs` (PGlite, Postgres embutido com esquema simulado): **50/50 OK**. Cobre idempotência, bloqueio das 6 RPCs para cliente, limite de pedidos de código, RLS, ausência de custo no retorno, totais, filtros de visibilidade, acesso cruzado entre obras, regras de decisão, painel desligado e down → up. `tsc` limpo; ESLint limpo nos arquivos novos; `npm run build` OK com todas as rotas `/painel`.
+- **Navegador:** com uma obra de demonstração temporária (já removida), conferidas todas as telas no computador e no celular (375 px, sem rolagem lateral), galeria (setas, Esc), confirmação de decisão (fechada sem enviar), manifesto, tela de entrada (aviso de link vencido) e redirecionamento sem sessão (307 para `/painel/entrar?next=`). Sem a 0048, o painel mostra "em manutenção" e a aba do admin mostra o aviso para aplicar a migration.
+- **Erros corrigidos:** pacote `server-only` ausente (import removido); função passada de componente de servidor para a galeria (trocada por texto pronto); avisos `set-state-in-effect`; ajustes visuais (linhas das medições, títulos de seção, rótulo "hoje" sobre os meses, rótulos longos no celular).
+- **Pendências:** Rodrigo aplicar 0048 e configurar o e-mail (guia); depois 4.07 com um cliente de teste. Fase 5 (envio de fotos pelo sistema, avisos por e-mail, entrega, convites pelo titular, arquivos privados) só depois do uso real. Próximo ID: **4.07**.
 

@@ -7,7 +7,7 @@ export const ROTA_OPORTUNIDADES = '/admin/licitacao/monitoramento'
 export const CONTEXTO_OPORTUNIDADES = 'oportunidades'
 
 /** 2.062 · Endereço estável da página de uma oportunidade (a chave do PNCP tem "/", por isso vai na consulta). */
-export const paginaOportunidade = (chave: string, aba?: 'prazos' | 'historico') =>
+export const paginaOportunidade = (chave: string, aba?: 'documentos' | 'prazos' | 'historico') =>
   `${ROTA_OPORTUNIDADES}/oportunidade?${new URLSearchParams(aba ? { chave, aba } : { chave })}`
 
 type Parametros = URLSearchParams | Record<string, string | string[] | undefined>

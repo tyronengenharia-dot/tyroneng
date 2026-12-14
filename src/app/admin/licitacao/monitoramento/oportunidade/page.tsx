@@ -1,18 +1,22 @@
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, Briefcase, CalendarClock, ExternalLink, FileSearch, History, Info } from 'lucide-react'
+import { ArrowLeft, Briefcase, CalendarClock, ExternalLink, FileSearch, FileText, History, Info } from 'lucide-react'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 import { Ato, SeloEvento, quandoLegivel, resumoMudancas, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
+import { DocumentosCarregando, DocumentosOficiais } from '@/components/licitacoes/DocumentosOficiais'
+import { COLUNAS_COPIA, type CopiaGuardada } from '@/lib/licitacaoGuarda'
 import { BotaoFavorito, LevarParaMinhas, MarcarVista } from '@/components/licitacoes/OportunidadesCliente'
 import { STATUS } from '@/lib/licitacaoPainel'
 import { ROTA_OPORTUNIDADES, compararVersoes, diasAte, paginaOportunidade, rotuloPrazo } from '@/lib/licitacaoOportunidades'
 
 // 2.062 · Página de cada oportunidade, com endereço estável (?chave=, porque a chave do PNCP tem "/").
 // 2.056–2.058 campos com a fonte de origem; 2.063 abas de visão geral, prazos e histórico;
-// 2.068 levar para Minhas licitações uma única vez.
+// 2.068 levar para Minhas licitações uma única vez; 2.059 documentos oficiais lidos do PNCP.
 
 const ABAS = [
   { id: 'visao', nome: 'Visão geral', icone: Info },
+  { id: 'documentos', nome: 'Documentos', icone: FileText },
   { id: 'prazos', nome: 'Prazos', icone: CalendarClock },
   { id: 'historico', nome: 'Histórico', icone: History },
 ] as const
@@ -82,7 +86,7 @@ export default async function OportunidadePage({ searchParams }: { searchParams:
   const fontes = (registros.data ?? []) as Registro[]
   const porFonte = (tabela: 'licitacao_eventos' | 'licitacao_versoes_fonte', colunas: string, r: Registro) =>
     db.from(tabela).select(colunas).eq('fonte', r.fonte).eq('identificador', r.identificador)
-  const [eventosPorFonte, versoesPorFonte, evidencias] = await Promise.all([
+  const [eventosPorFonte, versoesPorFonte, evidencias, guardaLida, copiasLidas] = await Promise.all([
     Promise.all(fontes.map(r => porFonte('licitacao_eventos', 'id,fonte,tipo,mudancas,ocorrido_em,ato,ato_consultado_em', r)
       .order('ocorrido_em', { ascending: false }).limit(50))),
     aba === 'historico'
@@ -93,6 +97,9 @@ export default async function OportunidadePage({ searchParams }: { searchParams:
       ? db.from('licitacao_evidencias_execucao').select('fonte,identificador,codigo_ibge,municipio,documento,url_documento,trecho,pagina,item_documento,verificado_em')
         .eq('chave', chave).order('municipio')
       : Promise.resolve({ data: [] }),
+    // 1.041 · guarda e cópias (antes da 0047 as tabelas não existem: a aba mostra só o PNCP).
+    aba === 'documentos' ? db.from('licitacao_guardas').select('verificada_em,erro').eq('chave', chave).maybeSingle() : Promise.resolve(null),
+    aba === 'documentos' ? db.from('licitacao_documentos_guardados').select(COLUNAS_COPIA).eq('chave', chave) : Promise.resolve(null),
   ])
   const eventos = eventosPorFonte.flatMap(r => (r.data ?? []) as unknown as EventoLicitacao[])
     .map(e => ({ ...e, chave, favorito: false, objeto: o.objeto, orgao: o.orgao, localidade: o.localidade, modalidade: o.modalidade,
@@ -217,6 +224,14 @@ export default async function OportunidadePage({ searchParams }: { searchParams:
         </section>
       </aside>
     </div>}
+
+    {aba === 'documentos' && <Suspense fallback={<DocumentosCarregando />}>
+      <DocumentosOficiais chave={chave} pncp={fontes.find(r => r.fonte === 'PNCP')?.identificador ?? null} fontes={o.fontes}
+        linkFonte={o.link} linkHistorico={endereco('historico')}
+        copias={(copiasLidas?.data ?? []) as unknown as CopiaGuardada[]}
+        guarda={!guardaLida || guardaLida.error || copiasLidas?.error ? null
+          : { ativa: !!guardaLida.data, verificadaEm: guardaLida.data?.verificada_em ?? null, erro: guardaLida.data?.erro ?? null }} />
+    </Suspense>}
 
     {aba === 'prazos' && <section className={cartao}>
       <h2 className="mb-4 font-semibold">Linha do tempo</h2>

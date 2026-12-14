@@ -7,11 +7,13 @@ import type { NextRequest } from 'next/server'
 // Áreas do projeto:
 //   /admin/**  → sistema interno: exige login e papel de equipe
 //   /api/**    → rotas de API (cada uma faz a própria checagem)
+//   /painel/** → painel do cliente (Obra Aberta): exige login; o banco decide a obra
 //   site       → público quando SITE_PUBLICO=1; antes disso, só a equipe logada
 //                vê (prévia) e o resto do mundo cai no comportamento antigo
 //   resto      → público (login)
 
 const ADMIN = '/admin'
+const PAINEL = '/painel'
 
 // Primeiro segmento dos caminhos que o admin usava antes de ir para /admin.
 // Redirecionamos com 307 (temporário): `/` e `/obras` viram páginas do site
@@ -122,6 +124,22 @@ export async function proxy(request: NextRequest) {
   // Caminhos antigos do admin → /admin/...
   if (CAMINHOS_ANTIGOS.has(primeiro)) {
     return NextResponse.redirect(new URL(`${ADMIN}${pathname}${search}`, request.url), 307)
+  }
+
+  // Painel do cliente (Obra Aberta, Fase 4): exige login (cliente ou equipe).
+  // Quem pode ver cada obra é decidido no banco (funções painel_*, 0048).
+  if (casa(pathname, PAINEL)) {
+    const livre =
+      pathname === `${PAINEL}/entrar` || casa(pathname, `${PAINEL}/auth`) || /\.(png|webmanifest)$/.test(pathname)
+    const response = NextResponse.next({ request: { headers: request.headers } })
+    const supabase = clienteSupabase(request, response)
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user && !livre) {
+      const entrar = new URL(`${PAINEL}/entrar`, request.url)
+      if (pathname !== PAINEL) entrar.searchParams.set('next', pathname + search)
+      return NextResponse.redirect(entrar)
+    }
+    return response
   }
 
   // Tudo que não é admin é público.

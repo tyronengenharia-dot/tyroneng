@@ -359,3 +359,16 @@ body {
   padding: 12px;
   border-bottom: 1px solid #1f1f1f;
 }
+/* ── Painel do cliente "Obra Aberta" (Fase 4) ─────────────────────────────── */
+@keyframes anel {
+  from { stroke-dasharray: 0 var(--anel-c); }
+}
+@keyframes painel-entrar {
+  from { opacity: 0; transform: translateY(14px); }
+}
+.painel-entrar {
+  animation: painel-entrar 0.9s cubic-bezier(0.2, 0.75, 0.15, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .painel-entrar { animation: none; }
+}

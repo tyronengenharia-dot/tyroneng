@@ -1,0 +1,200 @@
+// Teste da migration 0048 (Obra Aberta: painel do cliente) num Postgres embutido,
+// com esquema simulado das tabelas da obra. Não toca no banco real.
+// Rodar na raiz do projeto:
+//   npm i --no-save @electric-sql/pglite@0.3
+//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql
+import { PGlite } from '@electric-sql/pglite'
+import { readFileSync } from 'node:fs'
+
+const [, , up, down] = process.argv
+const db = new PGlite()
+let falhas = 0
+const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FALHA'} ${msg}`); if (!cond) falhas++ }
+
+async function como(papel, claims, fn) {
+  await db.exec(`reset role; select set_config('request.jwt.claims', '${JSON.stringify(claims ?? {})}', false); set role ${papel};`)
+  try { return await fn() } finally { await db.exec('reset role;') }
+}
+async function erro(p) { try { await p; return null } catch (e) { return e.code ?? e.message } }
+const q = async (sql, params) => (await db.query(sql, params)).rows
+
+const STAFF = '11111111-1111-1111-1111-111111111111'
+const CLI = '22222222-2222-2222-2222-222222222222'
+const OBRA = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+const OBRA2 = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+const staff = { sub: STAFF, role: 'authenticated', email: 'eng@tyron.com' }
+const cliente = { sub: CLI, role: 'authenticated', email: 'cliente@x.com' }
+const intruso = { sub: '33333333-3333-3333-3333-333333333333', role: 'authenticated', email: 'outro@x.com' }
+
+await db.exec(`
+create role anon nologin; create role authenticated nologin; create role service_role nologin;
+create schema auth;
+create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+create function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt()->>'sub','')::uuid $$;
+grant usage on schema auth to anon, authenticated, service_role;
+grant execute on all functions in schema auth to anon, authenticated, service_role;
+grant usage on schema public to anon, authenticated, service_role;
+
+create table profiles (id uuid primary key, role text default 'viewer');
+create table obras (id uuid primary key, name text, client text, location text, budget numeric, status text, start_date date, end_date date, description text, contrato jsonb default '{}', custo_real_espelho jsonb);
+create table etapas (id uuid primary key default gen_random_uuid(), obra_id uuid, nome text, ordem int, data_inicio date, data_fim date, duracao_dias int, percentual_fisico numeric, percentual_financeiro numeric, valor numeric, status text);
+create table diarios_obra (id uuid primary key default gen_random_uuid(), obra_id uuid, data date, numero int, clima_manha text, clima_tarde text, temperatura_max numeric, temperatura_min numeric, chuva_mm numeric, horas_improdutivas numeric, funcionarios jsonb, total_funcionarios int, servicos jsonb, ocorrencias text, observacoes text, fotos jsonb, responsavel_nome text, responsavel_cargo text);
+create table documentos (id uuid primary key default gen_random_uuid(), obra_id uuid, nome text, tipo text, url text, descricao text, data_upload date, created_at timestamptz default now());
+create table planilhas (id uuid primary key default gen_random_uuid(), obra_id uuid references obras(id), tipo text, aditivo_numero int, status text, aprovado_em timestamptz, aprovado_por uuid, fechado_em timestamptz);
+create table planilha_categorias (id uuid primary key default gen_random_uuid(), obra_id uuid, planilha_id uuid, tipo text, nome text, ordem int);
+create table planilha_itens (id uuid primary key default gen_random_uuid(), categoria_id uuid, obra_id uuid, planilha_id uuid, tipo text, codigo text, descricao text, quantidade numeric, unidade text, valor_unitario numeric, ordem int);
+create table medicao_boletins (id uuid primary key default gen_random_uuid(), obra_id uuid, numero int, periodo text, data_medicao date, status text default 'rascunho', observacao text, conta_id uuid, data_pagamento date);
+create table medicao_itens (id uuid primary key default gen_random_uuid(), boletim_id uuid, planilha_item_id uuid, quantidade numeric, valor_unitario numeric);
+create table empresa_config (singleton boolean primary key default true, razao_social text, rt_nome text, rt_titulo text, rt_crea text);
+create table venda_bdi (obra_id uuid primary key, lucro numeric);
+
+create or replace function public.is_staff() returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profiles where id = (select auth.uid()) and role in ('admin','gestor','funcionario')); $$;
+revoke all on function public.is_staff() from public, anon;
+grant execute on function public.is_staff() to authenticated, service_role;
+
+do $$ declare t text; begin
+  foreach t in array array['profiles','obras','etapas','diarios_obra','documentos','planilhas','planilha_categorias','planilha_itens','medicao_boletins','medicao_itens','empresa_config','venda_bdi'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('grant select, insert, update, delete on %I to authenticated', t);
+    execute format('create policy equipe_tudo on %I for all to authenticated using ((select public.is_staff())) with check ((select public.is_staff()))', t);
+  end loop; end $$;
+create policy perfil_proprio on profiles for select to authenticated using (id = auth.uid());
+
+-- RPCs originais (sem checagem), como estão hoje
+create function fechar_venda(p_obra_id uuid) returns void language plpgsql security definer as $$ begin update planilhas set status='fechada' where obra_id=p_obra_id and tipo='venda' and status='rascunho'; end $$;
+create function aprovar_custo_planejado(p_obra_id uuid, p_aprovado_por uuid default null) returns void language plpgsql security definer as $$ begin null; end $$;
+create function criar_aditivo(p_obra_id uuid) returns uuid language plpgsql security definer as $$ begin return null; end $$;
+create function fechar_aditivo(p_planilha_id uuid) returns void language plpgsql security definer as $$ begin null; end $$;
+create function criar_boletim_medicao(p_obra_id uuid, p_periodo text default null, p_data date default current_date) returns uuid language plpgsql security definer as $$ begin return null; end $$;
+create function reabrir_custo_planejado(p_obra_id uuid, p_apagar_custo_real boolean default false) returns void language plpgsql security definer as $$ begin null; end $$;
+`)
+
+// Dados
+await db.exec(`
+insert into profiles values ('${STAFF}', 'admin');
+insert into empresa_config values (true, 'Tyron', 'Rodrigo Antunes Ramos', 'Engenheiro Civil', 'RJ-2019103029');
+insert into obras values ('${OBRA}', 'Casa Joá', 'Ana', 'Joá, Rio', 900000, 'andamento', '2026-10-01', '2027-03-31', 'Reforma', '{"numero":"C-12","objeto":"Reforma"}', '{"segredo":1}');
+insert into obras values ('${OBRA2}', 'Outra', null, null, 1, 'andamento', null, null, null, '{}', null);
+insert into etapas (obra_id,nome,ordem,data_inicio,data_fim,duracao_dias,percentual_fisico,valor,status) values
+ ('${OBRA}','Demolição',1,'2026-10-01','2026-10-20',20,100,50000,'concluida'),
+ ('${OBRA}','Elétrica',2,'2026-10-15','2026-12-30',76,40,90000,'em_andamento');
+insert into diarios_obra (obra_id,data,numero,servicos,fotos,observacoes,ocorrencias,funcionarios,total_funcionarios) values
+ ('${OBRA}','2026-12-10',12,'[{"descricao":"Fiação","percentual_executado":30,"observacao":"interno"}]','[{"url":"https://x/1.jpg","legenda":"a"},{"url":"javascript:alert(1)"}]','NOTA INTERNA','ACIDENTE','[{"nome":"José"}]',6),
+ ('${OBRA}','2026-12-11',13,'[]','[]','x','y','[]',4);
+insert into documentos (obra_id,nome,tipo,url) values ('${OBRA}','ART','art','https://drive/art'),('${OBRA}','Contrato fornecedor','contrato','https://drive/forn');
+insert into planilhas (id,obra_id,tipo,status) values ('00000000-0000-0000-0000-00000000000a','${OBRA}','venda','rascunho'),('00000000-0000-0000-0000-00000000000b','${OBRA}','custo_planejado','rascunho'),('00000000-0000-0000-0000-00000000000c','${OBRA}','aditivo','fechada'),('00000000-0000-0000-0000-00000000000d','${OBRA}','aditivo','rascunho');
+update planilhas set aditivo_numero = 1 where id='00000000-0000-0000-0000-00000000000c';
+update planilhas set aditivo_numero = 2 where id='00000000-0000-0000-0000-00000000000d';
+insert into planilha_categorias (id,obra_id,planilha_id,tipo,nome,ordem) values ('00000000-0000-0000-0000-0000000000c1','${OBRA}','00000000-0000-0000-0000-00000000000a','venda','Elétrica',1),('00000000-0000-0000-0000-0000000000c2','${OBRA}','00000000-0000-0000-0000-00000000000b','custo_planejado','Elétrica custo',1);
+insert into planilha_itens (id,categoria_id,obra_id,planilha_id,tipo,codigo,descricao,quantidade,unidade,valor_unitario,ordem) values
+ ('00000000-0000-0000-0000-0000000000e1','00000000-0000-0000-0000-0000000000c1','${OBRA}','00000000-0000-0000-0000-00000000000a','venda','1.1','Ponto elétrico',100,'un',200,1),
+ ('00000000-0000-0000-0000-0000000000e2','00000000-0000-0000-0000-0000000000c2','${OBRA}','00000000-0000-0000-0000-00000000000b','custo_planejado','1.1','CUSTO SECRETO',100,'un',120,1),
+ (gen_random_uuid(),null,'${OBRA}','00000000-0000-0000-0000-00000000000c','aditivo','A1','Aditivo fechado',1,'vb',5000,1),
+ (gen_random_uuid(),null,'${OBRA}','00000000-0000-0000-0000-00000000000d','aditivo','A2','Aditivo rascunho',1,'vb',7777,1);
+insert into medicao_boletins (id,obra_id,numero,status,data_medicao,data_pagamento,observacao) values
+ ('00000000-0000-0000-0000-0000000000b1','${OBRA}',1,'pago','2026-11-01','2026-11-05','obs interna'),
+ ('00000000-0000-0000-0000-0000000000b2','${OBRA}',2,'aprovado','2026-12-01',null,null),
+ ('00000000-0000-0000-0000-0000000000b3','${OBRA}',3,'rascunho','2026-12-10',null,null);
+insert into medicao_itens (boletim_id,planilha_item_id,quantidade,valor_unitario) values
+ ('00000000-0000-0000-0000-0000000000b1','00000000-0000-0000-0000-0000000000e1',20,200),
+ ('00000000-0000-0000-0000-0000000000b2','00000000-0000-0000-0000-0000000000e1',10,200),
+ ('00000000-0000-0000-0000-0000000000b3','00000000-0000-0000-0000-0000000000e1',50,200);
+`)
+
+const sqlUp = readFileSync(up, 'utf8')
+const sqlDown = readFileSync(down, 'utf8')
+await db.exec(sqlUp)
+ok(true, 'migration 0048 aplicada')
+await db.exec(sqlUp)
+ok(true, 'migration 0048 aplicada de novo (idempotente)')
+
+// 1.5.02b
+ok((await como('authenticated', cliente, () => erro(db.query(`select fechar_venda('${OBRA}')`)))) === '42501', 'cliente não executa fechar_venda')
+ok((await como('authenticated', cliente, () => erro(db.query(`select criar_aditivo('${OBRA}')`)))) === '42501', 'cliente não executa criar_aditivo')
+ok((await como('authenticated', staff, () => erro(db.query(`select fechar_venda('${OBRA}')`)))) === null, 'equipe executa fechar_venda')
+ok((await q(`select status from planilhas where id='00000000-0000-0000-0000-00000000000a'`))[0].status === 'fechada', 'venda fechada pela equipe')
+ok((await como('service_role', { role: 'service_role' }, () => erro(db.query(`select fechar_aditivo('${OBRA}')`)))) !== '42501', 'service_role passa pela checagem')
+
+// Antes de ligar o painel
+ok((await como('anon', {}, () => q(`select painel_email_autorizado('cliente@x.com') r`)))[0].r === false, 'anon: e-mail sem acesso → false')
+
+// Equipe configura
+await como('authenticated', staff, async () => {
+  await db.query(`insert into obra_painel (obra_id, ativo) values ('${OBRA}', true)`)
+  await db.query(`insert into obra_acessos (obra_id, email, nome, papel, pode_aprovar) values ('${OBRA}', 'cliente@x.com', 'Ana Souza', 'titular', true), ('${OBRA}', 'arq@x.com', 'Bia Arquiteta', 'arquiteto', false)`)
+  await db.query(`update documentos set visivel_cliente = true where nome = 'ART'`)
+  await db.query(`update diarios_obra set visivel_cliente = false where numero = 13`)
+  await db.query(`insert into obra_decisoes (obra_id, titulo, valor, prazo_dias, aditivo_planilha_id, status, decidida_por_nome) values ('${OBRA}', 'Troca do porcelanato', 2300, 2, '00000000-0000-0000-0000-00000000000d', 'aprovada', 'forjado')`)
+  await db.query(`insert into obra_decisoes (obra_id, titulo, valor, prazo_dias) values ('${OBRA}', 'Bancada de granito', -800, 0)`)
+})
+const decs = await q(`select id, titulo, status, decidida_por_nome from obra_decisoes order by titulo`)
+ok(decs.every(d => d.status === 'pendente' && d.decidida_por_nome === null), 'inserção não consegue criar decisão já aprovada')
+ok((await como('authenticated', staff, () => erro(db.query(`insert into obra_acessos (obra_id, email, nome) values ('${OBRA}', 'MAIUSCULA@X.COM', 'X')`)))) === '23514', 'e-mail precisa estar em minúsculas (check)')
+
+// Anon: pedir código
+ok((await como('anon', {}, () => q(`select painel_email_autorizado(' Cliente@X.com ') r`)))[0].r === true, 'anon: e-mail com acesso → true (normaliza)')
+ok((await como('anon', {}, () => q(`select painel_email_autorizado('ninguem@x.com') r`)))[0].r === false, 'anon: e-mail desconhecido → false')
+for (let i = 0; i < 5; i++) await como('anon', {}, () => q(`select painel_email_autorizado('cliente@x.com') r`))
+ok((await como('anon', {}, () => q(`select painel_email_autorizado('cliente@x.com') r`)))[0].r === false, 'limite: 6º pedido na hora → false')
+ok((await como('anon', {}, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === '42501', 'anon não executa painel_obra')
+ok((await como('anon', {}, () => erro(db.query(`select * from obra_acessos`)))) === '42501', 'anon não lê obra_acessos')
+
+// Cliente: tabelas diretas
+ok((await como('authenticated', cliente, () => q(`select * from obra_decisoes`))).length === 0, 'cliente não lê obra_decisoes direto (RLS)')
+ok((await como('authenticated', cliente, () => q(`select * from planilha_itens`))).length === 0, 'cliente não lê planilha_itens direto (RLS)')
+ok((await como('authenticated', cliente, () => q(`update obra_painel set ativo=false returning *`))).length === 0, 'cliente não altera obra_painel')
+
+// Cliente: funções
+const minhas = (await como('authenticated', cliente, () => q(`select painel_minhas_obras() r`)))[0].r
+ok(minhas.length === 1 && minhas[0].nome === 'Casa Joá' && minhas[0].pendentes === 2, 'painel_minhas_obras: 1 obra, 2 pendentes')
+const p = (await como('authenticated', cliente, () => q(`select painel_obra('${OBRA}') r`)))[0].r
+const texto = JSON.stringify(p)
+ok(!/CUSTO SECRETO|NOTA INTERNA|ACIDENTE|José|segredo|obs interna|budget|Aditivo rascunho|7777|lucro|interno/.test(texto), 'payload sem custo, observações, ocorrências, nomes da equipe, aditivo aberto')
+ok(!texto.includes('javascript:'), 'foto com endereço não https é descartada')
+ok(p.financeiro.contratado_inicial == 20000 && p.financeiro.aditivos == 5000 && p.financeiro.contratado == 25000, 'contratado = venda 20.000 + aditivo fechado 5.000')
+ok(p.financeiro.medido == 6000 && p.financeiro.pago == 4000, 'medido 6.000 (aprovado+pago, sem rascunho), pago 4.000')
+ok(p.financeiro.boletins.length === 2 && p.financeiro.boletins[0].numero === 2, 'boletins sem rascunho, mais recente primeiro')
+ok(p.financeiro.categorias.length === 1 && p.financeiro.categorias[0].medido == 6000 && p.financeiro.categorias[0].itens[0].medido_qtd == 30, 'categoria de venda com medido por item')
+ok(p.diario.length === 1 && p.diario[0].fotos.length === 1 && p.diario[0].servicos[0].observacao === undefined, 'diário: só o visível, sem observação de serviço')
+ok(p.documentos.length === 1 && p.documentos[0].nome === 'ART', 'documentos: só o liberado')
+ok(p.usuario.pode_aprovar === true && p.usuario.nome === 'Ana Souza' && p.usuario.equipe === false, 'usuário: titular que aprova')
+ok(p.responsavel.crea === 'RJ-2019103029' && p.pessoas.length === 2, 'responsável técnico e pessoas')
+ok(p.obra.contrato_numero === 'C-12' && p.etapas.length === 2, 'obra e etapas')
+ok((await q(`select ultimo_acesso_em from obra_acessos where email='cliente@x.com'`))[0].ultimo_acesso_em !== null, 'último acesso registrado')
+ok((await como('authenticated', cliente, () => erro(db.query(`select painel_obra('${OBRA2}')`)))) === '42501', 'cliente não abre obra de outro')
+ok((await como('authenticated', intruso, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === '42501', 'e-mail sem acesso não abre a obra')
+ok((await como('authenticated', intruso, () => q(`select painel_minhas_obras() r`)))[0].r.length === 0, 'e-mail sem acesso: nenhuma obra')
+
+// Decidir
+const [granito, porcelanato] = decs
+ok((await como('authenticated', { ...cliente, email: 'arq@x.com' }, () => erro(db.query(`select painel_decidir('${porcelanato.id}', true, null)`)))) === '42501', 'arquiteta sem permissão não decide')
+ok((await como('authenticated', staff, () => erro(db.query(`select painel_decidir('${porcelanato.id}', true, null)`)))) === '42501', 'equipe não decide pelo cliente')
+ok((await como('authenticated', staff, () => erro(db.query(`update obra_decisoes set status='aprovada' where id='${porcelanato.id}'`)))) === '42501', 'equipe não aprova por update direto')
+const r1 = (await como('authenticated', cliente, () => q(`select painel_decidir('${porcelanato.id}', true, '  pode seguir  ') r`)))[0].r
+ok(r1.status === 'aprovada', 'cliente aprova')
+const reg = (await q(`select * from obra_decisoes where id='${porcelanato.id}'`))[0]
+ok(reg.decidida_por_nome === 'Ana Souza' && reg.decidida_por_email === 'cliente@x.com' && reg.comentario_cliente === 'pode seguir' && reg.decidida_em, 'registro: quem, e-mail, quando, comentário')
+ok((await como('authenticated', cliente, () => erro(db.query(`select painel_decidir('${porcelanato.id}', false, null)`)))) === '22023', 'não decide duas vezes')
+ok((await como('authenticated', staff, () => erro(db.query(`update obra_decisoes set valor=1 where id='${porcelanato.id}'`)))) === '42501', 'decidida: equipe não altera')
+ok((await como('authenticated', staff, () => erro(db.query(`delete from obra_decisoes where id='${porcelanato.id}'`)))) === '42501', 'decidida: equipe não apaga')
+ok((await como('authenticated', staff, () => erro(db.query(`update obra_decisoes set titulo='Bancada de granito preto' where id='${granito.id}'`)))) === null, 'pendente: equipe edita')
+ok((await como('authenticated', staff, () => erro(db.query(`update obra_decisoes set status='cancelada' where id='${granito.id}'`)))) === null, 'pendente: equipe cancela')
+const p2 = (await como('authenticated', cliente, () => q(`select painel_obra('${OBRA}') r`)))[0].r
+ok(p2.decisoes.length === 1 && p2.decisoes[0].aditivo_numero === 2, 'cancelada some do painel; aditivo ligado aparece')
+
+// Painel desligado
+await como('authenticated', staff, () => db.query(`update obra_painel set ativo=false where obra_id='${OBRA}'`))
+ok((await como('authenticated', cliente, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === '42501', 'painel desligado: cliente não abre')
+ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === null, 'painel desligado: equipe ainda vê (prévia)')
+ok((await como('authenticated', staff, () => q(`select painel_minhas_obras() r`)))[0].r.length === 1, 'equipe lista obras com painel configurado')
+
+// Reverter e reaplicar
+await db.exec(sqlDown)
+ok((await q(`select to_regclass('public.obra_decisoes') r`))[0].r === null, 'down: tabelas removidas')
+ok((await como('authenticated', cliente, () => erro(db.query(`select fechar_aditivo('${OBRA}')`)))) !== '42501', 'down: RPC volta ao original (sem checagem)')
+await db.exec(sqlUp)
+ok(true, 'up de novo depois do down')
+
+console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo')
+process.exit(falhas ? 1 : 0)

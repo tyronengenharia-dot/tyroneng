@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { getObraById } from '@/services/obraService'
 import { Obra } from '@/types'
 import { supabase } from '@/lib/supabaseClient'
@@ -21,6 +21,7 @@ import { EquipeTab }        from '@/components/obras/equipe/EquipeTab'
 import { DocumentosTab }    from '@/components/obras/documentos/DocumentosTab'
 import { DiarioTab }        from '@/components/obras/diario/DiarioTab'
 import { RiscosTab }        from '@/components/obras/riscos/RiscosTab'
+import { ObraAbertaTab }    from '@/components/obras/obra-aberta/ObraAbertaTab'
 import { LoadingSpinner }   from '@/components/ui'
 
 async function fetchTotalPlanilha(obra_id: string, tipo: string): Promise<number> {
@@ -37,10 +38,12 @@ async function fetchTotalPlanilha(obra_id: string, tipo: string): Promise<number
 export default function ObraPage() {
   const params   = useParams()
   const router   = useRouter()
+  const busca    = useSearchParams()
   const id       = params?.id as string
 
   const [obra, setObra]           = useState<Obra | null>(null)
-  const [tab, setTab]             = useState<ObraTab>('dashboard')
+  // ?aba=obra-aberta abre direto numa aba (link "Configurar no sistema" do painel do cliente)
+  const [tab, setTab]             = useState<ObraTab>(busca.get('aba') === 'obra-aberta' ? 'obra-aberta' : 'dashboard')
   const [loading, setLoading]     = useState(true)
   const [custoPlano, setCustoPlano] = useState(0)
   const [custoReal, setCustoReal]   = useState(0)
@@ -138,6 +141,7 @@ export default function ObraPage() {
         {tab === 'documentos'      && <DocumentosTab      obra_id={id} />}
         {tab === 'diario'          && <DiarioTab          obra_id={id} obra_name={obra.name} />}
         {tab === 'riscos'          && <RiscosTab          obra_id={id} />}
+        {tab === 'obra-aberta'     && <ObraAbertaTab      obra_id={id} />}
       </div>
     </div>
   )

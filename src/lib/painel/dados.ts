@@ -1,0 +1,226 @@
+import { cache } from 'react'
+import { createSupabaseServer, PAPEIS_EQUIPE } from '@/lib/supabaseServer'
+
+// Painel do cliente "Obra Aberta" (Fase 4). O cliente nunca lê tabela: tudo vem
+// das funções painel_* da migration 0048, que devolvem só os campos permitidos.
+// A equipe logada recebe os mesmos dados (modo "ver como o cliente").
+
+export type PapelAcesso = 'titular' | 'familia' | 'arquiteto' | 'outro'
+
+export const ROTULO_PAPEL: Record<PapelAcesso, string> = {
+  titular: 'Titular do contrato',
+  familia: 'Família',
+  arquiteto: 'Arquitetura',
+  outro: 'Convidado',
+}
+
+export type EtapaPainel = {
+  id: string
+  nome: string
+  ordem: number | null
+  data_inicio: string | null
+  data_fim: string | null
+  duracao_dias: number | null
+  percentual_fisico: number | null
+  status: 'concluida' | 'em_andamento' | 'planejada' | 'atrasada' | null
+}
+
+export type DiarioPainel = {
+  id: string
+  data: string
+  numero: number | null
+  clima_manha: string | null
+  clima_tarde: string | null
+  temperatura_max: number | null
+  temperatura_min: number | null
+  chuva_mm: number | null
+  total_funcionarios: number | null
+  servicos: { descricao: string | null; percentual_executado: number | null }[]
+  fotos: { url: string; legenda: string | null }[]
+}
+
+export type DocumentoPainel = {
+  id: string
+  nome: string
+  tipo: string | null
+  url: string
+  descricao: string | null
+  data: string | null
+}
+
+export type DecisaoPainel = {
+  id: string
+  titulo: string
+  descricao: string | null
+  valor: number
+  prazo_dias: number
+  responder_ate: string | null
+  status: 'pendente' | 'aprovada' | 'recusada'
+  criada_em: string
+  decidida_em: string | null
+  decidida_por_nome: string | null
+  comentario_cliente: string | null
+  aditivo_numero: number | null
+}
+
+export type CategoriaFinanceira = {
+  id: string
+  nome: string
+  contratado: number
+  medido: number
+  itens: {
+    codigo: string | null
+    descricao: string
+    unidade: string | null
+    quantidade: number
+    valor_unitario: number
+    medido_qtd: number
+  }[]
+}
+
+export type DadosPainel = {
+  gerado_em: string
+  usuario: {
+    email: string | null
+    equipe: boolean
+    nome: string | null
+    papel: PapelAcesso | null
+    pode_aprovar: boolean
+  }
+  obra: {
+    id: string
+    nome: string
+    cliente: string | null
+    local: string | null
+    status: string | null
+    descricao: string | null
+    data_inicio: string | null
+    data_fim: string | null
+    contrato_numero: string | null
+    contrato_objeto: string | null
+    contrato_assinatura: string | null
+  }
+  painel: {
+    ativo: boolean
+    capa_url: string | null
+    capa_posicao: string | null
+    apresentacao: string | null
+    atualizado_em: string
+  } | null
+  responsavel: { nome: string | null; titulo: string | null; crea: string | null } | null
+  pessoas: { nome: string; papel: PapelAcesso }[]
+  etapas: EtapaPainel[]
+  diario: DiarioPainel[]
+  documentos: DocumentoPainel[]
+  decisoes: DecisaoPainel[]
+  financeiro: {
+    venda_status: string | null
+    contratado_inicial: number
+    aditivos: number
+    contratado: number
+    medido: number
+    pago: number
+    categorias: CategoriaFinanceira[]
+    aditivos_lista: { numero: number; fechado_em: string | null; valor: number }[]
+    boletins: {
+      numero: number
+      periodo: string | null
+      data: string | null
+      status: 'aprovado' | 'pago'
+      data_pagamento: string | null
+      valor: number
+    }[]
+  }
+}
+
+export type ObraResumo = {
+  id: string
+  nome: string
+  local: string | null
+  capa_url: string | null
+  capa_posicao: string | null
+  ativo: boolean
+  papel: PapelAcesso | null
+  pendentes: number
+}
+
+export type Resultado<T> =
+  | { ok: true; dados: T }
+  | { ok: false; motivo: 'sem-login' | 'sem-acesso' | 'nao-encontrada' | 'indisponivel' }
+
+/** Usuário logado (cliente ou equipe), ou null. */
+export const lerSessao = cache(async () => {
+  const db = await createSupabaseServer()
+  const {
+    data: { user },
+  } = await db.auth.getUser()
+  if (!user) return null
+  const { data: perfil } = await db.from('profiles').select('role').eq('id', user.id).maybeSingle()
+  const equipe = (PAPEIS_EQUIPE as readonly string[]).includes((perfil?.role as string) ?? '')
+  return { id: user.id, email: user.email ?? null, equipe }
+})
+
+function motivoDoErro(codigo: string | undefined): 'sem-acesso' | 'nao-encontrada' | 'indisponivel' {
+  if (codigo === '42501') return 'sem-acesso'
+  if (codigo === 'P0002' || codigo === '22P02') return 'nao-encontrada'
+  // PGRST202 = função não existe (0048 não aplicada); demais = falha temporária
+  return 'indisponivel'
+}
+
+export const lerObra = cache(async (obraId: string): Promise<Resultado<DadosPainel>> => {
+  if (!(await lerSessao())) return { ok: false, motivo: 'sem-login' }
+  const db = await createSupabaseServer()
+  const { data, error } = await db.rpc('painel_obra', { p_obra_id: obraId })
+  if (error) {
+    if (error.code !== '42501' && error.code !== 'P0002') console.error('[painel] painel_obra', error.code, error.message)
+    return { ok: false, motivo: motivoDoErro(error.code) }
+  }
+  return { ok: true, dados: normalizar(data as DadosPainel) }
+})
+
+export const lerMinhasObras = cache(async (): Promise<Resultado<ObraResumo[]>> => {
+  if (!(await lerSessao())) return { ok: false, motivo: 'sem-login' }
+  const db = await createSupabaseServer()
+  const { data, error } = await db.rpc('painel_minhas_obras')
+  if (error) {
+    console.error('[painel] painel_minhas_obras', error.code, error.message)
+    return { ok: false, motivo: motivoDoErro(error.code) }
+  }
+  return { ok: true, dados: (data as ObraResumo[]) ?? [] }
+})
+
+// Números chegam do Postgres como number ou string (numeric); padroniza.
+function n(v: unknown): number {
+  const x = typeof v === 'string' ? Number(v) : (v as number)
+  return Number.isFinite(x) ? x : 0
+}
+
+function normalizar(d: DadosPainel): DadosPainel {
+  const f = d.financeiro
+  return {
+    ...d,
+    etapas: d.etapas.map(e => ({ ...e, percentual_fisico: n(e.percentual_fisico), duracao_dias: n(e.duracao_dias) })),
+    decisoes: d.decisoes.map(x => ({ ...x, valor: n(x.valor), prazo_dias: n(x.prazo_dias) })),
+    financeiro: {
+      ...f,
+      contratado_inicial: n(f.contratado_inicial),
+      aditivos: n(f.aditivos),
+      contratado: n(f.contratado),
+      medido: n(f.medido),
+      pago: n(f.pago),
+      categorias: f.categorias.map(c => ({
+        ...c,
+        contratado: n(c.contratado),
+        medido: n(c.medido),
+        itens: c.itens.map(i => ({
+          ...i,
+          quantidade: n(i.quantidade),
+          valor_unitario: n(i.valor_unitario),
+          medido_qtd: n(i.medido_qtd),
+        })),
+      })),
+      aditivos_lista: f.aditivos_lista.map(a => ({ ...a, valor: n(a.valor) })),
+      boletins: f.boletins.map(b => ({ ...b, valor: n(b.valor) })),
+    },
+  }
+}

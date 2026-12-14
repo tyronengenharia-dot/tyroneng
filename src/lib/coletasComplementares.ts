@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { codigoIbge, paginaAtualizacoesPncp, paginaPncp, texto } from './pncp'
 import { Validacao, conferirPagina, preenchido } from './licitacaoValidacao'
 import { completarAtosPncp } from './licitacaoAtos'
+import { atualizarGuardas } from './licitacaoGuarda'
 
 export type Fonte = 'PNCP' | 'Compras.gov.br' | 'TCE-RJ'
 // PNCP: `fase` ausente percorre as propostas abertas; 'atualizacao' percorre as alterações
@@ -189,7 +190,12 @@ export async function sincronizarFonte(db: SupabaseClient, fonte: Fonte, referen
           console.error('Falha ao buscar atos do PNCP', e)
           return null
         }) : null
-        return { fonte, estado: 'concluída', ...(atos ? { atos } : {}) }
+        // 1.041: depois, as licitações com documentos guardados recebem os documentos novos.
+        const guardas = fonte === 'PNCP' ? await atualizarGuardas(db, signal).catch(e => {
+          console.error('Falha ao atualizar documentos guardados', e)
+          return null
+        }) : null
+        return { fonte, estado: 'concluída', ...(atos ? { atos } : {}), ...(guardas ? { guardas } : {}) }
       }
       cursor = pagina.proximo
     }
