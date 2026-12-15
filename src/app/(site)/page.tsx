@@ -356,6 +356,12 @@ export default function Home() {
               t: 'Obras comerciais',
               d: 'Restaurantes, lojas, consultórios e escritórios, com prazo amarrado à inauguração.',
             },
+            {
+              n: '04',
+              href: '/construcao-para-investidores',
+              t: 'Construção para investidores',
+              d: 'Para quem constrói para vender ou alugar: custo e prazo antes de decidir, pagamento por medição e o financeiro aberto.',
+            },
           ].map(s => (
             <li key={s.n} data-revelar className="border-b border-grafite/20">
               <Link

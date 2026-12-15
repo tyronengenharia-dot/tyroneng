@@ -161,6 +161,15 @@ export function PaginaServico({ s }: { s: Servico }) {
           ))}
         </dl>
 
+        {s.nota && (
+          <p
+            data-revelar
+            className="mt-14 max-w-[40em] border-l-2 border-grafite/40 pl-6 text-lg font-light leading-[1.7] text-aco"
+          >
+            <span className="font-medium text-grafite">{s.nota.rotulo}:</span> {s.nota.texto}
+          </p>
+        )}
+
         {s.jaTemArquiteto && (
           <p
             data-revelar

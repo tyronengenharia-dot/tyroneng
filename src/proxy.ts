@@ -30,7 +30,7 @@ const CAMINHOS_ANTIGOS = new Set([
 // continuam redirecionando.
 const ROTAS_SITE = [
   '/como-funciona', '/obras', '/reformas', '/construcao',
-  '/comercial', '/sobre', '/contato', '/privacidade',
+  '/comercial', '/construcao-para-investidores', '/sobre', '/contato', '/privacidade',
 ]
 const OBRAS_DO_ADMIN = new Set(['nova'])
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

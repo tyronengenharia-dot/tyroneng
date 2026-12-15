@@ -16,6 +16,7 @@ const menu = [
   { name: 'Financeiro',            href: '/admin/financeiro',        icon: '💰', roles: ['admin'] },
   { name: 'Bancos',                href: '/admin/bancos',            icon: '🏦', roles: ['admin'] },
   { name: 'Empréstimos',           href: '/admin/emprestimos',       icon: '🤝', roles: ['admin'] },
+  { name: 'Empreendimentos',       href: '/admin/empreendimentos',   icon: '🏘️', roles: ['admin'] },
   { name: 'Gestão de Pessoas',     href: '/admin/gestao-de-pessoas', icon: '👥', roles: ['admin'] },
   { name: 'Obras',                 href: '/admin/obras',             icon: '🏗️', roles: ['admin','funcionario']  },
   { name: 'Licitações',            href: '/admin/licitacao',         icon: '📋', roles: ['admin','gestor'] },

@@ -4,7 +4,7 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 
 ## Ponto de retomada — 15/12/2026 (site no ar no domínio; Fase 5 pronta no código)
 
-**Fase 4 pronta** (0048 e 0051 aplicadas; Rodrigo entrou como cliente). **4.08 ligada** (15/12, OK do Rodrigo): "Área do cliente" no menu e no rodapé do site; vale no ar com o próximo deploy. **5.01 fotos do diário:** 0054 aplicada; falta testar um envio real pelo celular. **5.02 avisos por e-mail:** código pronto. **5.03 entrega:** código pronto. **5.04 pessoas pelo titular:** código pronto. **5.06 notificações no celular:** código pronto. **1.5.03 arquivos privados:** código pronto e conferido com um PDF real do acervo (equipe abre; sem sessão, 404); a `0061_arquivos_privados.sql` só pode ser aplicada **depois de publicar** o Worker com a rota `/api/arquivo`. **5.05 documentos enviados:** código pronto; `0062_obra_documentos.sql` depois da 0056 e do deploy. **Falta o Rodrigo:** (1) aplicar `0055_obra_avisos.sql`, `0056_obra_entrega.sql`, `0057_obra_pessoas.sql` e `0060_obra_push.sql` no SQL Editor, nessa ordem (0058 e 0059 são da Central de Licitações); (2) e-mail próprio no Resend e no Supabase (guia `docs/painel/email-de-acesso.md`, passos 1 a 7), incluindo `PAINEL_URL` no Worker enquanto o domínio não aponta para ele; (3) gerar as chaves das notificações e gravar no Worker (`node scripts/gerar-chaves-push.mjs`, depois `npx wrangler secret put VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`; guia, seção 8) e publicar o Worker (o cron novo `0 * * * *` só vale depois do deploy); (4) testar os avisos ("Enviar agora" na aba Obra Aberta) e a entrega (aba Entrega da obra: "Usar modelo Tyron", revisar prazos, publicar, marcar vistoria e entrega, e confirmar o recebimento entrando como cliente) e o convite pelo titular (entrar como titular, abrir **Conta**, convidar um e-mail de teste e removê-lo) e as notificações (no celular, como cliente: **Conta → Ligar notificações**; chega uma de teste). O build voltou a passar em 15/12. Depois do deploy: aplicar a 0061 e abrir um comprovante em Financeiro, Pagamentos ou Empréstimos (deve abrir normalmente; o mesmo link, sem login, dá 404); aplicar a 0062, enviar um PDF na aba Docs & Contratos, liberar na aba Obra Aberta e abrir como cliente em Documentos. **Fase 5 concluída no código.** **Fase 3 (15/12):** domínio já na Cloudflare (vence 22/01/2028) e site público no ar em `tyronengenharia.com` (Worker). Conferência: `node scripts/conferir-producao.mjs`. Hoje dá 2 falhas: o `www` serve o site duplicado (corrigido no código, vale no próximo deploy) e `http` não leva a `https` (Rodrigo: Cloudflare → SSL/TLS → Edge Certificates → Always Use HTTPS). **Próximo:** testes reais do Rodrigo; 3.04 Search Console e 3.05 Perfil no Google (contas do Rodrigo); desligar a Vercel antiga quando as coletas estiverem conferidas nos logs do Worker; depois 7.x (investidores).
+**Fase 4 pronta** (0048 e 0051 aplicadas; Rodrigo entrou como cliente). **4.08 ligada** (15/12, OK do Rodrigo): "Área do cliente" no menu e no rodapé do site; vale no ar com o próximo deploy. **5.01 fotos do diário:** 0054 aplicada; falta testar um envio real pelo celular. **5.02 avisos por e-mail:** código pronto. **5.03 entrega:** código pronto. **5.04 pessoas pelo titular:** código pronto. **5.06 notificações no celular:** código pronto. **1.5.03 arquivos privados:** código pronto e conferido com um PDF real do acervo (equipe abre; sem sessão, 404); a `0061_arquivos_privados.sql` só pode ser aplicada **depois de publicar** o Worker com a rota `/api/arquivo`. **5.05 documentos enviados:** código pronto; `0062_obra_documentos.sql` depois da 0056 e do deploy. **Falta o Rodrigo:** (1) aplicar `0055_obra_avisos.sql`, `0056_obra_entrega.sql`, `0057_obra_pessoas.sql` e `0060_obra_push.sql` no SQL Editor, nessa ordem (0058 e 0059 são da Central de Licitações); (2) e-mail próprio no Resend e no Supabase (guia `docs/painel/email-de-acesso.md`, passos 1 a 7), incluindo `PAINEL_URL` no Worker enquanto o domínio não aponta para ele; (3) gerar as chaves das notificações e gravar no Worker (`node scripts/gerar-chaves-push.mjs`, depois `npx wrangler secret put VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`; guia, seção 8) e publicar o Worker (o cron novo `0 * * * *` só vale depois do deploy); (4) testar os avisos ("Enviar agora" na aba Obra Aberta) e a entrega (aba Entrega da obra: "Usar modelo Tyron", revisar prazos, publicar, marcar vistoria e entrega, e confirmar o recebimento entrando como cliente) e o convite pelo titular (entrar como titular, abrir **Conta**, convidar um e-mail de teste e removê-lo) e as notificações (no celular, como cliente: **Conta → Ligar notificações**; chega uma de teste). O build voltou a passar em 15/12. Depois do deploy: aplicar a 0061 e abrir um comprovante em Financeiro, Pagamentos ou Empréstimos (deve abrir normalmente; o mesmo link, sem login, dá 404); aplicar a 0062, enviar um PDF na aba Docs & Contratos, liberar na aba Obra Aberta e abrir como cliente em Documentos. **Fase 5 concluída no código.** **Fase 3 (15/12):** domínio já na Cloudflare (vence 22/01/2028) e site público no ar em `tyronengenharia.com` (Worker). Conferência: `node scripts/conferir-producao.mjs`. Hoje dá 2 falhas: o `www` serve o site duplicado (corrigido no código, vale no próximo deploy) e `http` não leva a `https` (Rodrigo: Cloudflare → SSL/TLS → Edge Certificates → Always Use HTTPS). **Fase 7 (15/12):** página `/construcao-para-investidores` pronta (7.01) e estudo da captação em `docs/investimento/caminho-captacao.md` (7.02). **7.03 (15/12):** módulo **Empreendimentos** no admin (só admin): estudo de viabilidade com lucro, margem, TIR, VPL, caixa preso no pico e mês em que o caixa volta, gráfico mês a mês, cenários "e se der errado", aprovação congelada e ligação com uma obra (orçamento, cronograma e o que já foi pago). Falta o Rodrigo aplicar `0065_empreendimentos.sql` (pode ser já: não depende de deploy nem das outras). **Próximo:** testes reais do Rodrigo (inclusive cadastrar o primeiro estudo de verdade); 3.04/3.05; desligar a Vercel antiga quando as coletas estiverem conferidas; 7.04 só depois do advogado e da plataforma.
 
 ## Ponto de retomada anterior — 11/12/2026
 
@@ -170,7 +170,11 @@ Pedido do Rodrigo (14/12/2026): "aplicativo para o cliente ver a sua obra; plane
 
 Conforme seção 13 do brief (admin + portfólio, depois).
 
-- [ ] **7.x** Página de investidores em `/investimento` (pedido do Rodrigo, 12/12/2026): trazer a oferta do Wix (cotas em empreendimentos) numa fórmula melhor para atrair investidores. Antes de escrever: regras da CVM para oferta pública de investimento (captação coletiva / sociedade em conta de participação) e o que pode ser anunciado; sem promessa de rentabilidade sem base.
+- [x] **7.01** Página `/construcao-para-investidores` (serviço de construção para quem investe em imóvel; sem cota, rentabilidade nem captação). *Pronta em 15/12; entra com o próximo deploy.*
+- [x] **7.02** Estudo do caminho legal para captar capital e incorporar com caixa próprio: `docs/investimento/caminho-captacao.md`. *15/12; não é parecer: passos com advogado e contador.*
+- [x] **7.03** Módulo "Empreendimentos próprios" no sistema: estudo de viabilidade (terreno, custo pelo orçamento, prazo, VGV, impostos, margem), curva e pico de caixa, caixa por empreendimento. *Feito em 15/12 (`/admin/empreendimentos`, só admin). Falta o Rodrigo aplicar `0065_empreendimentos.sql`.*
+- [ ] **7.04** `/investimento` com oferta por plataforma autorizada pela CVM. *Só depois do advogado e da plataforma (Rodrigo decidiu em 15/12: quer captar capital).*
+- [ ] **7.x (original)** Página de investidores em `/investimento` (pedido do Rodrigo, 12/12/2026): trazer a oferta do Wix (cotas em empreendimentos) numa fórmula melhor para atrair investidores. Antes de escrever: regras da CVM para oferta pública de investimento (captação coletiva / sociedade em conta de participação) e o que pode ser anunciado; sem promessa de rentabilidade sem base.
 
 ## Diário
 
@@ -584,3 +588,55 @@ Conforme seção 13 do brief (admin + portfólio, depois).
   - **Comprar imóvel para investir**, sozinho, não é contrato de investimento coletivo (voto do diretor Daniel Maeda, 2024).
 - **Consequência:** a página **não pode** oferecer cotas, rentabilidade nem captar recursos do público. Formato a decidir com o Rodrigo antes de escrever.
 
+### 15/12/2026 — 7.01 e 7.02: investidores
+- **Decisão do Rodrigo:** quer captar capital (opção 2), quer também a página para quem constrói para investir, e quer construir com o caixa que a Tyron gerar.
+- **7.01, página `/construcao-para-investidores`:**
+  - é o 4º serviço (`src/content/servicos.ts`, mesmo modelo `PaginaServico`);
+  - "Seu capital na obra, à vista o tempo todo." Inclui custo e prazo antes de decidir, orçamento por etapa, pagamento por medição, Obra Aberta e entrega documentada; destaque "Prazo é dinheiro"; cases residenciais e comerciais;
+  - nota "Para deixar claro": a Tyron presta o serviço de construção; não capta recursos nem oferece participação em empreendimentos;
+  - entrou no menu ("Para investidores"), na lista de serviços da home (04), no sitemap e nas rotas do site (`proxy.ts`), com imagem de compartilhamento própria;
+  - o formulário não mudou: sem tipo novo, para não precisar de migration em `leads`.
+- **7.02, estudo:** `docs/investimento/caminho-captacao.md`. Cobre:
+  - o que nunca fazer (oferta pública irregular);
+  - **motor A, caixa próprio:** SPE, patrimônio de afetação, RET, registro de incorporação;
+  - **motor B, terceiros:** sócios conhecidos sem oferta pública → crowdfunding por plataforma autorizada (Resolução CVM 88: até R$ 20 mil por ano por investidor comum; teto de R$ 15 milhões em 180 dias segundo a maioria das fontes, com divergência e reforma em consulta) → CRI ou fundo;
+  - o que o site pode ter; próximos passos com advogado, contador e plataformas;
+  - fontes.
+- **`/investimento`** continua 404 até haver oferta numa plataforma autorizada.
+- **Testes:**
+  - `tsc`, ESLint, `check-placeholders` (0 pendência) e build OK (`/construcao-para-investidores` e a imagem de compartilhamento estáticas);
+  - navegador (prévia da equipe): título, H1, seções e nota OK; no celular, 375 px sem rolagem lateral; menu com "06 Para investidores".
+- **Próximo:** 7.03 (módulo Empreendimentos próprios), com OK do Rodrigo.
+
+### 2026-12-15 — 7.03 Empreendimentos próprios (estudo de viabilidade)
+
+- **Pedido:** "Sim, seguir 7.03". Construir com o caixa da Tyron exige saber, antes de comprar o terreno, quanto do caixa fica preso, por quanto tempo e quanto sobra.
+- **Motor de cálculo** `src/lib/viabilidade.ts` (puro, roda na tela e nos testes):
+  - entradas: terreno + ITBI/registro, projetos e aprovação, custo da obra (por m² × área, valor total ou o Custo Planejado da obra ligada), início e prazo, VGV, venda depois de pronto ou parte na planta (% vendido e % pago durante a obra), corretagem, impostos sobre a receita (RET 4% como padrão, a confirmar com o contador), outras despesas e custo do dinheiro;
+  - saídas: fluxo mês a mês, lucro, margem sobre o VGV e sobre o gasto, **caixa preso no pico** e o mês, lucro/pico, mês em que o caixa volta, TIR (bissecção, mensal e anual) e VPL;
+  - curva da obra: com obra ligada e o mesmo prazo, segue o cronograma (valor de cada etapa espalhado pelos dias de cada mês); senão, por igual;
+  - cenários: preço −10%, obra +10%, obra +3 meses, venda +6 meses e tudo junto.
+- **Banco** `0065_empreendimentos.sql` (+ `.down.sql`):
+  - tabela `empreendimentos` (nome, local, tipo, unidades, situação, obra ligada, premissas em jsonb, aprovação congelada com premissas e resultado);
+  - `is_admin_tyron()`: só o papel admin lê e grava; gestor e funcionário não veem (decisão de onde pôr o caixa da empresa);
+  - gatilho carimba criação, alteração e aprovação pelo banco (quem e quando), sem confiar na tela;
+  - apagar a obra solta o vínculo e mantém o estudo.
+- **Telas:**
+  - `/admin/empreendimentos`: cartões com VGV, lucro, margem, TIR e caixa no pico; somatório do caixa preso dos aprovados e em andamento;
+  - `/admin/empreendimentos/[id]`: premissas editáveis com recálculo na hora, gráfico de caixa (pico em destaque), "para onde vai o dinheiro", "E se der errado?", "Aprovado × atual", caixa da obra ligada (pago e a pagar contra o custo do estudo) e tabela mês a mês;
+  - item "Empreendimentos" no menu, só para admin;
+  - sem a 0065 aplicada, a tela avisa qual arquivo aplicar.
+- **Testes:**
+  - motor: 25/25 (`scripts/testes-empreendimentos/teste-viabilidade.ts`), com casos feitos à mão (lucro, pico, payback, TIR que zera o VPL, na planta, curva do cronograma, entradas ruins, cenários);
+  - banco (PGlite): todas OK (`scripts/testes-empreendimentos/teste-0065.mjs`): aplica duas vezes; admin cria, aprova e apaga; gestor, funcionário e cliente não leem nem gravam; carimbos do banco; aprovação congelada ao editar; down e up de novo;
+  - `tsc`, ESLint e build OK;
+  - navegador (sessão do Rodrigo, tabela simulada só na aba, porque a 0065 ainda não está aplicada):
+    - lista e estudo conferidos com a conta à mão (4 casas, VGV R$ 5,2 mi → lucro R$ 1,244 mi, margem 23,9%, pico R$ 3,45 mi);
+    - mudar o VGV recalcula na hora (R$ 770,8 mil); salvar e aprovar gravam o esperado (sem o fluxo mensal no congelado);
+    - ligar obras reais trouxe o orçamento de cada uma; na MAGARI CUCINA, "Usar prazo do cronograma" fez a curva seguir as etapas (3 meses, somando os R$ 98.117,31);
+    - venda na planta baixou o pico de R$ 3,45 mi para R$ 2,83 mi; o quadro "Aprovado × atual" destacou o que mudou;
+    - apagar volta para a lista; no celular, cartões um por linha.
+- **Erro e correção:** o rótulo do eixo do gráfico quebrava em duas linhas (tirado o "R$" do eixo). Os cartões apertavam no celular (um por linha em tela estreita). Um recarregamento da página no teste vinha do script de simulação, não do sistema.
+- **Fora do cálculo, de propósito:** financiamento à produção e correção pelo INCC. Usar valores de hoje e uma taxa real. Aviso na tela.
+- **Falta o Rodrigo:** aplicar `0065_empreendimentos.sql` no SQL Editor (independe das outras e do deploy) e cadastrar o primeiro estudo de verdade.
+- **Próximo:** testes reais do Rodrigo; 3.04/3.05; 7.04 só depois do advogado e da plataforma.

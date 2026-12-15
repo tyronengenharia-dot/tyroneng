@@ -8,7 +8,7 @@ import type { TipoCase } from './cases'
 // o que for dado da Tyron entra como PENDENTE até o Rodrigo confirmar.
 
 export type Servico = {
-  slug: 'reformas' | 'construcao' | 'comercial'
+  slug: 'reformas' | 'construcao' | 'comercial' | 'construcao-para-investidores'
   numero: string
   /** Rótulo curto (menu, sobrelinha) */
   nome: string
@@ -24,6 +24,8 @@ export type Servico = {
   jaTemArquiteto: boolean
   /** Tipos de case que aparecem como prova nesta página */
   tiposCase: TipoCase[]
+  /** Nota em destaque depois do "incluído" (ex.: o que a página NÃO oferece) */
+  nota?: { rotulo: string; texto: string }
 }
 
 export const SERVICOS: Servico[] = [
@@ -135,6 +137,58 @@ export const SERVICOS: Servico[] = [
     },
     jaTemArquiteto: true,
     tiposCase: ['Comercial'],
+  },
+  {
+    // 7.x (15/12/2026): serviço de construção para quem investe em imóvel. NÃO é
+    // oferta de investimento: nada de cota, rentabilidade ou captação (Resolução
+    // CVM 160: página aberta é oferta pública; cota de empreendimento é valor
+    // mobiliário). A captação de capital é outro item (7.x, via plataforma
+    // autorizada pela CVM, depois do advogado).
+    slug: 'construcao-para-investidores',
+    numero: '04',
+    nome: 'Para investidores',
+    meta: {
+      titulo: 'Construção para investidores: casas e salas para vender ou alugar',
+      descricao:
+        'Construção para quem investe em imóvel no Rio de Janeiro e em Niterói: custo e prazo antes de começar, preço por etapa, pagamento por medição e o financeiro da obra aberto no celular.',
+    },
+    titulo: ['Seu capital na obra,', 'à vista o tempo todo.'],
+    abertura:
+      'Para quem tem o terreno ou o capital e quer construir para vender ou alugar. Estimamos custo e prazo antes de você decidir, fechamos o preço por etapa e você acompanha cada medição e cada pagamento no painel da obra.',
+    incluido: {
+      titulo: 'O que um investidor precisa para decidir e acompanhar.',
+      itens: [
+        {
+          t: 'Custo e prazo antes de decidir',
+          d: 'Estimativa de obra para o seu estudo de viabilidade, antes de fechar o terreno ou o projeto.',
+        },
+        { t: 'Execução do projeto de arquitetura', d: 'De um escritório parceiro ou do seu arquiteto.' },
+        { t: 'Orçamento por etapa', d: 'Material, mão de obra e prazo, com preço fechado item a item.' },
+        { t: 'Pagamento por medição', d: 'Você paga o que foi executado e medido, etapa por etapa.' },
+        { t: 'Execução com engenheiro responsável', d: 'ART registrada, com nome e CREA.' },
+        {
+          t: 'Obra Aberta',
+          d: 'Cronograma, avanço, diário com fotos, medições, pagamentos e documentos no painel da obra.',
+        },
+        {
+          t: 'Entrega documentada',
+          d: 'Termo de entrega, garantias e manual de uso e manutenção: o que o comprador ou o inquilino vai pedir.',
+        },
+      ],
+    },
+    destaque: {
+      rotulo: 'Prazo é dinheiro',
+      frase: 'Em imóvel para investir, cada mês de atraso é um mês sem venda ou aluguel.',
+      texto:
+        'Por isso o cronograma mostra o caminho crítico, o que atrasou, por quê e qual é o plano para recuperar. E o financeiro mostra o que já foi medido e pago, sem você precisar pedir relatório.',
+    },
+    jaTemArquiteto: true,
+    tiposCase: ['Residencial', 'Comercial'],
+    nota: {
+      rotulo: 'Para deixar claro',
+      texto:
+        'A Tyron presta o serviço de construção. O imóvel e o investimento são seus: não captamos recursos nem oferecemos participação em empreendimentos.',
+    },
   },
 ]
 

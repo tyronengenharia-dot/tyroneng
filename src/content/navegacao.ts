@@ -3,6 +3,7 @@ export const SERVICOS_MENU = [
   { href: '/reformas', rotulo: 'Reformas' },
   { href: '/construcao', rotulo: 'Construção' },
   { href: '/comercial', rotulo: 'Comercial' },
+  { href: '/construcao-para-investidores', rotulo: 'Para investidores' },
 ]
 
 export const MENU = [
