@@ -8,12 +8,13 @@ export const ROTA_CALENDARIO = '/admin/licitacao/monitoramento/calendario'
 export const VISTAS_CALENDARIO = { mes: 'Mês', semana: 'Semana', dia: 'Dia' } as const
 export type VistaCalendario = keyof typeof VISTAS_CALENDARIO
 
-export type TipoEvento = 'prazo' | 'abertura' | 'sessao' | 'entrega'
-/** Três cores no máximo (validadas juntas no fundo escuro): sessão e entrega, ambas de Minhas
+export type TipoEvento = 'prazo' | 'abertura' | 'sessao' | 'entrega' | 'tarefa'
+/** Três cores no máximo (validadas juntas no fundo escuro): sessão, entrega e tarefa, todas de Minhas
  *  licitações, dividem o laranja e se distinguem pelo rótulo escrito. */
 export const TIPOS_EVENTO: Record<TipoEvento, { rotulo: string; curto: string; plural: string; cor: string; ordem: number }> = {
   sessao: { rotulo: 'Sessão pública (Minhas licitações)', curto: 'Sessão', plural: 'sessões', cor: '#e76624', ordem: 1 },
   entrega: { rotulo: 'Entrega da proposta (Minhas licitações)', curto: 'Entrega', plural: 'entregas', cor: '#e76624', ordem: 2 },
+  tarefa: { rotulo: 'Vencimento de tarefa (Minhas licitações)', curto: 'Tarefa', plural: 'tarefas', cor: '#e76624', ordem: 2.5 },
   prazo: { rotulo: 'Fim do prazo de propostas', curto: 'Fim do prazo', plural: 'fins de prazo', cor: '#338ced', ordem: 3 },
   abertura: { rotulo: 'Início do recebimento de propostas', curto: 'Início', plural: 'inícios', cor: '#00a888', ordem: 4 },
 }
@@ -38,6 +39,16 @@ export interface LicitacaoCalendario {
   data_disputa: string | null
   hora_disputa: string | null
   oportunidade_chave?: string | null
+}
+/** 2.067 · Tarefa aberta com vencimento (0054). */
+export interface TarefaCalendario {
+  id: number
+  titulo: string
+  vence_em: string
+  licitacao_id: string
+  licitacao: string
+  /** Nome do responsável já resolvido ("Você", nome da equipe) ou null. */
+  responsavel: string | null
 }
 export interface EventoCalendario {
   tipo: TipoEvento
@@ -131,7 +142,8 @@ const numero = (v: number | string | null) => (v === null || v === '' || !Number
 const hhmm = (h: string | null) => (h && /^\d{1,2}:\d{2}/.test(h.trim()) ? h.trim().padStart(5, '0').slice(0, 5) : null)
 
 /** Eventos por dia dentro de [inicio, fim), em ordem de hora (sem hora por último) e tipo. */
-export function montarEventos(oportunidades: OportunidadeCalendario[], minhas: LicitacaoCalendario[], inicio: string, fim: string) {
+export function montarEventos(oportunidades: OportunidadeCalendario[], minhas: LicitacaoCalendario[], inicio: string, fim: string,
+  tarefas: TarefaCalendario[] = []) {
   const eventos: EventoCalendario[] = []
   const dentro = (d: string) => d >= inicio && d < fim
   for (const o of oportunidades) {
@@ -149,6 +161,13 @@ export function montarEventos(oportunidades: OportunidadeCalendario[], minhas: L
     if (disputa && DIA.test(disputa) && dentro(disputa)) eventos.push({ tipo: 'sessao', dia: disputa, hora: hhmm(l.hora_disputa), ...comum })
     // Entrega no mesmo dia da sessão é o mesmo compromisso (é assim que "Levar para Minhas licitações" preenche).
     if (entrega && DIA.test(entrega) && dentro(entrega) && entrega !== disputa) eventos.push({ tipo: 'entrega', dia: entrega, hora: null, ...comum })
+  }
+  for (const t of tarefas) {
+    const dia = t.vence_em?.slice(0, 10)
+    if (!dia || !DIA.test(dia) || !dentro(dia)) continue
+    eventos.push({ tipo: 'tarefa', dia, hora: null, titulo: t.titulo?.trim() || 'Tarefa', orgao: t.licitacao || null,
+      detalhe: t.responsavel ? `Responsável: ${t.responsavel}` : 'Sem responsável', valor: null,
+      href: `/admin/licitacao/minhas?id=${encodeURIComponent(t.licitacao_id)}`, situacao: null })
   }
   eventos.sort((a, b) => a.dia.localeCompare(b.dia) || TIPOS_EVENTO[a.tipo].ordem - TIPOS_EVENTO[b.tipo].ordem
     || (a.hora ?? '99').localeCompare(b.hora ?? '99') || a.titulo.localeCompare(b.titulo, 'pt-BR'))

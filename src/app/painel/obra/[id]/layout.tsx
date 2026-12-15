@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Bell, LogOut } from 'lucide-react'
 import { EMPRESA } from '@/content/empresa'
-import { lerObra } from '@/lib/painel/dados'
+import { lerEntrega, lerObra } from '@/lib/painel/dados'
 import { NavBase, NavTopo } from '@/components/painel/NavPainel'
 import { SugestaoInstalar } from '@/components/painel/SugestaoInstalar'
 import { sair } from '../../entrar/acoes'
@@ -54,11 +54,12 @@ export default async function ObraLayout({ children, params }: Props) {
   const d = r.dados
   const base = `/painel/obra/${id}`
   const pendentes = d.decisoes.filter(x => x.status === 'pendente').length
+  const entrega = !!(await lerEntrega(id))
 
   return (
-    <div className="min-h-dvh pb-[calc(62px+env(safe-area-inset-bottom))] md:pb-0">
+    <div className="min-h-dvh pb-[calc(62px+env(safe-area-inset-bottom))] md:pb-0 print:pb-0">
       {d.usuario.equipe && (
-        <div className="bg-atencao-fundo text-atencao-texto">
+        <div className="bg-atencao-fundo text-atencao-texto print:hidden">
           <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-[clamp(20px,4vw,48px)] py-2 font-mono text-[11px] uppercase tracking-[0.08em]">
             <span>
               Visualização da equipe · {d.painel?.ativo ? 'painel ligado para o cliente' : 'painel DESLIGADO: o cliente ainda não vê'}
@@ -70,7 +71,7 @@ export default async function ObraLayout({ children, params }: Props) {
         </div>
       )}
 
-      <header className="sticky top-0 z-40 bg-noite/95 pt-[env(safe-area-inset-top)] text-papel backdrop-blur">
+      <header className="sticky top-0 z-40 bg-noite/95 pt-[env(safe-area-inset-top)] text-papel backdrop-blur print:hidden">
         <div className="mx-auto max-w-[1200px] px-[clamp(20px,4vw,48px)]">
           <div className="flex h-16 items-center justify-between gap-4">
             <Link href="/painel" className="flex min-w-0 items-center gap-4" aria-label="Suas obras">
@@ -101,13 +102,13 @@ export default async function ObraLayout({ children, params }: Props) {
             </form>
             </div>
           </div>
-          <NavTopo base={base} pendentes={pendentes} />
+          <NavTopo base={base} pendentes={pendentes} entrega={entrega} />
         </div>
       </header>
 
       {children}
 
-      <footer className="mx-auto max-w-[1200px] px-[clamp(20px,4vw,48px)] py-12 text-[12px] leading-relaxed text-cinza">
+      <footer className="mx-auto max-w-[1200px] px-[clamp(20px,4vw,48px)] py-12 text-[12px] leading-relaxed text-cinza print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-concreto pt-6">
           <span>
             {EMPRESA.nome} · CNPJ {String(EMPRESA.cnpj)} · {EMPRESA.telefone}
@@ -119,7 +120,7 @@ export default async function ObraLayout({ children, params }: Props) {
       </footer>
 
       <SugestaoInstalar />
-      <NavBase base={base} pendentes={pendentes} />
+      <NavBase base={base} pendentes={pendentes} entrega={entrega} />
     </div>
   )
 }

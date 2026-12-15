@@ -7,12 +7,13 @@ import { linkOportunidades } from '@/lib/licitacaoOportunidades'
 import { STATUS, hojeBrasilia, reaisCurto, type StatusLicitacao } from '@/lib/licitacaoPainel'
 import {
   ROTULOS_SEMANA, TIPOS_EVENTO, VISTAS_CALENDARIO, contarTipos, inicioEmBrasilia, intervalo, lerCalendario, linkCalendario,
-  montarEventos, navegar, tituloPeriodo, type EventoCalendario, type LicitacaoCalendario, type OportunidadeCalendario, type VistaCalendario,
+  montarEventos, navegar, tituloPeriodo, type EventoCalendario, type LicitacaoCalendario, type OportunidadeCalendario, type TarefaCalendario, type VistaCalendario,
 } from '@/lib/licitacaoCalendario'
+import { nomeResponsavel } from '@/lib/licitacaoTarefas'
 
 // 2.079–2.080 · Calendário de prazos: o mesmo filtro de Oportunidades, em mês, semana ou dia. Mostra
 // início e fim do prazo de propostas informados pelas fontes e, sempre, a sessão pública e a entrega
-// cadastradas em Minhas licitações.
+// cadastradas em Minhas licitações, e o vencimento das tarefas abertas delas (2.067, 0054).
 
 const COLUNAS = 'chave,objeto,orgao,municipio_unidade,modalidade,valor_estimado,abertura_em,encerramento_em,situacao'
 const POR_PAGINA = 1000   // limite de linhas por resposta do PostgREST no Supabase
@@ -39,6 +40,7 @@ function Marca({ tipo }: { tipo: EventoCalendario['tipo'] }) {
 }
 
 function rotuloSituacao(e: EventoCalendario) {
+  if (e.tipo === 'tarefa') return null
   if (e.tipo === 'sessao' || e.tipo === 'entrega') return STATUS[e.situacao as StatusLicitacao]?.rotulo ?? e.situacao
   return e.situacao
 }
@@ -61,7 +63,7 @@ function Mes({ dias, data, hoje, porDia, filtro }: { dias: string[]; data: strin
         const eventos = porDia.get(d) ?? []
         const fora = d.slice(0, 7) !== mes
         // Até 3 eventos: todos com título. Mais que isso: compromissos de Minhas licitações com título e o resto em contagem.
-        const meus = eventos.filter(e => e.tipo === 'sessao' || e.tipo === 'entrega')
+        const meus = eventos.filter(e => e.tipo === 'sessao' || e.tipo === 'entrega' || e.tipo === 'tarefa')
         const listados = eventos.length <= 3 ? eventos : meus.slice(0, 2)
         const resto = eventos.filter(e => !listados.includes(e))
         return <div key={d} className={`min-h-28 p-1.5 ${fora ? 'bg-zinc-950' : 'bg-zinc-900'}`}>
@@ -135,17 +137,30 @@ export default async function CalendarioLicitacoes({ searchParams }: { searchPar
   const { dias, inicio, fim } = intervalo(vista, data)
 
   const db = await createSupabaseServer()
-  const [prazos, aberturas, minhas] = await Promise.all([
+  const [prazos, aberturas, minhas, tarefas, equipe, usuario] = await Promise.all([
     lerPorData(db, filtro, 'encerramento_em', inicio, fim),
     lerPorData(db, filtro, 'abertura_em', inicio, fim),
     db.from('licitacoes').select('id,titulo,orgao,status,data_entrega,data_disputa,hora_disputa')
       .or(`and(data_disputa.gte.${inicio},data_disputa.lt.${fim}),and(data_entrega.gte.${inicio},data_entrega.lt.${fim})`),
+    db.from('licitacao_tarefas').select('id,titulo,vence_em,responsavel,licitacao_id,licitacoes(titulo)')
+      .is('concluida_em', null).gte('vence_em', inicio).lt('vence_em', fim).limit(2000),
+    db.rpc('licitacao_equipe'),
+    db.auth.getUser(),
   ])
   for (const [nome, r] of [['prazos', prazos.erro], ['aberturas', aberturas.erro], ['Minhas licitações', minhas.error]] as const)
     if (r) console.error(`Falha no calendário (${nome})`, r)
   const erro = prazos.erro || aberturas.erro
   const unicas = new Map([...prazos.linhas, ...aberturas.linhas].map(o => [o.chave, o]))
-  const porDia = montarEventos([...unicas.values()], (minhas.data ?? []) as LicitacaoCalendario[], inicio, fim)
+  // Sem a 0054 a tabela não existe: o calendário segue sem tarefas.
+  const nomes = new Map(((equipe.error ? [] : equipe.data ?? []) as { usuario: string; nome: string }[]).map(m => [m.usuario, m.nome]))
+  const meuId = usuario.data.user?.id ?? null
+  type LinhaTarefa = { id: number; titulo: string; vence_em: string; responsavel: string | null; licitacao_id: string; licitacoes: { titulo: string } | { titulo: string }[] | null }
+  const listaTarefas: TarefaCalendario[] = ((tarefas.error ? [] : tarefas.data ?? []) as unknown as LinhaTarefa[]).map(t => ({
+    id: t.id, titulo: t.titulo, vence_em: t.vence_em, licitacao_id: String(t.licitacao_id),
+    licitacao: (Array.isArray(t.licitacoes) ? t.licitacoes[0]?.titulo : t.licitacoes?.titulo) ?? '',
+    responsavel: t.responsavel ? nomeResponsavel(t.responsavel, nomes, meuId) : null,
+  }))
+  const porDia = montarEventos([...unicas.values()], (minhas.data ?? []) as LicitacaoCalendario[], inicio, fim, listaTarefas)
   const doPeriodo = [...porDia.entries()].filter(([d]) => vista !== 'mes' || d.slice(0, 7) === data.slice(0, 7)).flatMap(([, e]) => e)
   const ativos = descreverFiltro(filtro)
   const ehPadrao = JSON.stringify(filtroParaBanco(filtro)) === JSON.stringify(filtroParaBanco(FILTRO_PADRAO))
@@ -159,7 +174,7 @@ export default async function CalendarioLicitacoes({ searchParams }: { searchPar
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="text-2xl font-semibold">Calendário de prazos</h1>
-        <p className="mt-1 text-sm text-zinc-400">Prazos das oportunidades com os filtros de Oportunidades, e os compromissos de Minhas licitações.
+        <p className="mt-1 text-sm text-zinc-400">Prazos das oportunidades com os filtros de Oportunidades, e os compromissos e tarefas de Minhas licitações.
           {' '}<Link className="text-blue-300 hover:underline" href={linkOportunidades(filtro)}>Ver em lista e ajustar os filtros →</Link></p>
       </div>
       <nav aria-label="Atalhos" className="flex flex-wrap gap-2">
@@ -184,7 +199,7 @@ export default async function CalendarioLicitacoes({ searchParams }: { searchPar
 
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-400">
       {(['prazo', 'abertura', 'sessao'] as const).map(t => <span key={t} className="flex items-center gap-1.5"><Marca tipo={t} />
-        {t === 'sessao' ? 'Sessão pública ou entrega (Minhas licitações)' : TIPOS_EVENTO[t].rotulo}</span>)}
+        {t === 'sessao' ? 'Sessão, entrega ou tarefa (Minhas licitações)' : TIPOS_EVENTO[t].rotulo}</span>)}
       <span className="text-zinc-500">· {doPeriodo.length.toLocaleString('pt-BR')} {doPeriodo.length === 1 ? 'evento' : 'eventos'} no período</span>
       {ativos.length > 0 && <span className="text-zinc-500">· {ativos.map(a => a.startsWith('Objeto: ') && filtro.termos?.join('|') === TERMOS_ENGENHARIA.join('|') ? 'Objeto: termos de engenharia' : a).join(' · ')}</span>}
     </div>

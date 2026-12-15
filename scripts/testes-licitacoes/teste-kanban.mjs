@@ -24,7 +24,7 @@ const cartoes = [
   { tipo: 'oportunidade', chave: 'op/1', etapa: 'nova', titulo: 'Pavimentação de ruas', orgao: 'PREFEITURA X', valor: 1_850_000, prazo: '2026-12-21T13:00:00Z', municipio: 'Niterói' },
   { tipo: 'oportunidade', chave: 'op-2', etapa: 'favoritada', titulo: 'Reforma da escola', orgao: null, valor: null, prazo: null, municipio: null },
   { tipo: 'registro', id: 'r1', etapa: 'analise_tecnica', etapaDesde: tresDias, titulo: 'Drenagem do bairro', orgao: 'SECRETARIA Y', valor: 7000,
-    entrega: '2026-12-20', disputa: null, responsavel: 'Rodrigo', pendencias: 2, oportunidade: 'op-9' },
+    entrega: '2026-12-20', disputa: null, responsavel: 'Rodrigo', pendencias: 2, oportunidade: 'op-9', tarefas: { abertas: 3, atrasadas: 1 } },
   { tipo: 'registro', id: 'r2', etapa: 'descartada', etapaDesde: new Date().toISOString(), titulo: 'Fora do escopo', orgao: null, valor: null,
     entrega: null, disputa: null, responsavel: null, pendencias: 0, oportunidade: null },
 ]
@@ -35,7 +35,9 @@ assert.match(texto, /Entrada Nova oportunidade 171 .* Entrada Favoritada 1 .* An
 assert.match(html, /href="\/admin\/licitacao\/monitoramento\/oportunidade\?chave=op%2F1"/)
 assert.match(html, /href="\/admin\/licitacao\/minhas\?id=r1"/)
 assert.match(texto, /Pavimentação de ruas PREFEITURA X R\$ 1,9 mi Prazo 21\/12 Niterói Fora de Minhas licitações/)
-assert.match(texto, /Drenagem do bairro SECRETARIA Y R\$ 7 mil Entrega 20\/12 2 pendências Rodrigo 3 dias nesta etapa/)
+assert.match(texto, /Drenagem do bairro SECRETARIA Y R\$ 7 mil Entrega 20\/12 2 pendências 3 tarefas, 1 atrasada Rodrigo 3 dias nesta etapa/)
+assert.match(html, /<span class="inline-flex items-center gap-1 text-red-300"><svg[^>]*lucide-list-todo/)
+assert.doesNotMatch(texto, /Fora do escopo[^|]*tarefa/)
 assert.match(texto, /Fora do escopo Nesta etapa desde hoje/)
 assert.match(texto, /Reforma da escola sua favorita/)
 assert.match(html, /href="\/admin\/licitacao\/monitoramento\?abertas=1"[^>]*>Mais 170 na lista/)   // 171 na pesquisa, 1 no quadro

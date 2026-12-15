@@ -61,5 +61,18 @@ assert.deepEqual(C.contarTipos([...porDia.values()].flat()), [{ tipo: 'sessao', 
 console.log('eventos: dia e hora de Brasília, início e fim do prazo, sessão e entrega (no mesmo dia, um só), hora irregular sem hora, fora do intervalo ignorado, ordem por tipo e hora')
 
 assert.equal(new Set(Object.values(C.TIPOS_EVENTO).map(t => t.cor)).size, 3)
-console.log('no máximo três cores (sessão e entrega dividem a mesma, com rótulos diferentes)')
+// 2.067 · Tarefas abertas com vencimento (0054): laranja de Minhas licitações, depois da entrega e antes do prazo.
+const comTarefas = C.montarEventos([{ ...op, abertura_em: null, encerramento_em: '2026-12-13T12:00:00Z' }],
+  [{ id: '7', titulo: 'Escola', orgao: null, status: 'preparacao', data_disputa: null, hora_disputa: null, data_entrega: '2026-12-13' }], '2026-12-01', '2027-01-01',
+  [{ id: 1, titulo: ' Pedir CND ', vence_em: '2026-12-13', licitacao_id: 'a b', licitacao: 'Escola', responsavel: 'Você' },
+   { id: 2, titulo: 'Sem dono', vence_em: '2026-12-13', licitacao_id: '7', licitacao: '', responsavel: null },
+   { id: 3, titulo: 'Fora', vence_em: '2027-01-02', licitacao_id: '7', licitacao: 'Escola', responsavel: null }])
+assert.deepEqual(comTarefas.get('2026-12-13').map(e => [e.tipo, e.titulo]), [['entrega', 'Escola'], ['tarefa', 'Pedir CND'], ['tarefa', 'Sem dono'], ['prazo', 'Reforma da escola']])
+const tarefa = comTarefas.get('2026-12-13')[1]
+assert.deepEqual([tarefa.hora, tarefa.orgao, tarefa.detalhe, tarefa.href, comTarefas.get('2026-12-13')[2].detalhe, comTarefas.get('2026-12-13')[2].orgao],
+  [null, 'Escola', 'Responsável: Você', '/admin/licitacao/minhas?id=a%20b', 'Sem responsável', null])
+assert.equal(comTarefas.has('2027-01-02'), false)
+assert.deepEqual(C.contarTipos([...comTarefas.values()].flat()).map(t => t.tipo), ['entrega', 'tarefa', 'prazo'])
+console.log('tarefas: vencimento como evento de Minhas licitações, com licitação e responsável, entre entrega e prazo; fora do intervalo ignorada')
+console.log('no máximo três cores (sessão, entrega e tarefa dividem a mesma, com rótulos diferentes)')
 console.log('OK — todos os testes passaram')

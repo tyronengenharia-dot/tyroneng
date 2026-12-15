@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { CalendarRange, CircleCheckBig, FileText, House, Images, Wallet } from 'lucide-react'
+import { CalendarRange, CircleCheckBig, FileText, House, Images, KeyRound, Wallet } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const ITENS = [
@@ -14,17 +14,25 @@ const ITENS = [
   { seg: '/decisoes', rotulo: 'Decisões', Icone: CircleCheckBig },
 ] as const
 
+const ENTREGA = { seg: '/entrega', rotulo: 'Entrega', Icone: KeyRound } as const
+
+/** Com a entrega no painel: no computador ela entra no fim; no celular toma o lugar do cronograma. */
+function itens(entrega: boolean, celular: boolean) {
+  if (!entrega) return ITENS
+  return celular ? ITENS.map(i => (i.seg === '/cronograma' ? ENTREGA : i)) : [...ITENS, ENTREGA]
+}
+
 function ativo(pathname: string, base: string, seg: string) {
   return seg === '' ? pathname === base : pathname.startsWith(base + seg)
 }
 
 /** Abas no computador (abaixo da barra do topo). */
-export function NavTopo({ base, pendentes }: { base: string; pendentes: number }) {
+export function NavTopo({ base, pendentes, entrega = false }: { base: string; pendentes: number; entrega?: boolean }) {
   const pathname = usePathname()
   return (
     <nav aria-label="Partes da obra" className="hidden md:block">
       <ul className="flex gap-8">
-        {ITENS.map(({ seg, rotulo }) => {
+        {itens(entrega, false).map(({ seg, rotulo }) => {
           const atual = ativo(pathname, base, seg)
           return (
             <li key={seg}>
@@ -54,15 +62,15 @@ export function NavTopo({ base, pendentes }: { base: string; pendentes: number }
 }
 
 /** Barra inferior no celular, como num aplicativo. */
-export function NavBase({ base, pendentes }: { base: string; pendentes: number }) {
+export function NavBase({ base, pendentes, entrega = false }: { base: string; pendentes: number; entrega?: boolean }) {
   const pathname = usePathname()
   return (
     <nav
       aria-label="Partes da obra"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-linha-escura bg-noite/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-linha-escura bg-noite/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden print:hidden"
     >
       <ul className="grid grid-cols-6">
-        {ITENS.map(({ seg, rotulo, Icone }) => {
+        {itens(entrega, true).map(({ seg, rotulo, Icone }) => {
           const atual = ativo(pathname, base, seg)
           return (
             <li key={seg}>

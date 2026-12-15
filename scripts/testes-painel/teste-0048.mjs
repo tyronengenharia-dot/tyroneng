@@ -1,12 +1,12 @@
-// Teste das migrations 0048, 0051, 0054 e 0055 (Obra Aberta: painel do cliente) num Postgres embutido,
+// Teste das migrations 0048, 0051, 0054, 0055 e 0056 (Obra Aberta: painel do cliente) num Postgres embutido,
 // com esquema simulado das tabelas da obra. Não toca no banco real.
 // Rodar na raiz do projeto:
 //   npm i --no-save @electric-sql/pglite@0.3
-//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql supabase/migrations/0051_obra_aberta_documentos.sql supabase/migrations/0051_obra_aberta_documentos.down.sql supabase/migrations/0054_obra_fotos.sql supabase/migrations/0054_obra_fotos.down.sql supabase/migrations/0055_obra_avisos.sql supabase/migrations/0055_obra_avisos.down.sql
+//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql supabase/migrations/0051_obra_aberta_documentos.sql supabase/migrations/0051_obra_aberta_documentos.down.sql supabase/migrations/0054_obra_fotos.sql supabase/migrations/0054_obra_fotos.down.sql supabase/migrations/0055_obra_avisos.sql supabase/migrations/0055_obra_avisos.down.sql supabase/migrations/0056_obra_entrega.sql supabase/migrations/0056_obra_entrega.down.sql
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 
-const [, , up, down, up51, down51, up54, down54, up55, down55] = process.argv
+const [, , up, down, up51, down51, up54, down54, up55, down55, up56, down56] = process.argv
 const db = new PGlite()
 let falhas = 0
 const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FALHA'} ${msg}`); if (!cond) falhas++ }
@@ -120,6 +120,8 @@ const sqlUp54 = readFileSync(up54, 'utf8')
 const sqlDown54 = readFileSync(down54, 'utf8')
 const sqlUp55 = readFileSync(up55, 'utf8')
 const sqlDown55 = readFileSync(down55, 'utf8')
+const sqlUp56 = readFileSync(up56, 'utf8')
+const sqlDown56 = readFileSync(down56, 'utf8')
 await db.exec(sqlUp)
 ok(true, 'migration 0048 aplicada')
 await db.exec(sqlUp)
@@ -135,6 +137,9 @@ ok((await q(`select public from storage.buckets where id='obra-fotos'`))[0]?.pub
 await db.exec(sqlUp55)
 await db.exec(sqlUp55)
 ok(true, 'migration 0055 aplicada duas vezes (idempotente)')
+await db.exec(sqlUp56)
+await db.exec(sqlUp56)
+ok(true, 'migration 0056 aplicada duas vezes (idempotente)')
 ok((await q(`select table_name from information_schema.columns where table_schema='public' and column_name='visivel_cliente' and table_name like 'documentos%'`)).map(r => r.table_name).join() === 'documentos_obras', '0051: visibilidade só em documentos_obras')
 
 // 1.5.02b
@@ -290,6 +295,69 @@ ok(p2.decisoes.length === 1 && p2.decisoes[0].aditivo_numero === 2, 'cancelada s
   await como('authenticated', staff, () => q(`select painel_avisos_marcar(array(select id from obra_avisos where enviado_em is null)) r`))
 }
 
+// Entrega da obra (0056)
+{
+  const arq = { ...cliente, email: 'arq@x.com' }
+  const ent = async (quem) => (await como('authenticated', quem, () => q(`select painel_entrega('${OBRA}') r`)))[0].r
+  const st = (sql) => como('authenticated', staff, () => erro(db.query(sql)))
+  ok((await ent(cliente)) === null, 'entrega: sem linha, cliente recebe nulo')
+  ok((await st(`insert into obra_entrega (obra_id) values ('${OBRA}')`)) === null, 'entrega: equipe cria (preparando)')
+  ok((await ent(cliente)) === null, 'entrega: preparando, cliente não vê')
+  ok((await ent(staff))?.status === 'preparando', 'entrega: preparando, equipe vê (prévia)')
+  ok((await como('authenticated', intruso, () => erro(db.query(`select painel_entrega('${OBRA}')`)))) === '42501', 'entrega: e-mail sem acesso é barrado')
+  ok((await como('anon', {}, () => erro(db.query(`select painel_entrega('${OBRA}')`)))) === '42501', 'entrega: anon é barrado')
+  ok((await como('authenticated', cliente, () => q(`select * from obra_entrega`))).length === 0, 'entrega: cliente não lê a tabela')
+  ok((await como('authenticated', cliente, () => erro(db.query(`insert into obra_vistoria_pendencias (obra_id, descricao) values ('${OBRA}', 'Forjada')`)))) === '42501', 'entrega: cliente não grava pendência')
+  ok((await st(`update obra_entrega set status='entregue' where obra_id='${OBRA}'`)) === '23514', 'entrega: entregue exige data')
+  ok((await st(`update obra_entrega set recebido_em=now() where obra_id='${OBRA}'`)) === '42501', 'entrega: equipe não registra recebimento')
+  ok((await st(`insert into obra_entrega_sistemas (obra_id, nome, garantias) values ('${OBRA}', 'X1', '[{"item":"Teste","meses":0}]')`)) === '23514', 'sistemas: garantia de 0 meses recusada')
+  ok((await st(`insert into obra_entrega_sistemas (obra_id, nome, garantias) values ('${OBRA}', 'X2', '[{"item":"Teste","meses":1.5}]')`)) === '23514', 'sistemas: meses quebrados recusados')
+  ok((await st(`insert into obra_entrega_sistemas (obra_id, nome, manutencoes) values ('${OBRA}', 'X3', '[{"atividade":"Limpar ralos","meses":3,"quem":"vizinho"}]')`)) === '23514', 'sistemas: responsável inválido recusado')
+  ok((await st(`insert into obra_entrega_sistemas (obra_id, nome, garantias) values ('${OBRA}', 'X4', '{"item":"x"}')`)) === '23514', 'sistemas: lista precisa ser array')
+  ok((await st(`insert into obra_entrega_sistemas (obra_id, nome, cuidados, garantias, manutencoes, ordem) values
+    ('${OBRA}', 'Impermeabilização', 'Não perfure pisos de áreas molhadas.', '[{"item":"Estanqueidade","meses":60}]', '[{"atividade":"Revisar rejuntes e ralos","meses":12,"quem":"proprietario"}]', 1),
+    ('${OBRA}', 'Instalações elétricas', null, '[{"item":"Instalação","meses":36},{"item":"Equipamentos","meses":12}]', '[{"atividade":"Testar o DR","meses":1,"quem":"proprietario"},{"atividade":"Reapertar o quadro","meses":24,"quem":"especializada"}]', 2)`)) === null, 'sistemas: equipe grava sistemas válidos')
+  await st(`insert into obra_vistoria_pendencias (obra_id, ambiente, descricao, prazo, ordem) values ('${OBRA}', 'Suíte', 'Ajustar porta do armário', '2026-12-20', 1), ('${OBRA}', 'Varanda', 'Retocar pintura do guarda-corpo', null, 2)`)
+  await st(`insert into documentos_obras (id, obra_id, nome, tipo, url, visivel_cliente) values
+    ('00000000-0000-0000-0000-0000000000f1', '${OBRA}', 'Termo assinado', 'outro', 'https://x/termo.pdf', false),
+    ('00000000-0000-0000-0000-0000000000f2', '${OBRA}', 'Manual do proprietário', 'outro', 'https://x/manual.pdf', true),
+    ('00000000-0000-0000-0000-0000000000f3', '${OBRA2}', 'De outra obra', 'outro', 'https://x/outra.pdf', true)`)
+  await st(`update obra_entrega set status='vistoria', vistoria_em='2026-12-18', termo_documento_id='00000000-0000-0000-0000-0000000000f1', manual_documento_id='00000000-0000-0000-0000-0000000000f2' where obra_id='${OBRA}'`)
+  let e = await ent(cliente)
+  ok(e?.status === 'vistoria' && e.pendencias.length === 2, 'vistoria: cliente vê as pendências')
+  ok(e.sistemas.length === 0 && e.manual === null && e.manual_publicado === false, 'vistoria: garantias e manual só depois de publicados')
+  ok((await ent(staff)).sistemas.length === 2, 'vistoria: equipe vê os sistemas antes de publicar (prévia)')
+  ok(e.termo === null, 'termo: documento escondido do cliente não aparece')
+  ok(e.pode_receber === false, 'vistoria: ainda não dá para confirmar recebimento')
+  ok((await como('authenticated', cliente, () => erro(db.query(`select painel_entrega_receber('${OBRA}')`)))) === '22023', 'vistoria: confirmar recebimento é recusado')
+  await st(`update obra_entrega set manual_publicado_em=now() where obra_id='${OBRA}'`)
+  await st(`update documentos_obras set visivel_cliente=true where id='00000000-0000-0000-0000-0000000000f1'`)
+  e = await ent(cliente)
+  ok(e.sistemas.length === 2 && e.sistemas[1].garantias.length === 2 && e.sistemas[1].manutencoes[1].quem === 'especializada', 'publicado: cliente vê sistemas, garantias e manutenções')
+  ok(e.manual?.url === 'https://x/manual.pdf' && e.termo?.nome === 'Termo assinado', 'publicado: manual e termo liberados aparecem')
+  await st(`update obra_entrega set termo_documento_id='00000000-0000-0000-0000-0000000000f3' where obra_id='${OBRA}'`)
+  ok((await ent(cliente)).termo === null, 'termo: documento de outra obra não aparece')
+  await st(`update obra_vistoria_pendencias set resolvida_em='2026-12-19' where descricao like 'Ajustar%'`)
+  await st(`update obra_entrega set status='entregue', entregue_em='2026-12-20' where obra_id='${OBRA}'`)
+  ok((await ent(cliente)).pode_receber === true && (await ent(arq)).pode_receber === false, 'entregue: só quem decide pode confirmar')
+  ok((await ent(cliente)).pendencias[0].resolvida_em === null, 'pendências abertas vêm primeiro')
+  ok((await como('authenticated', arq, () => erro(db.query(`select painel_entrega_receber('${OBRA}')`)))) === '42501', 'recebimento: arquiteta sem permissão é barrada')
+  ok((await como('authenticated', cliente, () => erro(db.query(`select painel_entrega_receber('${OBRA}', repeat('x', 1001))`)))) === '22023', 'recebimento: comentário longo recusado')
+  const r = (await como('authenticated', cliente, () => q(`select painel_entrega_receber('${OBRA}', 'Tudo certo, obrigada') r`)))[0].r
+  ok(r.ressalvas === 1, 'recebimento gravado com 1 ressalva (pendência aberta)')
+  e = await ent(cliente)
+  ok(e.recebido?.nome === 'Ana Souza' && e.recebido.comentario === 'Tudo certo, obrigada' && e.recebido.ressalvas[0].descricao.startsWith('Retocar') && e.pode_receber === false, 'recebimento: quem, comentário e ressalvas no painel')
+  ok((await como('authenticated', cliente, () => erro(db.query(`select painel_entrega_receber('${OBRA}')`)))) === '22023', 'recebimento: não confirma duas vezes')
+  ok((await st(`update obra_entrega set entregue_em='2026-12-01' where obra_id='${OBRA}'`)) === '42501', 'recebida: data da entrega não muda')
+  ok((await st(`update obra_entrega set recebido_comentario='editado' where obra_id='${OBRA}'`)) === '42501', 'recebida: recebimento não é editado')
+  ok((await st(`update obra_entrega set status='vistoria' where obra_id='${OBRA}'`)) === '42501', 'recebida: situação não volta')
+  ok((await st(`delete from obra_entrega where obra_id='${OBRA}'`)) === '42501', 'recebida: não é apagada')
+  ok((await st(`update obra_entrega set mensagem='Bem-vindos à casa nova.' where obra_id='${OBRA}'`)) === null, 'recebida: mensagem ainda pode mudar')
+  await st(`update obra_vistoria_pendencias set resolvida_em='2026-12-22' where resolvida_em is null`)
+  e = await ent(cliente)
+  ok(e.recebido.ressalvas.length === 1 && e.pendencias.every(p => p.resolvida_em), 'ressalvas guardadas não mudam quando a pendência é resolvida')
+}
+
 // Painel desligado
 await como('authenticated', staff, () => db.query(`update obra_painel set ativo=false where obra_id='${OBRA}'`))
 ok((await como('authenticated', cliente, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === '42501', 'painel desligado: cliente não abre')
@@ -299,7 +367,11 @@ ok((await como('authenticated', cliente, () => q(`select name from storage.objec
 await como('authenticated', staff, () => db.query(`insert into diarios_obra (obra_id,data,numero) values ('${OBRA}','2026-12-15',22)`))
 ok((await q(`select count(*)::int n from obra_avisos where enviado_em is null`))[0].n === 0, 'painel desligado: nada entra na fila de avisos')
 
+ok((await como('authenticated', cliente, () => erro(db.query(`select painel_entrega('${OBRA}')`)))) === '42501', 'painel desligado: cliente não abre a entrega')
+
 // Reverter e reaplicar
+await db.exec(sqlDown56)
+ok((await q(`select to_regclass('public.obra_entrega') r`))[0].r === null, 'down 0056: entrega removida')
 await db.exec(sqlDown55)
 ok((await q(`select to_regclass('public.obra_avisos') r`))[0].r === null, 'down 0055: fila removida')
 await db.exec(sqlDown54)
@@ -313,6 +385,8 @@ await db.exec(sqlUp)
 await db.exec(sqlUp51)
 await db.exec(sqlUp54)
 await db.exec(sqlUp55)
+await db.exec(sqlUp56)
+ok((await como('authenticated', staff, () => erro(db.query(`select painel_entrega('${OBRA}')`)))) === null, 'up 0056 de novo depois do down: painel_entrega funciona')
 ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === null, 'up 0048 + 0051 + 0054 + 0055 de novo depois do down: painel_obra funciona')
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo')

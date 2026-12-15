@@ -122,6 +122,18 @@ assert.equal(T.validarTarefa('  ', '').ok, false); assert.equal(T.validarTarefa(
 assert.match(T.mensagemErroTarefas({ code: 'PGRST205' }), /0054/)
 assert.equal(T.mensagemErroTarefas({ code: '23514', message: 'O responsável precisa ser alguém da equipe.' }), 'O responsável precisa ser alguém da equipe.')
 assert.match(T.mensagemErroTarefas({ code: '23514', message: 'violates check constraint' }), /1 a 300/)
+const abertasPainel = [
+  { id: 1, titulo: 'a', responsavel: FUNCIONARIO, vence_em: '2026-12-12', licitacao_id: 'x', licitacao: 'Drenagem' },
+  { id: 2, titulo: 'b', responsavel: ADMIN, vence_em: '2026-12-21', licitacao_id: 'x', licitacao: 'Drenagem' },
+  { id: 3, titulo: 'c', responsavel: FUNCIONARIO, vence_em: null, licitacao_id: 'y', licitacao: 'Escola' },
+  { id: 4, titulo: 'd', responsavel: null, vence_em: '2026-12-22', licitacao_id: 'y', licitacao: 'Escola' },
+  { id: 5, titulo: 'e', responsavel: null, vence_em: '2026-12-14', licitacao_id: 'y', licitacao: 'Escola' },
+]
+const quadro = T.painelTarefas(abertasPainel, hoje, FUNCIONARIO, 2)
+assert.deepEqual({ ...quadro, lista: quadro.lista.map(t => t.id) }, { abertas: 5, atrasadas: 1, semana: 2, minhas: 2, lista: [1, 5], restantes: 1 })
+assert.equal(T.painelTarefas(abertasPainel, hoje, null).minhas, 0)
+assert.deepEqual([...T.contarPorLicitacao(abertasPainel, hoje)], [['x', { abertas: 2, atrasadas: 1 }], ['y', { abertas: 3, atrasadas: 0 }]])
+console.log('Painel e Kanban: atrasadas, vencendo em 7 dias (até o mesmo dia da semana seguinte), suas abertas, lista pelo vencimento; contagem por licitação')
 console.log('tela: prazo (atrasada, hoje, amanhã, em até 3 dias, futura, sem prazo, concluída) no dia de Brasília, ordem por vencimento, resumo, nomes e validação')
 
 // Desenho (sem banco: "Carregando…").

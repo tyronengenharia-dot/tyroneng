@@ -1,5 +1,6 @@
 import { cache } from 'react'
 import { createSupabaseServer, PAPEIS_EQUIPE } from '@/lib/supabaseServer'
+import type { EntregaPainel } from './entrega'
 
 // Painel do cliente "Obra Aberta" (Fase 4). O cliente nunca lê tabela: tudo vem
 // das funções painel_* da migration 0048, que devolvem só os campos permitidos.
@@ -225,3 +226,17 @@ function normalizar(d: DadosPainel): DadosPainel {
     },
   }
 }
+
+// Entrega da obra (item 5.03, migration 0056). painel_entrega devolve null quando não há
+// entrega para mostrar.
+/** Entrega da obra, ou null (sem entrega, sem a 0056 ou sem acesso). */
+export const lerEntrega = cache(async (obraId: string): Promise<EntregaPainel | null> => {
+  const db = await createSupabaseServer()
+  const { data, error } = await db.rpc('painel_entrega', { p_obra_id: obraId })
+  if (error) {
+    // Sem a migration (PGRST202) ou sem acesso (42501): a página da obra já trata o acesso.
+    if (error.code !== 'PGRST202' && error.code !== '42501') console.error('[painel] painel_entrega', error.code, error.message)
+    return null
+  }
+  return (data as EntregaPainel | null) ?? null
+})

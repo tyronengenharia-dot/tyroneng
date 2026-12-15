@@ -5,6 +5,7 @@ import { TERMOS_ENGENHARIA, descreverFiltro, filtroParaBanco, lerFiltro, type Fi
 import { FILTRO_INICIAL, linkOportunidades } from '@/lib/licitacaoOportunidades'
 import { ehEtapa, etapaDoStatus, linkKanban, type Cartao, type CartaoOportunidade, type CartaoRegistro } from '@/lib/licitacaoKanban'
 import { KanbanCliente } from '@/components/licitacoes/KanbanCliente'
+import { contarPorLicitacao, hojeBrasilia } from '@/lib/licitacaoTarefas'
 
 // 2.069, 2.070, 2.038 · Kanban: Minhas licitações nas 14 etapas e nos resultados, e as oportunidades da
 // pesquisa (mesmo filtro de Oportunidades) ainda não levadas, em "Nova oportunidade" e "Favoritada".
@@ -40,8 +41,10 @@ export default async function KanbanLicitacoes({ searchParams }: { searchParams:
   const linhas = (registros.data ?? []) as LinhaRegistro[]
   const levadas = [...new Set(linhas.map(l => l.oportunidade_chave).filter((c): c is string => !!c))]
 
-  const [checklist, favoritas, novas, levadasNaPesquisa] = await Promise.all([
+  const [checklist, tarefas, favoritas, novas, levadasNaPesquisa] = await Promise.all([
     db.from('licitacao_checklist').select('licitacao_id,status'),
+    // 2.067 · Tarefas abertas (0054); sem a tabela, o cartão só não mostra tarefas.
+    db.from('licitacao_tarefas').select('licitacao_id,vence_em').is('concluida_em', null).limit(5000),
     db.rpc('licitacao_oportunidades_filtradas', { p_filtro: { ...p_filtro, favoritos: true } }, { count: 'exact' })
       .select(COLUNAS_OPORTUNIDADE).order('encerramento_em', { ascending: true, nullsFirst: false }).order('chave').limit(200),
     db.rpc('licitacao_oportunidades_filtradas', { p_filtro }, { count: 'exact' })
@@ -55,10 +58,12 @@ export default async function KanbanLicitacoes({ searchParams }: { searchParams:
 
   const pendencias = new Map<string, number>()
   for (const c of checklist.data ?? []) if (c.status !== 'concluido') pendencias.set(c.licitacao_id, (pendencias.get(c.licitacao_id) ?? 0) + 1)
+  const porLicitacao = contarPorLicitacao(tarefas.error ? [] : tarefas.data ?? [], hojeBrasilia())
   const cartoesRegistro: CartaoRegistro[] = linhas.map(l => ({
     tipo: 'registro', id: String(l.id), etapa: ehEtapa(l.etapa) ? l.etapa : etapaDoStatus(l.status), etapaDesde: l.etapa_desde ?? null,
     titulo: l.titulo, orgao: l.orgao, valor: numero(l.valor_estimado), entrega: l.data_entrega, disputa: l.data_disputa,
     responsavel: l.responsavel || null, pendencias: pendencias.get(String(l.id)) ?? 0, oportunidade: l.oportunidade_chave ?? null,
+    tarefas: porLicitacao.get(String(l.id)),
   }))
   const jaLevada = new Set(levadas)
   const paraCartao = (o: LinhaOportunidade, etapa: 'nova' | 'favoritada'): CartaoOportunidade => ({

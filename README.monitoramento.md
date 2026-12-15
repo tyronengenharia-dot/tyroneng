@@ -34,7 +34,7 @@ Kanban (2.069–2.071, 2.038, migração 0051): `/admin/licitacao/monitoramento/
 
 Histórico e notas (2.066, 2.071, migração 0053): cada licitação de Minhas licitações mostra a linha do tempo das movimentações e das notas ou decisões (`licitacao_notas`; só o autor edita; o autor ou um admin apaga). `licitacao_autores(ids)` devolve o nome de quem escreveu ou moveu, só para a equipe. As regras da tela ficam em `src/lib/licitacaoHistorico.ts`.
 
-Tarefas (2.067, migração 0054): cada licitação de Minhas licitações tem tarefas (`licitacao_tarefas`) com responsável da equipe (`licitacao_equipe()`), vencimento e conclusão gravada pelo banco (quem e quando). A equipe edita e conclui; quem criou ou um admin apaga. Regras de prazo e ordem em `src/lib/licitacaoTarefas.ts`.
+Tarefas (2.067, migração 0054): cada licitação de Minhas licitações tem tarefas (`licitacao_tarefas`) com responsável da equipe (`licitacao_equipe()`), vencimento e conclusão gravada pelo banco (quem e quando). A equipe edita e conclui; quem criou ou um admin apaga. Regras de prazo e ordem em `src/lib/licitacaoTarefas.ts`. As tarefas abertas também aparecem no Painel (cartão Tarefas), no cartão do Kanban e no Calendário (vencimento).
 
 ## Ativação
 

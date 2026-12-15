@@ -6,7 +6,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react'
-import { CalendarClock, ListChecks, Star, User } from 'lucide-react'
+import { CalendarClock, ListChecks, ListTodo, Star, User } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { linkOportunidades } from '@/lib/licitacaoOportunidades'
 import type { FiltroLicitacoes } from '@/lib/licitacaoFiltros'
@@ -167,6 +167,9 @@ function CartaoKanban({ c, ocupado, podeMover, arrastar, mover }: {
       {c.tipo === 'oportunidade' && c.municipio && <span className="truncate">{c.municipio}</span>}
       {c.tipo === 'registro' && c.pendencias > 0 && <span className="inline-flex items-center gap-1 text-amber-300"><ListChecks className="h-3 w-3" aria-hidden />
         {c.pendencias} {c.pendencias === 1 ? 'pendência' : 'pendências'}</span>}
+      {c.tipo === 'registro' && !!c.tarefas?.abertas && <span className={`inline-flex items-center gap-1 ${c.tarefas.atrasadas ? 'text-red-300' : 'text-zinc-300'}`}>
+        <ListTodo className="h-3 w-3" aria-hidden />{c.tarefas.abertas} {c.tarefas.abertas === 1 ? 'tarefa' : 'tarefas'}
+        {c.tarefas.atrasadas > 0 && `, ${c.tarefas.atrasadas} ${c.tarefas.atrasadas === 1 ? 'atrasada' : 'atrasadas'}`}</span>}
       {c.tipo === 'registro' && c.responsavel && <span className="inline-flex items-center gap-1"><User className="h-3 w-3" aria-hidden />{c.responsavel}</span>}
       {c.tipo === 'oportunidade' && c.etapa === 'favoritada' && <span className="inline-flex items-center gap-1 text-amber-300"><Star className="h-3 w-3" aria-hidden />sua favorita</span>}
     </div>

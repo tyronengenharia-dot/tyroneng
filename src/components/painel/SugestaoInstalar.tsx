@@ -63,7 +63,7 @@ export function SugestaoInstalar() {
     <div
       role="dialog"
       aria-label="Instalar o Obra Aberta"
-      className="fixed inset-x-3 bottom-[calc(74px+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md bg-grafite p-4 text-papel shadow-[0_24px_60px_-20px_rgba(0,0,0,0.7)] ring-1 ring-papel/10 md:bottom-6 md:right-6 md:left-auto"
+      className="fixed inset-x-3 bottom-[calc(74px+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md bg-grafite p-4 text-papel shadow-[0_24px_60px_-20px_rgba(0,0,0,0.7)] ring-1 ring-papel/10 md:bottom-6 md:right-6 md:left-auto print:hidden"
     >
       <div className="flex items-start gap-4">
         {/* eslint-disable-next-line @next/next/no-img-element -- ícone pequeno local */}

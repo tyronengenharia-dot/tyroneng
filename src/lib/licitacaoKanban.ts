@@ -61,6 +61,8 @@ export interface CartaoRegistro {
   disputa: string | null
   responsavel: string | null
   pendencias: number
+  /** 2.067 · Tarefas abertas e atrasadas (0054); zero antes dela. */
+  tarefas?: { abertas: number; atrasadas: number }
   oportunidade: string | null
 }
 /** Cartão de uma oportunidade da pesquisa ainda fora de Minhas licitações (só em Nova e Favoritada). */

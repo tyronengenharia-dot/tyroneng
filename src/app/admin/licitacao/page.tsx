@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { AlertTriangle, CalendarClock, Clock, ExternalLink, FileText, Percent, Sparkles, Star, Trophy } from 'lucide-react'
+import { AlertTriangle, CalendarClock, Clock, ExternalLink, FileText, ListTodo, Percent, Sparkles, Star, Trophy } from 'lucide-react'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { PainelAlteracoes, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
@@ -9,6 +9,7 @@ import {
   STATUS, diasEntre, hojeBrasilia, reais, reaisCurto, resumirLicitacoes, rotuloDia,
   type LinhaChecklist, type LinhaLicitacao, type StatusLicitacao,
 } from '@/lib/licitacaoPainel'
+import { nomeResponsavel, painelTarefas, prazoTarefa, type TarefaAberta } from '@/lib/licitacaoTarefas'
 
 // Painel da Central: o que a Tyron está disputando (Minhas licitações), o que vence nos próximos
 // dias, urgências e as novas oportunidades. As abas seguintes têm a procura e a parte técnica.
@@ -42,7 +43,7 @@ export default async function PainelCentral() {
     { p_filtro: filtroParaBanco({ abertas: true, ...(termos ? { termos: TERMOS_ENGENHARIA } : {}) }) }, { count: 'exact' })
     .select(COLUNAS_OPORTUNIDADE)
 
-  const [licitacoes, checklist, novasHoje, novasSemana, vencendo, favoritos, eventos, situacao] = await Promise.all([
+  const [licitacoes, checklist, novasHoje, novasSemana, vencendo, favoritos, eventos, situacao, tarefas, equipe, usuario] = await Promise.all([
     // Todas as colunas: o Painel funciona antes e depois da migração 0043 (valores do resultado).
     db.from('licitacoes').select('*'),
     db.from('licitacao_checklist').select('licitacao_id,status'),
@@ -53,6 +54,10 @@ export default async function PainelCentral() {
     // Alterações (suspensão, revogação, prorrogação…) só das favoritas.
     db.rpc('licitacao_eventos_recentes', { p_filtro: filtroParaBanco({ favoritos: true }), p_dias: 30, p_limite: 10 }),
     db.from('licitacao_coletas_situacao').select(COLUNAS_SITUACAO),
+    // 2.067 · Tarefas abertas (0054); sem a tabela, o cartão de tarefas não aparece.
+    db.from('licitacao_tarefas').select('id,titulo,responsavel,vence_em,licitacao_id,licitacoes(titulo)').is('concluida_em', null).limit(5000),
+    db.rpc('licitacao_equipe'),
+    db.auth.getUser(),
   ])
   const chavesFavoritas = (favoritos.data ?? []).map(f => f.chave as string)
   const favoritasAbertas = (chavesFavoritas.length
@@ -63,6 +68,12 @@ export default async function PainelCentral() {
   const maiorStatus = Math.max(1, ...Object.values(resumo.porStatus))
   const dataExtenso = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' }).format(momento)
   const listaEventos = (eventos.data ?? []) as EventoLicitacao[]
+  const meuId = usuario.data.user?.id ?? null
+  const nomes = new Map(((equipe.error ? [] : equipe.data ?? []) as { usuario: string; nome: string }[]).map(m => [m.usuario, m.nome]))
+  type LinhaTarefa = Omit<TarefaAberta, 'licitacao'> & { licitacoes: { titulo: string } | { titulo: string }[] | null }
+  const abertasTarefas: TarefaAberta[] = ((tarefas.error ? [] : tarefas.data ?? []) as unknown as LinhaTarefa[]).map(({ licitacoes: l, ...t }) =>
+    ({ ...t, licitacao_id: String(t.licitacao_id), licitacao: (Array.isArray(l) ? l[0]?.titulo : l?.titulo) ?? '' }))
+  const quadroTarefas = tarefas.error ? null : painelTarefas(abertasTarefas, hoje, meuId)
 
   return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
     <header className="flex flex-wrap items-end justify-between gap-3">
@@ -103,6 +114,29 @@ export default async function PainelCentral() {
               </Link>
             </li>)}</ul>
           </section>
+
+          {quadroTarefas && <section aria-labelledby="tarefas" className={cartao}>
+            <h2 id="tarefas" className="mb-3 flex items-center gap-2 font-semibold"><ListTodo className="h-4 w-4 text-[#FF8A5B]" />Tarefas</h2>
+            <dl className="grid grid-cols-3 gap-2 text-center">
+              {([['Atrasadas', quadroTarefas.atrasadas, quadroTarefas.atrasadas ? 'text-red-300' : ''], ['Vencem em 7 dias', quadroTarefas.semana, ''],
+                ['Suas abertas', quadroTarefas.minhas, '']] as const).map(([rotulo, n, cor]) =>
+                <div key={rotulo} className="rounded-lg bg-zinc-950/60 p-2"><dt className="text-xs text-zinc-400">{rotulo}</dt><dd className={`text-xl font-semibold ${cor}`}>{n}</dd></div>)}
+            </dl>
+            {!quadroTarefas.lista.length && <p className="mt-3 text-sm text-zinc-400">{quadroTarefas.abertas
+              ? `Nenhuma tarefa atrasada nem vencendo na semana (${quadroTarefas.abertas} ${quadroTarefas.abertas === 1 ? 'aberta' : 'abertas'}).`
+              : 'Nenhuma tarefa aberta. Crie tarefas na página de cada licitação.'}</p>}
+            <ul className="mt-3 space-y-2">{quadroTarefas.lista.map(t => {
+              const prazoT = prazoTarefa({ vence_em: t.vence_em, concluida_em: null }, hoje)
+              return <li key={t.id}>
+                <Link href={`${MINHAS}?id=${t.licitacao_id}`} className={`block rounded-lg border-l-4 bg-zinc-950/60 p-3 hover:bg-zinc-800/60 ${prazoT.situacao === 'atrasada' ? 'border-red-500' : prazoT.situacao === 'hoje' ? 'border-amber-400' : 'border-zinc-700'}`}>
+                  <span className="block text-sm font-medium text-white">{t.titulo}</span>
+                  <span className="block text-xs text-zinc-400">{prazoT.texto} · {nomeResponsavel(t.responsavel, nomes, meuId)}</span>
+                  {t.licitacao && <span className="block truncate text-xs text-zinc-500">{t.licitacao}</span>}
+                </Link>
+              </li>
+            })}</ul>
+            {quadroTarefas.restantes > 0 && <p className="mt-2 text-xs text-zinc-500">e mais {quadroTarefas.restantes} até daqui a 7 dias.</p>}
+          </section>}
 
           <section aria-labelledby="semana" className={cartao}>
             <h2 id="semana" className="mb-3 flex items-center gap-2 font-semibold"><CalendarClock className="h-4 w-4 text-sky-400" />Próximos 7 dias</h2>

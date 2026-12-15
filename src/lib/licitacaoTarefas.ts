@@ -71,3 +71,41 @@ export function mensagemErroTarefas(erro: { code?: string; message?: string } | 
   if (erro.code === '42501') return 'Sem permissão: apagar, só quem criou a tarefa ou um admin.'
   return 'Não foi possível salvar. Tente de novo.'
 }
+
+/** Tarefa aberta com o título da licitação, para o Painel, o Kanban e o Calendário. */
+export interface TarefaAberta {
+  id: number
+  titulo: string
+  responsavel: string | null
+  vence_em: string | null
+  licitacao_id: string
+  licitacao: string
+}
+
+/** Tarefas abertas e atrasadas de cada licitação (cartão do Kanban). */
+export function contarPorLicitacao(abertas: Pick<TarefaAberta, 'licitacao_id' | 'vence_em'>[], hoje: string): Map<string, { abertas: number; atrasadas: number }> {
+  const m = new Map<string, { abertas: number; atrasadas: number }>()
+  for (const t of abertas) {
+    const c = m.get(String(t.licitacao_id)) ?? { abertas: 0, atrasadas: 0 }
+    c.abertas++
+    if (t.vence_em && t.vence_em < hoje) c.atrasadas++
+    m.set(String(t.licitacao_id), c)
+  }
+  return m
+}
+
+/** Painel: atrasadas, as que vencem nos próximos 7 dias, as abertas de quem vê e a lista do que vence até lá
+ *  (atrasadas primeiro), com no máximo `limite` itens. */
+export function painelTarefas(abertas: TarefaAberta[], hoje: string, meuId: string | null, limite = 8) {
+  const ate = new Date(Date.parse(`${hoje}T12:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10)
+  const comPrazo = abertas.filter(t => t.vence_em && t.vence_em <= ate)
+    .sort((a, b) => a.vence_em!.localeCompare(b.vence_em!) || a.id - b.id)
+  return {
+    abertas: abertas.length,
+    atrasadas: comPrazo.filter(t => t.vence_em! < hoje).length,
+    semana: comPrazo.filter(t => t.vence_em! >= hoje).length,
+    minhas: meuId ? abertas.filter(t => t.responsavel === meuId).length : 0,
+    lista: comPrazo.slice(0, limite),
+    restantes: Math.max(0, comPrazo.length - limite),
+  }
+}

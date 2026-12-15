@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, Camera, HardHat } from 'lucide-react'
-import { lerObra, ROTULO_PAPEL } from '@/lib/painel/dados'
+import { ArrowRight, Camera, HardHat, KeyRound } from 'lucide-react'
+import { lerEntrega, lerObra, ROTULO_PAPEL } from '@/lib/painel/dados'
 import { resumoObra } from '@/lib/painel/calculos'
 import { dataComSemana, dataCurta, iniciais, impactoDias, impactoReais, pct, reaisRedondo } from '@/lib/painel/formato'
 import { Anel, Barra, ChipStatus, Numero, TituloSecao } from '@/components/painel/ui'
@@ -27,6 +27,9 @@ export default async function Inicio({ params }: Props) {
   const aditivoPct = f.contratado_inicial > 0 ? (f.aditivos / f.contratado_inicial) * 100 : 0
   const primeiroNome = d.usuario.nome?.split(' ')[0]
   const rt = d.responsavel
+  const entrega = await lerEntrega(id)
+  const entregaVisivel = entrega && entrega.status !== 'preparando'
+  const pendEntrega = entrega?.pendencias.filter(p => !p.resolvida_em).length ?? 0
 
   return (
     <>
@@ -96,6 +99,37 @@ export default async function Inicio({ params }: Props) {
       </section>
 
       <main className="mx-auto max-w-[1200px] space-y-14 px-[clamp(20px,4vw,48px)] py-12 md:space-y-20 md:py-16">
+        {/* ── Entrega ─────────────────────────────────────────────────── */}
+        {entregaVisivel && (
+          <section aria-label="Entrega da obra">
+            <Link
+              href={`${base}/entrega`}
+              className={`group flex flex-wrap items-center justify-between gap-4 border-l-2 px-6 py-5 ${entrega.pode_receber ? 'border-sinal bg-grafite text-papel' : 'border-ok-escuro bg-branco ring-1 ring-concreto/70'}`}
+            >
+              <div className="flex items-start gap-4">
+                <KeyRound aria-hidden="true" className="mt-1 size-5 flex-none" strokeWidth={1.4} />
+                <div>
+                  <p className="text-[17px] font-medium">
+                    {entrega.status === 'entregue'
+                      ? entrega.pode_receber
+                        ? 'Obra entregue: confirme o recebimento'
+                        : entrega.recebido
+                          ? 'Obra entregue e recebida'
+                          : 'Obra entregue'
+                      : 'Vistoria final'}
+                  </p>
+                  <p className={`mt-1 font-mono text-[12px] ${entrega.pode_receber ? 'text-areia' : 'text-aco'}`}>
+                    {entrega.status === 'entregue'
+                      ? `${dataCurta(entrega.entregue_em)} · termo, garantias e manual`
+                      : `${entrega.vistoria_em ? dataCurta(entrega.vistoria_em) + ' · ' : ''}${pendEntrega ? `${pendEntrega} ${pendEntrega === 1 ? 'pendência aberta' : 'pendências abertas'}` : 'acompanhe as pendências'}`}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight aria-hidden="true" className="size-5 transition-transform group-hover:translate-x-1" strokeWidth={1.4} />
+            </Link>
+          </section>
+        )}
+
         {/* ── Decisões pendentes ─────────────────────────────────────── */}
         {s.pendentes.length > 0 && (
           <section aria-labelledby="t-decisoes">
