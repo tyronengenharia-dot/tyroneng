@@ -5,6 +5,8 @@
 import { useEffect, useState } from 'react'
 import { ArrowRightLeft, Gavel, StickyNote } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
+import { comNovaTentativa } from '@/lib/licitacaoSessao'
+import { faltaEstrutura, listaFalada, partesComFalha } from '@/lib/licitacaoLeituras'
 import {
   LIMITE_NOTA, TIPOS_NOTA, formatarQuando, mensagemErroNotas, montarHistorico, validarNota,
   type ItemHistorico, type MovimentacaoLinha, type NotaLinha, type TipoNota,
@@ -14,23 +16,25 @@ interface Dados { itens: ItemHistorico[]; aviso: string | null; erro: string | n
 
 async function carregar(licitacaoId: string, meuId: string | null): Promise<Dados> {
   const [m, n] = await Promise.all([
-    supabase.from('licitacao_movimentacoes').select('id,de,para,motivo,autor,em').eq('licitacao_id', licitacaoId)
-      .order('em', { ascending: false }).limit(300),
-    supabase.from('licitacao_notas').select('id,tipo,texto,autor,criada_em,editada_em').eq('licitacao_id', licitacaoId)
-      .order('criada_em', { ascending: false }).limit(300),
+    comNovaTentativa(() => supabase.from('licitacao_movimentacoes').select('id,de,para,motivo,autor,em').eq('licitacao_id', licitacaoId)
+      .order('em', { ascending: false }).limit(300)),
+    comNovaTentativa(() => supabase.from('licitacao_notas').select('id,tipo,texto,autor,criada_em,editada_em').eq('licitacao_id', licitacaoId)
+      .order('criada_em', { ascending: false }).limit(300)),
   ])
+  const falhas = partesComFalha([['as mudanças de etapa', m, true], ['as notas', n, true]])
   const movimentacoes = (m.error ? [] : m.data ?? []) as MovimentacaoLinha[]
   const notas = (n.error ? [] : n.data ?? []) as NotaLinha[]
   const ids = [...new Set([...movimentacoes.map(x => x.autor), ...notas.map(x => x.autor)].filter((x): x is string => !!x && x !== meuId))]
   const nomes = new Map<string, string>()
   if (ids.length) {
-    const r = await supabase.rpc('licitacao_autores', { p_ids: ids })
+    const r = await comNovaTentativa(() => supabase.rpc('licitacao_autores', { p_ids: ids }))
     for (const a of (r.data ?? []) as { autor: string; nome: string }[]) nomes.set(a.autor, a.nome)
   }
   return {
     itens: montarHistorico(movimentacoes, notas, nomes, meuId),
-    aviso: n.error ? mensagemErroNotas(n.error) : null,
-    erro: m.error && n.error ? 'Não foi possível carregar o histórico.' : null,
+    // Sem a 0053 (notas) ou a 0051 (etapas) a parte some com aviso da migração; outra falha é dita, com "Tentar de novo".
+    aviso: n.error && faltaEstrutura(n.error) ? mensagemErroNotas(n.error) : null,
+    erro: falhas.length ? `Não foi possível ler ${listaFalada(falhas)}.` : null,
   }
 }
 
@@ -119,7 +123,9 @@ export function HistoricoLicitacao({ licitacaoId, meuId, versao, isAdmin = false
         </form>}
 
       <p aria-live="polite" className={`text-xs ${mensagem?.erro ? 'text-red-400' : 'text-emerald-400'}`}>{mensagem?.texto}</p>
-      {dados?.erro && <p className="text-xs text-red-400">{dados.erro}</p>}
+      {dados?.erro && <p role="alert" className="text-xs text-red-400">{dados.erro}
+        <button type="button" onClick={() => { setDados(null); setRecarga(x => x + 1) }}
+          className="ml-2 font-medium text-red-200 underline hover:no-underline">Tentar de novo</button></p>}
       {dados && !itens.length && !dados.erro && <p className="text-xs text-zinc-500">Nada registrado ainda.</p>}
 
       <ol className="space-y-3">

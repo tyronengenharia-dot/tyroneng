@@ -1,6 +1,7 @@
 import { cache } from 'react'
 import { createSupabaseServer, PAPEIS_EQUIPE } from '@/lib/supabaseServer'
 import type { EntregaPainel } from './entrega'
+import type { Respostas } from '@/lib/briefing'
 
 // Painel do cliente "Obra Aberta" (Fase 4). O cliente nunca lê tabela: tudo vem
 // das funções painel_* da migration 0048, que devolvem só os campos permitidos.
@@ -241,6 +242,28 @@ export const lerEntrega = cache(async (obraId: string): Promise<EntregaPainel | 
     return null
   }
   return (data as EntregaPainel | null) ?? null
+})
+
+// Briefing do cliente (item 5.07, migration 0066). null: não liberado nesta obra,
+// sem a 0066 ou sem acesso (a página da obra já trata o acesso).
+export type BriefingPainel = {
+  versao: number
+  respostas: Respostas
+  liberado_em: string
+  enviado_em: string | null
+  enviado_por_nome: string | null
+  atualizado_em: string | null
+  atualizado_por_nome: string | null
+}
+
+export const lerBriefing = cache(async (obraId: string): Promise<BriefingPainel | null> => {
+  const db = await createSupabaseServer()
+  const { data, error } = await db.rpc('painel_briefing', { p_obra_id: obraId })
+  if (error) {
+    if (error.code !== 'PGRST202' && error.code !== '42501') console.error('[painel] painel_briefing', error.code, error.message)
+    return null
+  }
+  return (data as BriefingPainel | null) ?? null
 })
 
 // Quem acompanha a obra, com e-mail e situação (item 5.04, migration 0057).

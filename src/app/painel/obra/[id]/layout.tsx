@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { LogOut, UserRound } from 'lucide-react'
 import { EMPRESA } from '@/content/empresa'
-import { lerEntrega, lerObra } from '@/lib/painel/dados'
+import { lerBriefing, lerEntrega, lerObra } from '@/lib/painel/dados'
 import { NavBase, NavTopo } from '@/components/painel/NavPainel'
 import { SugestaoInstalar } from '@/components/painel/SugestaoInstalar'
 import { SugestaoAvisos } from '@/components/painel/SugestaoAvisos'
@@ -55,7 +55,7 @@ export default async function ObraLayout({ children, params }: Props) {
   const d = r.dados
   const base = `/painel/obra/${id}`
   const pendentes = d.decisoes.filter(x => x.status === 'pendente').length
-  const entrega = !!(await lerEntrega(id))
+  const [entrega, briefing] = await Promise.all([lerEntrega(id).then(Boolean), lerBriefing(id).then(Boolean)])
 
   return (
     <div className="min-h-dvh pb-[calc(62px+env(safe-area-inset-bottom))] md:pb-0 print:pb-0">
@@ -103,7 +103,7 @@ export default async function ObraLayout({ children, params }: Props) {
             </form>
             </div>
           </div>
-          <NavTopo base={base} pendentes={pendentes} entrega={entrega} />
+          <NavTopo base={base} pendentes={pendentes} entrega={entrega} briefing={briefing} />
         </div>
       </header>
 

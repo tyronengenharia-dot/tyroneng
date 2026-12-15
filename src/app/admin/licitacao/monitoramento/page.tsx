@@ -2,6 +2,8 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { CalendarDays, Columns3, Download, LayoutGrid, List, Map as Mapa, Rows3, SlidersHorizontal } from 'lucide-react'
 import { createSupabaseServer } from '@/lib/supabaseServer'
+import { AvisoLeitura } from '@/components/licitacoes/AvisoLeitura'
+import { falhasDaTela } from '@/lib/licitacaoLeituras'
 import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { SeloEvento, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
 import { BotaoFavorito, FavoritosDoNavegador, LembrarConsulta, PesquisasSalvas } from '@/components/licitacoes/OportunidadesCliente'
@@ -288,6 +290,12 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
     if (!atual || atual.ocorrido_em < e.ocorrido_em) ultimos.set(e.chave, e)
   }
 
+  // 2.087 · Partes da lista que não carregaram (com a lista em erro, vale o aviso principal).
+  const falhas = lista.error ? [] : falhasDaTela('Oportunidades', [
+    ['os prazos da semana', vencendo], ['as alterações recentes', eventos], ['as pesquisas salvas', pesquisas],
+    ['as favoritas', favoritos], ['o município de execução', [consulta, evidencias]],
+    ['a ligação com Minhas licitações', vinculos, true],
+  ])
   const total = lista.count ?? 0
   const paginas = Math.max(1, Math.ceil(total / tamanho))
   const ativos = descreverFiltro(filtro)
@@ -431,6 +439,7 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
     <PesquisasSalvas iniciais={lerPesquisas(pesquisas.data?.valor)} consulta={semPagina} />
     <FavoritosDoNavegador />
     <AvisoColetas situacoes={(situacao.data ?? []) as unknown as SituacaoColeta[]} fontes={filtro.fontes ?? [...FONTES]} />
+    <AvisoLeitura partes={falhas} />
 
     {lista.error ? /raioKm|alteracoes|interno/.test(lista.error.message ?? '')
       ? <p role="alert" className="rounded-lg border border-amber-900 bg-amber-950 p-4 text-sm text-amber-200">

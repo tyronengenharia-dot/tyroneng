@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import { AlertTriangle, CalendarClock, Clock, ExternalLink, FileText, ListTodo, Percent, Sparkles, Star, Trophy } from 'lucide-react'
 import { createSupabaseServer } from '@/lib/supabaseServer'
+import { usuarioDoServidor } from '@/lib/licitacaoSessao'
+import { AvisoLeitura } from '@/components/licitacoes/AvisoLeitura'
+import { falhasDaTela } from '@/lib/licitacaoLeituras'
 import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { PainelAlteracoes, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
 import { TERMOS_ENGENHARIA, filtroParaBanco } from '@/lib/licitacaoFiltros'
@@ -47,7 +50,7 @@ export default async function PainelCentral() {
     { p_filtro: filtroParaBanco({ abertas: true, ...(termos ? { termos: TERMOS_ENGENHARIA } : {}) }) }, { count: 'exact' })
     .select(COLUNAS_OPORTUNIDADE)
 
-  const [licitacoes, checklist, novasHoje, novasSemana, vencendo, favoritos, eventos, situacao, tarefas, equipe, usuario, movimentacoes, custos] = await Promise.all([
+  const [licitacoes, checklist, novasHoje, novasSemana, vencendo, favoritos, eventos, situacao, tarefas, equipe, meuId, movimentacoes, custos] = await Promise.all([
     // Todas as colunas: o Painel funciona antes e depois da migração 0043 (valores do resultado).
     db.from('licitacoes').select('*'),
     db.from('licitacao_checklist').select('licitacao_id,status'),
@@ -61,22 +64,28 @@ export default async function PainelCentral() {
     // 2.067 · Tarefas abertas (0054); sem a tabela, o cartão de tarefas não aparece.
     db.from('licitacao_tarefas').select('id,titulo,responsavel,vence_em,licitacao_id,licitacoes(titulo)').is('concluida_em', null).limit(5000),
     db.rpc('licitacao_equipe'),
-    db.auth.getUser(),
+    // 2.088 · Sem segurar a trava: as outras leituras não esperam a volta do servidor de login.
+    usuarioDoServidor(db),
     // 2.028 · Histórico de etapas (0051) para o funil; sem ele, o funil usa só a etapa atual.
     db.from('licitacao_movimentacoes').select('licitacao_id,de,para').order('em').limit(20000),
     // 2.072 · Custos de participação (0059); sem a tabela, o Painel não mostra custos.
     db.from('licitacao_custos').select('categoria,valor,data,devolvida_em').limit(20000),
   ])
   const chavesFavoritas = (favoritos.data ?? []).map(f => f.chave as string)
-  const favoritasAbertas = (chavesFavoritas.length
-    ? (await abertas(false).in('chave', chavesFavoritas).order('encerramento_em').limit(6)).data ?? []
-    : []) as Oportunidade[]
+  const favoritasLidas = chavesFavoritas.length ? await abertas(false).in('chave', chavesFavoritas).order('encerramento_em').limit(6) : null
+  const favoritasAbertas = (favoritasLidas?.data ?? []) as Oportunidade[]
+  // 2.087 · Partes que não carregaram (Minhas licitações tem aviso próprio abaixo).
+  const falhas = falhasDaTela('o Painel', [
+    ['as novas de hoje', novasHoje], ['as novas da semana', novasSemana], ['os prazos da semana', vencendo],
+    ['as favoritas', [favoritos, favoritasLidas]], ['as alterações das favoritas', eventos], ['as pendências do checklist', checklist],
+    ['as tarefas', tarefas, true], ['os nomes da equipe', equipe, true], ['o histórico de etapas', movimentacoes, true],
+    ['os custos', custos, true],
+  ])
 
   const resumo = resumirLicitacoes((licitacoes.data ?? []) as LinhaLicitacao[], (checklist.data ?? []) as LinhaChecklist[], hoje)
   const maiorStatus = Math.max(1, ...Object.values(resumo.porStatus))
   const dataExtenso = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' }).format(momento)
   const listaEventos = (eventos.data ?? []) as EventoLicitacao[]
-  const meuId = usuario.data.user?.id ?? null
   const nomes = new Map(((equipe.error ? [] : equipe.data ?? []) as { usuario: string; nome: string }[]).map(m => [m.usuario, m.nome]))
   type LinhaTarefa = Omit<TarefaAberta, 'licitacao'> & { licitacoes: { titulo: string } | { titulo: string }[] | null }
   const abertasTarefas: TarefaAberta[] = ((tarefas.error ? [] : tarefas.data ?? []) as unknown as LinhaTarefa[]).map(({ licitacoes: l, ...t }) =>
@@ -96,6 +105,7 @@ export default async function PainelCentral() {
       <Link href={MINHAS} className="rounded-lg bg-[#FF5A1F] px-4 py-2 text-sm font-medium text-[#141619] hover:brightness-110">Controle das licitações →</Link>
     </header>
     <AvisoColetas situacoes={(situacao.data ?? []) as unknown as SituacaoColeta[]} />
+    <AvisoLeitura partes={falhas} />
 
     {licitacoes.error ? <p role="alert" className={cartao}>Não foi possível ler Minhas licitações. {licitacoes.error.message}</p> : <>
       <section aria-label="Resumo" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">

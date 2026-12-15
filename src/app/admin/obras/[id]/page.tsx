@@ -23,6 +23,7 @@ import { DiarioTab }        from '@/components/obras/diario/DiarioTab'
 import { RiscosTab }        from '@/components/obras/riscos/RiscosTab'
 import { ObraAbertaTab }    from '@/components/obras/obra-aberta/ObraAbertaTab'
 import { EntregaTab }       from '@/components/obras/entrega/EntregaTab'
+import { BriefingTab }      from '@/components/obras/briefing/BriefingTab'
 import { LoadingSpinner }   from '@/components/ui'
 
 async function fetchTotalPlanilha(obra_id: string, tipo: string): Promise<number> {
@@ -43,8 +44,10 @@ export default function ObraPage() {
   const id       = params?.id as string
 
   const [obra, setObra]           = useState<Obra | null>(null)
-  // ?aba=obra-aberta abre direto numa aba (link "Configurar no sistema" do painel do cliente)
-  const [tab, setTab]             = useState<ObraTab>(busca.get('aba') === 'obra-aberta' ? 'obra-aberta' : busca.get('aba') === 'entrega' ? 'entrega' : 'dashboard')
+  // ?aba=obra-aberta abre direto numa aba (link "Configurar no sistema" do painel do cliente;
+  // ?aba=briefing vem do e-mail de briefing enviado)
+  const abaInicial = busca.get('aba')
+  const [tab, setTab]             = useState<ObraTab>(abaInicial === 'obra-aberta' || abaInicial === 'entrega' || abaInicial === 'briefing' ? abaInicial : 'dashboard')
   const [loading, setLoading]     = useState(true)
   const [custoPlano, setCustoPlano] = useState(0)
   const [custoReal, setCustoReal]   = useState(0)
@@ -142,6 +145,7 @@ export default function ObraPage() {
         {tab === 'documentos'      && <DocumentosTab      obra_id={id} />}
         {tab === 'diario'          && <DiarioTab          obra_id={id} obra_name={obra.name} />}
         {tab === 'riscos'          && <RiscosTab          obra_id={id} />}
+        {tab === 'briefing'        && <BriefingTab        obra_id={id} />}
         {tab === 'obra-aberta'     && <ObraAbertaTab      obra_id={id} />}
         {tab === 'entrega'         && <EntregaTab         obra_id={id} />}
       </div>

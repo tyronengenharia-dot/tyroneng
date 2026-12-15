@@ -4,24 +4,28 @@
 // 2.072 · Prazos internos são tarefas marcadas (0059), sugeridas a partir da entrega e da sessão.
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
+import { comNovaTentativa } from '@/lib/licitacaoSessao'
+import { faltaEstrutura } from '@/lib/licitacaoLeituras'
 import {
   LIMITE_TITULO_TAREFA, MARCOS, hojeBrasilia, mensagemErroTarefas, nomeResponsavel, ordenarTarefas, prazoTarefa, resumoTarefas,
   sugerirPrazos, validarTarefa, type Marco, type MembroEquipe, type SituacaoPrazo, type TarefaLinha,
 } from '@/lib/licitacaoTarefas'
 
-interface Dados { tarefas: TarefaLinha[]; equipe: MembroEquipe[]; aviso: string | null; comMarco: boolean }
+interface Dados { tarefas: TarefaLinha[]; equipe: MembroEquipe[]; aviso: string | null; repetir: boolean; comMarco: boolean }
 const COLUNAS = 'id,titulo,responsavel,vence_em,concluida_em,concluida_por,criada_por,criada_em'
 
 async function carregar(licitacaoId: string): Promise<Dados> {
-  const ler = (colunas: string) => supabase.from('licitacao_tarefas').select(colunas).eq('licitacao_id', licitacaoId).limit(500)
-  const [primeira, e] = await Promise.all([ler(`${COLUNAS},marco`), supabase.rpc('licitacao_equipe')])
+  // 2.087 · Leituras derrubadas pela trava de login são repetidas; falha de verdade não vira lista vazia.
+  const ler = (colunas: string) => comNovaTentativa(() => supabase.from('licitacao_tarefas').select(colunas).eq('licitacao_id', licitacaoId).limit(500))
+  const [primeira, e] = await Promise.all([ler(`${COLUNAS},marco`), comNovaTentativa(() => supabase.rpc('licitacao_equipe'))])
   // Sem a 0059 não há a coluna da marca: as tarefas seguem, sem prazos internos.
   const comMarco = !(primeira.error && /marco/.test(primeira.error.message ?? ''))
   const t = comMarco ? primeira : await ler(COLUNAS)
   return {
     tarefas: (t.error ? [] : t.data ?? []) as unknown as TarefaLinha[],
     equipe: (e.error ? [] : e.data ?? []) as MembroEquipe[],
-    aviso: t.error ? mensagemErroTarefas(t.error) : null,
+    aviso: !t.error ? null : faltaEstrutura(t.error) ? mensagemErroTarefas(t.error) : 'Não foi possível carregar as tarefas.',
+    repetir: !!t.error && !faltaEstrutura(t.error),
     comMarco,
   }
 }
@@ -182,7 +186,9 @@ export function TarefasLicitacao({ licitacaoId, meuId, isAdmin = false, datas }:
     </header>
     <div className="space-y-3 p-5">
       {dados?.aviso
-        ? <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">{dados.aviso}</p>
+        ? <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">{dados.aviso}
+          {dados.repetir && <button type="button" onClick={() => { setDados(null); setRecarga(x => x + 1) }}
+            className="ml-2 font-medium text-amber-100 underline hover:no-underline">Tentar de novo</button>}</p>
         : <form className="flex flex-wrap items-center gap-2" onSubmit={e => { e.preventDefault(); criar() }}>
           <label htmlFor="nova-tarefa" className="sr-only">Nova tarefa</label>
           <input id="nova-tarefa" value={novo.titulo} maxLength={LIMITE_TITULO_TAREFA} placeholder="Ex.: Pedir certidão negativa de débitos"

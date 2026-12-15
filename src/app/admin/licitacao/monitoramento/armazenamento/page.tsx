@@ -1,5 +1,6 @@
 import { AlertTriangle, HardDrive } from 'lucide-react'
 import { createSupabaseServer } from '@/lib/supabaseServer'
+import { usuarioDoServidor } from '@/lib/licitacaoSessao'
 import {
   formatarBytes, nomeBucket, resumirUso, sugestoesLimpeza, type LinhaGuardada, type UsoArmazenamento,
 } from '@/lib/licitacaoArmazenamento'
@@ -13,9 +14,9 @@ const porcento = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFract
 
 export default async function ArmazenamentoPage() {
   const db = await createSupabaseServer()
-  const { data: { user } } = await db.auth.getUser()
+  // 2.088 · O papel vem junto com o espaço usado: a conferência do login não segura as outras leituras.
   const [perfil, usoLido, resumo] = await Promise.all([
-    user ? db.from('profiles').select('role').eq('id', user.id).maybeSingle() : Promise.resolve({ data: null }),
+    (async () => { const id = await usuarioDoServidor(db); return id ? (await db.from('profiles').select('role').eq('id', id).maybeSingle()).data as { role?: string } | null : null })(),
     db.rpc('licitacao_uso_armazenamento'),
     db.from('licitacao_guardados_resumo').select('*').limit(2000),
   ])
@@ -33,7 +34,7 @@ export default async function ArmazenamentoPage() {
   const r = resumirUso(uso)
   const linhas = (resumo.data ?? []) as LinhaGuardada[]
   const sugestoes = sugestoesLimpeza(linhas, new Date().getTime())
-  const admin = perfil.data?.role === 'admin'
+  const admin = perfil?.role === 'admin'
   const largura = (b: number) => `${Math.min(100, (b / Math.max(r.limite, r.total)) * 100)}%`
   const outrosBuckets = uso.buckets.filter(b => b.bucket !== 'licitacoes')
 

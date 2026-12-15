@@ -4,17 +4,24 @@
 // participar e as garantias de proposta, que voltam. A equipe lança; quem lançou ou um admin corrige e apaga.
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
+import { comNovaTentativa } from '@/lib/licitacaoSessao'
+import { faltaEstrutura } from '@/lib/licitacaoLeituras'
 import { hojeBrasilia } from '@/lib/licitacaoTarefas'
 import {
   CATEGORIAS_CUSTO, LIMITE_DESCRICAO_CUSTO, mensagemErroCustos, reais, resumoCustos, validarCusto, type CustoLinha,
 } from '@/lib/licitacaoCustos'
 
-interface Dados { custos: CustoLinha[]; aviso: string | null }
+interface Dados { custos: CustoLinha[]; aviso: string | null; repetir: boolean }
 async function carregar(licitacaoId: string): Promise<Dados> {
-  const r = await supabase.from('licitacao_custos')
+  // 2.087 · Leitura derrubada pela trava de login é repetida; falha de verdade é dita, com "Tentar de novo".
+  const r = await comNovaTentativa(() => supabase.from('licitacao_custos')
     .select('id,categoria,descricao,valor,data,devolvida_em,criado_por,criado_em,editado_em')
-    .eq('licitacao_id', licitacaoId).order('data', { ascending: false }).order('id', { ascending: false }).limit(500)
-  return { custos: (r.error ? [] : r.data ?? []) as CustoLinha[], aviso: r.error ? mensagemErroCustos(r.error) : null }
+    .eq('licitacao_id', licitacaoId).order('data', { ascending: false }).order('id', { ascending: false }).limit(500))
+  return {
+    custos: (r.error ? [] : r.data ?? []) as CustoLinha[],
+    aviso: !r.error ? null : faltaEstrutura(r.error) ? mensagemErroCustos(r.error) : 'Não foi possível carregar os custos.',
+    repetir: !!r.error && !faltaEstrutura(r.error),
+  }
 }
 
 const CAMPO = 'rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 outline-none focus:border-[#FF5A1F]/60'
@@ -134,7 +141,9 @@ export function CustosLicitacao({ licitacaoId, meuId, isAdmin = false }: { licit
     </header>
     <div className="space-y-3 p-5">
       {!dados ? <p className="text-xs text-zinc-500">Carregando…</p> : dados.aviso
-        ? <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">{dados.aviso}</p>
+        ? <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">{dados.aviso}
+          {dados.repetir && <button type="button" onClick={() => { setDados(null); setRecarga(x => x + 1) }}
+            className="ml-2 font-medium text-amber-100 underline hover:no-underline">Tentar de novo</button>}</p>
         : <form className="flex flex-wrap items-center gap-2" onSubmit={e => { e.preventDefault(); lancar() }}>
           {campos(novo, setNovo, 'novo-custo')}
           <button type="submit" disabled={ocupado || !novo.descricao.trim() || !novo.valor.trim()}

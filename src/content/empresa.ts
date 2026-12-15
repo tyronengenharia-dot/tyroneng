@@ -26,6 +26,13 @@ export const EMPRESA = {
     cep: '22775-024',
   },
   atendimento: 'Rio de Janeiro e Niterói',
+  /** Horário de funcionamento, igual ao Perfil da Empresa no Google (Rodrigo, 15/12/2026) */
+  horario: [
+    { dias: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], abre: '09:00', fecha: '18:00' },
+    { dias: ['Saturday'], abre: '10:00', fecha: '12:00' },
+  ] as const,
+  /** O mesmo horário em texto curto */
+  horarioTexto: 'Seg a sex, 9h às 18h · sáb, 10h às 12h',
   cidadesAtendidas: ['Rio de Janeiro', 'Niterói'],
 
   /** Primeiro retorno ao lead (decisão de 11/12/2026: até 1 hora) */

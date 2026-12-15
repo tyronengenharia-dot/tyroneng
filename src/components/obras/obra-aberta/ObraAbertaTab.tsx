@@ -335,7 +335,7 @@ export function ObraAbertaTab({ obra_id }: Props) {
               Obra Aberta · {config.ativo ? <span className="text-green-400">ligado</span> : <span className="text-white/40">desligado</span>}
             </p>
             <p className="mt-0.5 text-xs text-white/35">
-              {acessosAtivos} pessoa{acessosAtivos === 1 ? '' : 's'} com acesso · {pendentes} decisão{pendentes === 1 ? '' : 'ões'} aguardando o cliente
+              {acessosAtivos} pessoa{acessosAtivos === 1 ? '' : 's'} com acesso · {pendentes} {pendentes === 1 ? 'decisão aguardando' : 'decisões aguardando'} o cliente
             </p>
           </div>
         </div>

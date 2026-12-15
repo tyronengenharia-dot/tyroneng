@@ -38,6 +38,12 @@ function jsonLd() {
       addressCountry: 'BR',
     },
     areaServed: e.cidadesAtendidas.map(name => ({ '@type': 'City', name })),
+    openingHoursSpecification: e.horario.map(h => ({
+      '@type': 'OpeningHoursSpecification',
+      dayOfWeek: h.dias.map(d => `https://schema.org/${d}`),
+      opens: h.abre,
+      closes: h.fecha,
+    })),
     sameAs: [e.instagram.url],
     founder: { '@type': 'Person', name: e.engenheiro.nome, jobTitle: 'Engenheiro civil' },
   }

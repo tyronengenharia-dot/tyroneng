@@ -1,4 +1,6 @@
 import { createSupabaseServer } from '@/lib/supabaseServer'
+import { AvisoLeitura } from '@/components/licitacoes/AvisoLeitura'
+import { falhasDaTela } from '@/lib/licitacaoLeituras'
 import { CategoriasLicitacao } from '@/components/licitacoes/CategoriasLicitacao'
 import { descreverAlteracao, type AlteracaoCriterio, type CategoriaLicitacao } from '@/lib/licitacaoCategorias'
 
@@ -28,6 +30,7 @@ export default async function Categorias() {
           {historico[0] ? ` · versão dos critérios ${historico[0].versao}, de ${data(historico[0].alterada_em)}` : ''}
         </p>}
       </header>
+      {!categorias.error && <AvisoLeitura partes={falhasDaTela('Categorias', [['o histórico dos critérios', alteracoes]])} />}
       {categorias.error
         ? <p role="alert">Não foi possível carregar as categorias. {categorias.error.message}</p>
         : <CategoriasLicitacao categorias={lista} />}

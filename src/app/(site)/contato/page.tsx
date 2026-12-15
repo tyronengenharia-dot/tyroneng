@@ -52,6 +52,7 @@ export default async function Contato({ searchParams }: { searchParams: Promise<
           <div className="border-t border-concreto pt-5">
             <p className="sobrelinha text-aco">Atendimento</p>
             <p className="mt-3 leading-relaxed">{e.atendimento}. Outras cidades, sob consulta.</p>
+            <p className="mt-3 leading-relaxed">{e.horarioTexto}.</p>
             <p className="mt-3 leading-relaxed text-aco">Reuniões em {enderecoEmUmaLinha()}.</p>
           </div>
         </div>

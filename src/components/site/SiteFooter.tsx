@@ -47,6 +47,7 @@ export function SiteFooter() {
             <p className={rotulo}>Escritório</p>
             <p>{enderecoEmUmaLinha()}</p>
             <p>Atendimento: {e.atendimento}</p>
+            <p>{e.horarioTexto}</p>
           </div>
         </div>
 

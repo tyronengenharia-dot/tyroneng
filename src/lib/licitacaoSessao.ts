@@ -20,6 +20,21 @@ export async function lerSessaoCentral(cliente: SupabaseClient): Promise<SessaoC
   return { userId, papel: (perfil.data as { role?: string } | null)?.role ?? null }
 }
 
+/**
+ * 2.088 · Quem está logado, no servidor, sem segurar a trava do cliente. getUser() sem argumento vai ao servidor
+ * de login com a trava presa, e toda leitura do mesmo cliente pede o token por essa trava: num Promise.all, as
+ * leituras só saem depois da volta do login. Aqui o token vem da sessão guardada no cookie (sem rede) e a
+ * conferência no servidor de login usa getUser(token), que não pega a trava; as leituras seguem em paralelo.
+ * Sem sessão ou com token recusado, null.
+ */
+export async function usuarioDoServidor(cliente: SupabaseClient): Promise<string | null> {
+  const { data } = await cliente.auth.getSession()
+  const token = data.session?.access_token
+  if (!token) return null
+  const { data: conferido } = await cliente.auth.getUser(token)
+  return conferido.user?.id ?? null
+}
+
 /** Erro causado pela trava de login (roubo, espera esgotada ou pedido abortado por ela). */
 export function ehErroDeTrava(erro: unknown): boolean {
   if (!erro) return false

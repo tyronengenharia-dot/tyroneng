@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Square } from 'lucide-react'
 import { createSupabaseServer } from '@/lib/supabaseServer'
+import { usuarioDoServidor } from '@/lib/licitacaoSessao'
+import { AvisoLeitura } from '@/components/licitacoes/AvisoLeitura'
+import { falhasDaTela } from '@/lib/licitacaoLeituras'
 import { TERMOS_ENGENHARIA, descreverFiltro, filtroParaBanco, lerFiltro, type FiltroLicitacoes } from '@/lib/licitacaoFiltros'
 import { linkOportunidades } from '@/lib/licitacaoOportunidades'
 import { STATUS, hojeBrasilia, reaisCurto, type StatusLicitacao } from '@/lib/licitacaoPainel'
@@ -137,7 +140,7 @@ export default async function CalendarioLicitacoes({ searchParams }: { searchPar
   const { dias, inicio, fim } = intervalo(vista, data)
 
   const db = await createSupabaseServer()
-  const [prazos, aberturas, minhas, tarefas, equipe, usuario] = await Promise.all([
+  const [prazos, aberturas, minhas, tarefas, equipe, meuId] = await Promise.all([
     lerPorData(db, filtro, 'encerramento_em', inicio, fim),
     lerPorData(db, filtro, 'abertura_em', inicio, fim),
     db.from('licitacoes').select('id,titulo,orgao,status,data_entrega,data_disputa,hora_disputa')
@@ -145,15 +148,17 @@ export default async function CalendarioLicitacoes({ searchParams }: { searchPar
     db.from('licitacao_tarefas').select('id,titulo,vence_em,responsavel,licitacao_id,licitacoes(titulo)')
       .is('concluida_em', null).gte('vence_em', inicio).lt('vence_em', fim).limit(2000),
     db.rpc('licitacao_equipe'),
-    db.auth.getUser(),
+    // 2.088 · Sem segurar a trava: as outras leituras não esperam a volta do servidor de login.
+    usuarioDoServidor(db),
   ])
   for (const [nome, r] of [['prazos', prazos.erro], ['aberturas', aberturas.erro], ['Minhas licitações', minhas.error]] as const)
     if (r) console.error(`Falha no calendário (${nome})`, r)
   const erro = prazos.erro || aberturas.erro
+  // 2.087 · As datas de Minhas licitações e as tarefas também são ditas quando não carregam.
+  const falhas = falhasDaTela('o Calendário', [['as datas de Minhas licitações', minhas], ['as tarefas', tarefas, true], ['os nomes da equipe', equipe, true]])
   const unicas = new Map([...prazos.linhas, ...aberturas.linhas].map(o => [o.chave, o]))
   // Sem a 0054 a tabela não existe: o calendário segue sem tarefas.
   const nomes = new Map(((equipe.error ? [] : equipe.data ?? []) as { usuario: string; nome: string }[]).map(m => [m.usuario, m.nome]))
-  const meuId = usuario.data.user?.id ?? null
   type LinhaTarefa = { id: number; titulo: string; vence_em: string; responsavel: string | null; licitacao_id: string; licitacoes: { titulo: string } | { titulo: string }[] | null }
   const listaTarefas: TarefaCalendario[] = ((tarefas.error ? [] : tarefas.data ?? []) as unknown as LinhaTarefa[]).map(t => ({
     id: t.id, titulo: t.titulo, vence_em: t.vence_em, licitacao_id: String(t.licitacao_id),
@@ -205,6 +210,7 @@ export default async function CalendarioLicitacoes({ searchParams }: { searchPar
     </div>
 
     {erro && <p role="alert" className="rounded-lg border border-red-900 bg-red-950 p-4 text-sm text-red-200">Falha ao consultar os prazos das oportunidades.</p>}
+    <AvisoLeitura partes={falhas} />
     {(prazos.cortado || aberturas.cortado) && <p className="rounded-lg border border-amber-900 bg-amber-950 p-3 text-sm text-amber-200">
       Mais de {MAXIMO.toLocaleString('pt-BR')} prazos no período; o calendário mostra os primeiros. Use a semana ou um filtro mais estreito.</p>}
     {filtro.abertas && vista !== 'dia' && <p className="text-xs text-zinc-500">Com &quot;Só prazo aberto&quot;, os prazos já encerrados não aparecem.</p>}

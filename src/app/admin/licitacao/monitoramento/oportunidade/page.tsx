@@ -3,6 +3,8 @@ import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, Briefcase, CalendarClock, ExternalLink, FileSearch, FileText, History, Info } from 'lucide-react'
 import { createSupabaseServer } from '@/lib/supabaseServer'
+import { AvisoLeitura } from '@/components/licitacoes/AvisoLeitura'
+import { falhasDaTela } from '@/lib/licitacaoLeituras'
 import { Ato, SeloEvento, quandoLegivel, resumoMudancas, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
 import { DocumentosCarregando, DocumentosOficiais } from '@/components/licitacoes/DocumentosOficiais'
 import { COLUNAS_COPIA, type CopiaGuardada } from '@/lib/licitacaoGuarda'
@@ -114,10 +116,17 @@ export default async function OportunidadePage({ searchParams }: { searchParams:
   const complementar = typeof o.dados.informacaoComplementar === 'string' ? o.dados.informacaoComplementar : null
   const endereco = (a: Aba) => paginaOportunidade(chave, a === 'visao' ? undefined : a)
   const nova = agora - Date.parse(o.primeira_observacao) < 2 * 86_400_000
+  // 2.087 · Sem as fontes não há alterações nem versões: a página diz o que faltou.
+  const falhas = falhasDaTela('a página da oportunidade', [
+    ['as fontes da oportunidade', registros], ['as alterações oficiais', eventosPorFonte], ['as versões lidas', versoesPorFonte],
+    ['a marca de favorita', favorito], ['o município de execução', [consulta, evidencias]],
+    ['a ligação com Minhas licitações', vinculo, true], ['os documentos guardados', [guardaLida, copiasLidas], true],
+  ])
 
   return <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
     <Link href={ROTA_OPORTUNIDADES} className="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-200">
       <ArrowLeft className="h-4 w-4" /> Voltar às oportunidades</Link>
+    <AvisoLeitura partes={falhas} />
 
     <header className="space-y-4 rounded-xl border border-zinc-800 bg-gradient-to-br from-zinc-900 to-zinc-950 p-5">
       <div className="flex flex-wrap items-center gap-1.5 text-xs">

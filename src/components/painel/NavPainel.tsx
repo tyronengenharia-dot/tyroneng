@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { CalendarRange, CircleCheckBig, FileText, House, Images, KeyRound, Wallet } from 'lucide-react'
+import { CalendarRange, CircleCheckBig, ClipboardList, FileText, House, Images, KeyRound, Wallet } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const ITENS = [
@@ -15,11 +15,15 @@ const ITENS = [
 ] as const
 
 const ENTREGA = { seg: '/entrega', rotulo: 'Entrega', Icone: KeyRound } as const
+const BRIEFING = { seg: '/briefing', rotulo: 'Briefing', Icone: ClipboardList } as const
 
-/** Com a entrega no painel: no computador ela entra no fim; no celular toma o lugar do cronograma. */
-function itens(entrega: boolean, celular: boolean) {
-  if (!entrega) return ITENS
-  return celular ? ITENS.map(i => (i.seg === '/cronograma' ? ENTREGA : i)) : [...ITENS, ENTREGA]
+/**
+ * Com a entrega no painel: no computador ela entra no fim; no celular toma o lugar do cronograma.
+ * Briefing (5.07): só no computador; no celular o acesso é pelo cartão da tela inicial.
+ */
+function itens(entrega: boolean, celular: boolean, briefing = false) {
+  const base = !entrega ? [...ITENS] : celular ? ITENS.map(i => (i.seg === '/cronograma' ? ENTREGA : i)) : [...ITENS, ENTREGA]
+  return briefing && !celular ? [...base, BRIEFING] : base
 }
 
 function ativo(pathname: string, base: string, seg: string) {
@@ -27,12 +31,12 @@ function ativo(pathname: string, base: string, seg: string) {
 }
 
 /** Abas no computador (abaixo da barra do topo). */
-export function NavTopo({ base, pendentes, entrega = false }: { base: string; pendentes: number; entrega?: boolean }) {
+export function NavTopo({ base, pendentes, entrega = false, briefing = false }: { base: string; pendentes: number; entrega?: boolean; briefing?: boolean }) {
   const pathname = usePathname()
   return (
     <nav aria-label="Partes da obra" className="hidden md:block">
       <ul className="flex gap-8">
-        {itens(entrega, false).map(({ seg, rotulo }) => {
+        {itens(entrega, false, briefing).map(({ seg, rotulo }) => {
           const atual = ativo(pathname, base, seg)
           return (
             <li key={seg}>

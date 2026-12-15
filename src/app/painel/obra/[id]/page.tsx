@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, Camera, HardHat, KeyRound } from 'lucide-react'
-import { lerEntrega, lerObra, ROTULO_PAPEL } from '@/lib/painel/dados'
+import { ArrowRight, Camera, ClipboardList, HardHat, KeyRound } from 'lucide-react'
+import { lerBriefing, lerEntrega, lerObra, ROTULO_PAPEL } from '@/lib/painel/dados'
+import { progresso } from '@/lib/briefing'
 import { resumoObra } from '@/lib/painel/calculos'
 import { dataComSemana, dataCurta, iniciais, impactoDias, impactoReais, pct, reaisRedondo } from '@/lib/painel/formato'
 import { Anel, Barra, ChipStatus, Numero, TituloSecao } from '@/components/painel/ui'
@@ -27,7 +28,8 @@ export default async function Inicio({ params }: Props) {
   const aditivoPct = f.contratado_inicial > 0 ? (f.aditivos / f.contratado_inicial) * 100 : 0
   const primeiroNome = d.usuario.nome?.split(' ')[0]
   const rt = d.responsavel
-  const entrega = await lerEntrega(id)
+  const [entrega, briefing] = await Promise.all([lerEntrega(id), lerBriefing(id)])
+  const progBriefing = briefing ? progresso(briefing.respostas ?? {}) : null
   const entregaVisivel = entrega && entrega.status !== 'preparando'
   const pendEntrega = entrega?.pendencias.filter(p => !p.resolvida_em).length ?? 0
 
@@ -122,6 +124,33 @@ export default async function Inicio({ params }: Props) {
                     {entrega.status === 'entregue'
                       ? `${dataCurta(entrega.entregue_em)} · termo, garantias e manual`
                       : `${entrega.vistoria_em ? dataCurta(entrega.vistoria_em) + ' · ' : ''}${pendEntrega ? `${pendEntrega} ${pendEntrega === 1 ? 'pendência aberta' : 'pendências abertas'}` : 'acompanhe as pendências'}`}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight aria-hidden="true" className="size-5 transition-transform group-hover:translate-x-1" strokeWidth={1.4} />
+            </Link>
+          </section>
+        )}
+
+        {/* ── Briefing (5.07): em destaque até ser enviado; depois, discreto ── */}
+        {briefing && progBriefing && (
+          <section aria-label="Briefing">
+            <Link
+              href={`${base}/briefing`}
+              className={`group flex flex-wrap items-center justify-between gap-4 border-l-2 px-6 py-5 ${briefing.enviado_em ? 'border-ok-escuro bg-branco ring-1 ring-concreto/70' : 'border-sinal bg-grafite text-papel'}`}
+            >
+              <div className="flex items-start gap-4">
+                <ClipboardList aria-hidden="true" className="mt-1 size-5 flex-none" strokeWidth={1.4} />
+                <div>
+                  <p className="text-[17px] font-medium">
+                    {briefing.enviado_em ? 'Briefing enviado' : progBriefing.feitas ? 'Continue o seu briefing' : 'Responda o briefing da sua obra'}
+                  </p>
+                  <p className={`mt-1 font-mono text-[12px] ${briefing.enviado_em ? 'text-aco' : 'text-areia'}`}>
+                    {briefing.enviado_em
+                      ? `${dataCurta(new Date(briefing.enviado_em).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }))} · ver ou ajustar respostas`
+                      : progBriefing.feitas
+                        ? `${progBriefing.feitas} de ${progBriefing.total} respondidas · salvo automaticamente`
+                        : 'cerca de 15 minutos · é o primeiro passo do orçamento'}
                   </p>
                 </div>
               </div>

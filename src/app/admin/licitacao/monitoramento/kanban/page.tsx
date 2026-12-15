@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createSupabaseServer } from '@/lib/supabaseServer'
+import { AvisoLeitura } from '@/components/licitacoes/AvisoLeitura'
+import { falhasDaTela } from '@/lib/licitacaoLeituras'
 import { TERMOS_ENGENHARIA, descreverFiltro, filtroParaBanco, lerFiltro, type FiltroLicitacoes } from '@/lib/licitacaoFiltros'
 import { FILTRO_INICIAL, linkOportunidades } from '@/lib/licitacaoOportunidades'
 import { ehEtapa, etapaDoStatus, linkKanban, type Cartao, type CartaoOportunidade, type CartaoRegistro } from '@/lib/licitacaoKanban'
@@ -53,8 +55,11 @@ export default async function KanbanLicitacoes({ searchParams }: { searchParams:
       ? db.rpc('licitacao_oportunidades_filtradas', { p_filtro }, { count: 'exact', head: true }).in('chave', levadas)
       : Promise.resolve({ count: 0, error: null }),
   ])
-  const erro = registros.error && !semEtapa ? registros.error : novas.error ?? favoritas.error
-  if (erro) console.error('Falha ao montar o Kanban', erro)
+  // 2.087 · Cada parte que não carregou é dita; o quadro mostra o resto.
+  const falhas = falhasDaTela('o Kanban', [
+    ['Minhas licitações', registros], ['as oportunidades da pesquisa', novas], ['as favoritas', favoritas],
+    ['a contagem das já levadas', levadasNaPesquisa], ['as pendências do checklist', checklist], ['as tarefas', tarefas, true],
+  ])
 
   const pendencias = new Map<string, number>()
   for (const c of checklist.data ?? []) if (c.status !== 'concluido') pendencias.set(c.licitacao_id, (pendencias.get(c.licitacao_id) ?? 0) + 1)
@@ -109,7 +114,7 @@ export default async function KanbanLicitacoes({ searchParams }: { searchParams:
       ? 'Objeto: termos de engenharia' : a).join(' · ')}</p>}
     {semEtapa && <p role="note" className="mx-auto max-w-7xl rounded-lg border border-amber-900 bg-amber-950 p-4 text-sm text-amber-200">
       Falta aplicar a migração 0051 no banco: o quadro mostra a etapa equivalente à situação de cada licitação, mas ainda não permite mover.</p>}
-    {erro && <p role="alert" className="mx-auto max-w-7xl rounded-lg border border-red-900 bg-red-950 p-4 text-sm text-red-200">Falha ao montar parte do quadro.</p>}
+    <AvisoLeitura partes={falhas} className="mx-auto max-w-7xl" />
     <KanbanCliente key={JSON.stringify(p_filtro)} cartoes={cartoes} totais={{ nova: totalNovas, favoritada: totalFavoritas }}
       filtro={filtro} podeMover={!semEtapa} />
   </div>
