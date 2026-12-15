@@ -10,6 +10,8 @@ import {
   type LinhaChecklist, type LinhaLicitacao, type StatusLicitacao,
 } from '@/lib/licitacaoPainel'
 import { nomeResponsavel, painelTarefas, prazoTarefa, type TarefaAberta } from '@/lib/licitacaoTarefas'
+import { serieResultados } from '@/lib/licitacaoResultados'
+import { ResultadosCartao } from '@/components/licitacoes/ResultadosCartao'
 import { FASES_PARADA, montarFunil, porcento, type LicitacaoFunil, type MovimentacaoFunil } from '@/lib/licitacaoFunil'
 
 // Painel da Central: o que a Tyron está disputando (Minhas licitações), o que vence nos próximos
@@ -79,6 +81,8 @@ export default async function PainelCentral() {
   const quadroTarefas = tarefas.error ? null : painelTarefas(abertasTarefas, hoje, meuId)
   const funil = montarFunil((licitacoes.data ?? []) as LicitacaoFunil[], (movimentacoes.error ? [] : movimentacoes.data ?? []) as MovimentacaoFunil[])
   const totalFunil = funil.passos[0].quantidade
+  // 2.029 · Série de vitórias e perdas por mês do resultado.
+  const serie = serieResultados((licitacoes.data ?? []) as LinhaLicitacao[], hoje)
 
   return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
     <header className="flex flex-wrap items-end justify-between gap-3">
@@ -161,6 +165,8 @@ export default async function PainelCentral() {
               </Link>
             </li>)}</ol>
           </section>
+
+          {resumo.total > 0 && <ResultadosCartao serie={serie} className={cartao} />}
         </div>
 
         <div className="space-y-6 lg:col-span-2">

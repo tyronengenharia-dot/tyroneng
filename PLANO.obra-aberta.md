@@ -2,9 +2,9 @@
 
 Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão de 11/12/2026. Este plano é separado do `PLANO.central-licitacoes.md`; não misturar os dois.
 
-## Ponto de retomada — 14/12/2026 (Fase 5: 5.01 e 5.02 prontas)
+## Ponto de retomada — 14/12/2026 (Fase 5: 5.01, 5.02 e 5.03 prontas)
 
-**Fase 4 pronta** (0048 e 0051 aplicadas; Rodrigo entrou como cliente). 4.08 (ligar "Área do cliente" no site, `PAINEL_NO_AR`) só com o OK do Rodrigo. **5.01 fotos do diário:** 0054 aplicada; falta testar um envio real pelo celular. **5.02 avisos por e-mail:** código pronto. **Falta o Rodrigo:** (1) aplicar `supabase/migrations/0055_obra_avisos.sql`; (2) e-mail próprio no Resend e no Supabase (guia `docs/painel/email-de-acesso.md`, passos 1 a 7), incluindo `PAINEL_URL` no Worker enquanto o domínio não aponta para ele; (3) publicar o Worker (o cron novo `0 * * * *` só passa a valer depois do deploy); (4) testar: criar uma decisão e clicar em "Enviar agora" na aba Obra Aberta. **Próximo ID: 5.03** (entrega: termo, garantias e manual no painel).
+**Fase 4 pronta** (0048 e 0051 aplicadas; Rodrigo entrou como cliente). 4.08 (ligar "Área do cliente" no site, `PAINEL_NO_AR`) só com o OK do Rodrigo. **5.01 fotos do diário:** 0054 aplicada; falta testar um envio real pelo celular. **5.02 avisos por e-mail:** código pronto. **5.03 entrega:** código pronto. **Falta o Rodrigo:** (1) aplicar `0055_obra_avisos.sql` e `0056_obra_entrega.sql` no SQL Editor; (2) e-mail próprio no Resend e no Supabase (guia `docs/painel/email-de-acesso.md`, passos 1 a 7), incluindo `PAINEL_URL` no Worker enquanto o domínio não aponta para ele; (3) publicar o Worker (o cron novo `0 * * * *` só vale depois do deploy); (4) testar os avisos ("Enviar agora" na aba Obra Aberta) e a entrega (aba Entrega da obra: "Usar modelo Tyron", revisar prazos, publicar, marcar vistoria e entrega, e confirmar o recebimento entrando como cliente). **Próximo ID: 5.04** (o titular convida e remove pessoas sozinho).
 
 ## Ponto de retomada anterior — 11/12/2026
 
@@ -162,7 +162,7 @@ Pedido do Rodrigo (14/12/2026): "aplicativo para o cliente ver a sua obra; plane
 - [x] **5.01** Upload de fotos do diário direto no admin (hoje são URLs coladas), com redução de tamanho e sem metadados de localização. *0054 aplicada (14/12); falta testar um envio real pelo celular.*
 - [x] **5.02** Avisos ao cliente: e-mail quando entra diário novo, medição ou decisão pendente. *Código pronto; falta aplicar a `0055_obra_avisos.sql` e o e-mail próprio (guia, passo 7).* Push do PWA fica para depois (5.06).
 - [ ] **5.06** Notificação no celular (push do PWA), depois do uso real dos e-mails.
-- [ ] **5.03** Entrega: termo de entrega, garantias por item e manual de uso e manutenção dentro do painel.
+- [x] **5.03** Entrega: termo de entrega, garantias por item e manual de uso e manutenção dentro do painel. *Código pronto; falta aplicar a `0056_obra_entrega.sql`. Prazos do modelo são sugestões: revisar com o contrato e a ABNT NBR 17170:2022 antes de publicar.*
 - [ ] **5.04** O titular convida e remove pessoas sozinho.
 - [ ] **5.05** Documentos e comprovantes em bucket privado com URL assinada (depende de 1.5.03).
 
@@ -415,4 +415,20 @@ Conforme seção 13 do brief (admin + portfólio, depois).
 - **Não testado:** envio real pelo Resend (depende do domínio verificado e da 0055) e o cron no Worker (depende do deploy).
 - **Numeração:** a Central de Licitações, em paralelo, também criou `0051_*` e `0054_*`. Os pares não se tocam e a aplicação é manual, então a repetição não quebra nada, mas é bom combinar a numeração entre os dois trabalhos.
 - Próximo ID: **5.03**.
+
+### 14/12/2026 — Fase 5 (5.03): entrega da obra no painel
+- **O que o site promete:** "vistoria final com você, termo de entrega, garantias e manual de uso e manutenção" (`/como-funciona`, `servicos.ts`). Agora tudo isso existe no painel.
+- **Decisões:**
+  - Três tabelas na `0056_obra_entrega.sql`: `obra_entrega` (1 por obra: situação preparando/vistoria/entregue, datas, mensagem, termo e manual em PDF opcionais, publicação, recebimento), `obra_vistoria_pendencias` e `obra_entrega_sistemas` (por sistema da casa: cuidados de uso, garantias e manutenções em listas jsonb validadas por check).
+  - O cliente lê só por `painel_entrega`. Em "preparando" o cliente não vê nada; a equipe vê tudo como prévia.
+  - **Prazos de garantia:** a busca mostrou que o Anexo D da NBR 15575 foi substituído pela ABNT NBR 17170:2022, cuja tabela é paga e não foi conferida item a item. Por isso o "Modelo Tyron" (`src/lib/entregaModelo.ts`, 8 sistemas) traz prazos como **sugestão**, e garantias e manual só aparecem para o cliente depois que a equipe marca "Conferi os prazos com o contrato e a NBR 17170" e publica. A única regra fixa citada ao cliente é a do Código Civil, art. 618 (5 anos de solidez e segurança).
+  - **Recebimento:** o titular (quem tem `pode_aprovar`) confirma no painel por `painel_entrega_receber`. Ficam gravados quem, quando, o comentário e as pendências abertas como ressalvas (cópia fixa). Uma trava no banco impede a equipe de gravar ou mudar o recebimento e impede mudar a situação ou a data depois dele; a linha não pode ser apagada.
+  - **Termo:** gerado pelo painel (`/painel/obra/<id>/entrega/termo`) com contratada, responsável técnico, contratante, obra, contrato, datas, ressalvas, prazos e o registro do recebimento eletrônico (ou linhas de assinatura, antes dele). Botão "Imprimir ou salvar PDF"; na impressão, cabeçalho, navegação e rodapé do painel somem. O PDF assinado continua opcional (escolhido entre os documentos da obra).
+  - **Painel:** página Entrega com recebimento, mensagem da equipe, pendências com barra de progresso, garantias com data de vencimento e prazo restante, calendário das 6 próximas manutenções (contadas da entrega) e o manual por sistema. Item "Entrega" na navegação: no computador entra no fim; no celular toma o lugar do Cronograma. Cartão na tela inicial ("Obra entregue: confirme o recebimento" ou "Vistoria final · N pendências abertas").
+  - **Sistema:** aba nova **Entrega** na obra: situação e datas, mensagem, termo e manual em PDF (avisa se o documento está escondido do cliente), pendências (adicionar, resolver, reabrir, excluir), sistemas (modal com garantias e manutenções, "Usar modelo Tyron") e publicação. `/admin/obras/<id>?aba=entrega` abre direto na aba.
+- **Testes:** PGlite **128/128 OK** (41 novos da 0056): sem linha ou em "preparando" o cliente recebe nulo e a equipe vê; intruso e anon barrados; cliente não lê nem grava as tabelas; "entregue" exige data; validação das listas (0 meses, meses quebrados, responsável inválido, lista que não é array); pendências na vistoria; garantias e manual só depois de publicados (equipe vê antes); termo escondido e documento de outra obra não aparecem; recebimento recusado antes da entrega e para quem não decide; comentário longo recusado; recebimento grava 1 ressalva; não confirma duas vezes; depois dele data, situação e recebimento não mudam e a linha não é apagada; mensagem ainda muda; ressalvas não mudam quando a pendência é resolvida; painel desligado barra; down e up. Cálculos de data **13/13 OK** (31/jan + 1 mês, ano bissexto, ciclos de manutenção, último dia da garantia). `tsc`, ESLint e build OK.
+- **Navegador:** contra o banco real sem a 0056: a aba Entrega pede a migration; o painel mostra "A entrega ainda não começou" e o termo "fica pronto na entrega"; sem item Entrega na navegação. Com dados de exemplo (troca temporária na leitura, já desfeita e conferida no build): página completa no computador e no celular (375 px, sem rolagem lateral), navegação com Entrega, cartão da tela inicial, termo, diálogo de recebimento e a mensagem de erro quando o banco recusa. Ajustes feitos no teste: cartões do manual alinhados ao topo e seta para baixo, datas de garantia alinhadas no celular, concordância do texto de ressalvas.
+- **Não testado:** a aba Entrega preenchida e o recebimento de ponta a ponta no banco real (dependem da 0056).
+- **Ideias para depois:** aviso por e-mail quando a obra for entregue e lembrete de manutenção e de garantia perto do vencimento (reaproveitando a fila da 0055).
+- Próximo ID: **5.04**.
 

@@ -38,6 +38,8 @@ Tarefas (2.067, migração 0054): cada licitação de Minhas licitações tem ta
 
 Funil de participação (2.028): o Painel mostra quantas licitações chegaram a cada passo (cadastradas, decidiu participar, proposta enviada, vencidas), pela fase mais adiantada no histórico do Kanban, e onde as descartadas pararam. Regras em `src/lib/licitacaoFunil.ts`; teste em `scripts/testes-licitacoes/teste-funil.mjs`.
 
+Vitórias e perdas (2.029): o Painel mostra as licitações ganhas e perdidas por mês do resultado (últimos 12 meses) e a sequência dos últimos resultados. Regras em `src/lib/licitacaoResultados.ts`, cartão em `src/components/licitacoes/ResultadosCartao.tsx`; teste em `scripts/testes-licitacoes/teste-resultados.mjs`.
+
 ## Ativação
 
 1. Aplique as migrações de `supabase/migrations` em ordem no Supabase do projeto, pelo SQL Editor e com o arquivo inteiro. Cada uma tem um `.down.sql` de reversão quando aplicável.
