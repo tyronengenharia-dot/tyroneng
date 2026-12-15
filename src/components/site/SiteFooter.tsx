@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Container } from '@/components/brand/Container'
 import { EMPRESA, enderecoEmUmaLinha } from '@/content/empresa'
+import { PAINEL_NO_AR } from '@/content/navegacao'
 import { Valor } from './Pendente'
 
 const link =
@@ -54,9 +55,16 @@ export function SiteFooter() {
             {e.nome} · CNPJ <Valor v={e.cnpj} /> · Responsável técnico: {e.engenheiro.nomeCurto},{' '}
             {e.engenheiro.registro}
           </p>
-          <Link href="/privacidade" className={link}>
-            Privacidade
-          </Link>
+          <div className="flex gap-8">
+            {PAINEL_NO_AR && (
+              <Link href="/painel" className={link}>
+                Área do cliente
+              </Link>
+            )}
+            <Link href="/privacidade" className={link}>
+              Privacidade
+            </Link>
+          </div>
         </div>
       </Container>
     </footer>

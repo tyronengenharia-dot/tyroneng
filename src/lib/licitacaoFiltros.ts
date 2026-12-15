@@ -66,7 +66,34 @@ export interface FiltroLicitacoes {
   locais?: number[]
   /** Até N km da sede, em linha reta até o centro do município da oportunidade (0050). */
   raioKm?: number
+  /** 2.048 · Com alteração publicada de qualquer um destes tipos (eventos da 0041; migração 0063). */
+  alteracoes?: TipoAlteracao[]
+  /** Alteração publicada nos últimos N dias; sem `alteracoes`, de qualquer tipo. */
+  alteracoesDias?: number
+  /** 2.050 · Situação em Minhas licitações: fora, fase da etapa ou resultado (migração 0064). Qualquer uma. */
+  interno?: SituacaoInterna[]
 }
+
+/** 2.050 · Opções da situação interna, na ordem do fluxo. A etapa de cada uma está em licitacaoKanban.ts. */
+export const SITUACOES_INTERNAS = {
+  fora: { rotulo: 'Ainda não levadas', frase: 'ainda não levadas para Minhas licitações' },
+  entrada: { rotulo: 'Na entrada', frase: 'na entrada' },
+  analise: { rotulo: 'Em análise', frase: 'em análise' },
+  preparacao: { rotulo: 'Preparando proposta', frase: 'preparando proposta' },
+  disputa: { rotulo: 'Em disputa', frase: 'em disputa' },
+  vencida: { rotulo: 'Vencidas', frase: 'vencidas' },
+  perdida: { rotulo: 'Perdidas', frase: 'perdidas' },
+  descartada: { rotulo: 'Descartadas', frase: 'descartadas' },
+} as const
+export type SituacaoInterna = keyof typeof SITUACOES_INTERNAS
+
+/** 2.048 · Tipos de alteração publicada (chave sem acento, como na URL e no banco). */
+export const ALTERACOES = {
+  retificacao: 'retificação', suspensao: 'suspensão', revogacao: 'revogação', anulacao: 'anulação', reabertura: 'reabertura',
+} as const
+export type TipoAlteracao = keyof typeof ALTERACOES
+/** Opções de "Alteração publicada nos últimos" (dias). */
+export const OPCOES_ALTERACAO_DIAS = [1, 7, 30, 90] as const
 
 /** Opções de distância da sede (km), em Oportunidades e no Mapa. */
 export const OPCOES_RAIO = [25, 50, 100, 200] as const
@@ -84,9 +111,10 @@ const NA_URL: Record<keyof FiltroLicitacoes, string> = {
   publicadaDe: 'publicadaDe', publicadaAte: 'publicadaAte', prazoDe: 'prazoDe', prazoAte: 'prazoAte',
   aberturaDe: 'aberturaDe', aberturaAte: 'aberturaAte', numeros: 'numero', plataformas: 'plataforma', execucao: 'execucao',
   regioes: 'regiao', novasDias: 'novas', naoVistas: 'naoVistas', locais: 'local', raioKm: 'raio',
+  alteracoes: 'alteracao', alteracoesDias: 'alteracaoDias', interno: 'interno',
 }
 /** Campos em lista: na URL, vírgulas ou o parâmetro repetido (caixas de marcar do formulário). */
-const LISTAS = new Set<keyof FiltroLicitacoes>(['termos', 'fontes', 'municipios', 'orgaos', 'situacoes', 'ufs', 'esferas', 'numeros', 'plataformas', 'execucao', 'regioes', 'locais'])
+const LISTAS = new Set<keyof FiltroLicitacoes>(['termos', 'fontes', 'municipios', 'orgaos', 'situacoes', 'ufs', 'esferas', 'numeros', 'plataformas', 'execucao', 'regioes', 'locais', 'alteracoes', 'interno'])
 /** Opções de "Novas nos últimos" (dias). */
 export const OPCOES_NOVAS = [1, 3, 7, 30] as const
 
@@ -138,6 +166,11 @@ export function lerFiltro(params: Parametros): FiltroLicitacoes {
   const locais = lista(v('locais')).filter(c => /^\d{7}$/.test(c)).map(Number).filter(n => n >= 1100000 && n <= 5399999)
   if (locais.length) f.locais = [...new Set(locais)]
   const raio = Number(v('raioKm')); if (Number.isInteger(raio) && raio >= 1 && raio <= 1000) f.raioKm = raio
+  const alteracoes = lista(v('alteracoes')).filter((a): a is TipoAlteracao => Object.hasOwn(ALTERACOES, a))
+  if (alteracoes.length) f.alteracoes = alteracoes
+  const interno = lista(v('interno')).filter((s): s is SituacaoInterna => Object.hasOwn(SITUACOES_INTERNAS, s))
+  if (interno.length) f.interno = interno
+  const altDias = Number(v('alteracoesDias')); if (Number.isInteger(altDias) && altDias >= 1 && altDias <= 365) f.alteracoesDias = altDias
   for (const campo of ['publicadaDe', 'publicadaAte', 'prazoDe', 'prazoAte', 'aberturaDe', 'aberturaAte'] as const) {
     const d = data(v(campo)); if (d) f[campo] = d
   }
@@ -194,9 +227,28 @@ export function descreverFiltro(f: FiltroLicitacoes): string[] {
   if (f.novasDias) r.push(f.novasDias === 1 ? 'Novas nas últimas 24 horas' : `Novas nos últimos ${f.novasDias} dias`)
   if (f.naoVistas) r.push('Ainda não abertas por mim')
   if (f.raioKm) r.push(`Até ${f.raioKm} km da sede`)
+  if (f.alteracoes || f.alteracoesDias) r.push(descreverAlteracao(f))
+  if (f.interno) r.push(descreverInterno(f.interno))
   if (f.locais) r.push('Município no mapa: ' + f.locais.map(c => nomeMunicipioRj(c) ?? `código ${c}`).join(', '))
   if (f.publicadaDe || f.publicadaAte) r.push(`Publicação ${f.publicadaDe ? 'de ' + d(f.publicadaDe) : ''} ${f.publicadaAte ? 'até ' + d(f.publicadaAte) : ''}`.trim())
   if (f.aberturaDe || f.aberturaAte) r.push(`Abertura ${f.aberturaDe ? 'de ' + d(f.aberturaDe) : ''} ${f.aberturaAte ? 'até ' + d(f.aberturaAte) : ''}`.trim())
   if (f.prazoDe || f.prazoAte) r.push(`Prazo ${f.prazoDe ? 'de ' + d(f.prazoDe) : ''} ${f.prazoAte ? 'até ' + d(f.prazoAte) : ''}`.trim())
   return r
+}
+
+/** "Com retificação", "Com suspensão ou revogação nos últimos 7 dias", "Com alteração nas últimas 24 horas". */
+function descreverAlteracao(f: FiltroLicitacoes): string {
+  const tipos = f.alteracoes && f.alteracoes.length < Object.keys(ALTERACOES).length ? f.alteracoes.map(a => ALTERACOES[a]) : null
+  const oque = tipos ? tipos.length > 1 ? `${tipos.slice(0, -1).join(', ')} ou ${tipos.at(-1)}` : tipos[0] : 'alteração'
+  const quando = !f.alteracoesDias ? '' : f.alteracoesDias === 1 ? ' nas últimas 24 horas' : ` nos últimos ${f.alteracoesDias} dias`
+  return `Com ${oque}${quando}`
+}
+
+const ouLista = (itens: string[]) => itens.length > 1 ? `${itens.slice(0, -1).join(', ')} ou ${itens.at(-1)}` : itens[0]
+
+/** "Ainda não levadas para Minhas licitações", "Em Minhas licitações: em análise ou em disputa". */
+function descreverInterno(interno: SituacaoInterna[]): string {
+  const dentro = interno.filter(s => s !== 'fora').map(s => SITUACOES_INTERNAS[s].frase)
+  if (!interno.includes('fora')) return `Em Minhas licitações: ${ouLista(dentro)}`
+  return `Ainda não levadas para Minhas licitações${dentro.length ? ' ou ' + ouLista(dentro) : ''}`
 }

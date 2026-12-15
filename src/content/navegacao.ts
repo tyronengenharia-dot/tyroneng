@@ -14,6 +14,7 @@ export const MENU = [
 
 export const CTA_ORCAMENTO = { href: '/contato', rotulo: 'Pedir orçamento' }
 
-// "Área do cliente" só aparece quando o painel estiver no ar com obra real
-// (brief: não prometer o painel antes da Fase 4).
-export const PAINEL_NO_AR = false
+// "Área do cliente" (menu e rodapé) só aparece quando o painel estiver no ar com
+// obra real (brief: não prometer o painel antes da Fase 4). Ligado em 15/12/2026
+// com o OK do Rodrigo (item 4.08).
+export const PAINEL_NO_AR = true

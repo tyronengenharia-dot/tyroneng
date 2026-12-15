@@ -2,9 +2,9 @@
 
 Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão de 11/12/2026. Este plano é separado do `PLANO.central-licitacoes.md`; não misturar os dois.
 
-## Ponto de retomada — 15/12/2026 (Fase 5 pronta no código; 1.5.03 pronta)
+## Ponto de retomada — 15/12/2026 (site no ar no domínio; Fase 5 pronta no código)
 
-**Fase 4 pronta** (0048 e 0051 aplicadas; Rodrigo entrou como cliente). 4.08 (ligar "Área do cliente" no site, `PAINEL_NO_AR`) só com o OK do Rodrigo. **5.01 fotos do diário:** 0054 aplicada; falta testar um envio real pelo celular. **5.02 avisos por e-mail:** código pronto. **5.03 entrega:** código pronto. **5.04 pessoas pelo titular:** código pronto. **5.06 notificações no celular:** código pronto. **1.5.03 arquivos privados:** código pronto e conferido com um PDF real do acervo (equipe abre; sem sessão, 404); a `0061_arquivos_privados.sql` só pode ser aplicada **depois de publicar** o Worker com a rota `/api/arquivo`. **5.05 documentos enviados:** código pronto; `0062_obra_documentos.sql` depois da 0056 e do deploy. **Falta o Rodrigo:** (1) aplicar `0055_obra_avisos.sql`, `0056_obra_entrega.sql`, `0057_obra_pessoas.sql` e `0060_obra_push.sql` no SQL Editor, nessa ordem (0058 e 0059 são da Central de Licitações); (2) e-mail próprio no Resend e no Supabase (guia `docs/painel/email-de-acesso.md`, passos 1 a 7), incluindo `PAINEL_URL` no Worker enquanto o domínio não aponta para ele; (3) gerar as chaves das notificações e gravar no Worker (`node scripts/gerar-chaves-push.mjs`, depois `npx wrangler secret put VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`; guia, seção 8) e publicar o Worker (o cron novo `0 * * * *` só vale depois do deploy); (4) testar os avisos ("Enviar agora" na aba Obra Aberta) e a entrega (aba Entrega da obra: "Usar modelo Tyron", revisar prazos, publicar, marcar vistoria e entrega, e confirmar o recebimento entrando como cliente) e o convite pelo titular (entrar como titular, abrir **Conta**, convidar um e-mail de teste e removê-lo) e as notificações (no celular, como cliente: **Conta → Ligar notificações**; chega uma de teste). O build voltou a passar em 15/12. Depois do deploy: aplicar a 0061 e abrir um comprovante em Financeiro, Pagamentos ou Empréstimos (deve abrir normalmente; o mesmo link, sem login, dá 404); aplicar a 0062, enviar um PDF na aba Docs & Contratos, liberar na aba Obra Aberta e abrir como cliente em Documentos. **Fase 5 concluída no código.** **Próximo:** testes reais do Rodrigo (lista acima) e, com o OK dele, 4.08; depois Fase 3 (3.06 → 3.02/3.03) ou 7.x (investidores).
+**Fase 4 pronta** (0048 e 0051 aplicadas; Rodrigo entrou como cliente). **4.08 ligada** (15/12, OK do Rodrigo): "Área do cliente" no menu e no rodapé do site; vale no ar com o próximo deploy. **5.01 fotos do diário:** 0054 aplicada; falta testar um envio real pelo celular. **5.02 avisos por e-mail:** código pronto. **5.03 entrega:** código pronto. **5.04 pessoas pelo titular:** código pronto. **5.06 notificações no celular:** código pronto. **1.5.03 arquivos privados:** código pronto e conferido com um PDF real do acervo (equipe abre; sem sessão, 404); a `0061_arquivos_privados.sql` só pode ser aplicada **depois de publicar** o Worker com a rota `/api/arquivo`. **5.05 documentos enviados:** código pronto; `0062_obra_documentos.sql` depois da 0056 e do deploy. **Falta o Rodrigo:** (1) aplicar `0055_obra_avisos.sql`, `0056_obra_entrega.sql`, `0057_obra_pessoas.sql` e `0060_obra_push.sql` no SQL Editor, nessa ordem (0058 e 0059 são da Central de Licitações); (2) e-mail próprio no Resend e no Supabase (guia `docs/painel/email-de-acesso.md`, passos 1 a 7), incluindo `PAINEL_URL` no Worker enquanto o domínio não aponta para ele; (3) gerar as chaves das notificações e gravar no Worker (`node scripts/gerar-chaves-push.mjs`, depois `npx wrangler secret put VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`; guia, seção 8) e publicar o Worker (o cron novo `0 * * * *` só vale depois do deploy); (4) testar os avisos ("Enviar agora" na aba Obra Aberta) e a entrega (aba Entrega da obra: "Usar modelo Tyron", revisar prazos, publicar, marcar vistoria e entrega, e confirmar o recebimento entrando como cliente) e o convite pelo titular (entrar como titular, abrir **Conta**, convidar um e-mail de teste e removê-lo) e as notificações (no celular, como cliente: **Conta → Ligar notificações**; chega uma de teste). O build voltou a passar em 15/12. Depois do deploy: aplicar a 0061 e abrir um comprovante em Financeiro, Pagamentos ou Empréstimos (deve abrir normalmente; o mesmo link, sem login, dá 404); aplicar a 0062, enviar um PDF na aba Docs & Contratos, liberar na aba Obra Aberta e abrir como cliente em Documentos. **Fase 5 concluída no código.** **Fase 3 (15/12):** domínio já na Cloudflare (vence 22/01/2028) e site público no ar em `tyronengenharia.com` (Worker). Conferência: `node scripts/conferir-producao.mjs`. Hoje dá 2 falhas: o `www` serve o site duplicado (corrigido no código, vale no próximo deploy) e `http` não leva a `https` (Rodrigo: Cloudflare → SSL/TLS → Edge Certificates → Always Use HTTPS). **Próximo:** testes reais do Rodrigo; 3.04 Search Console e 3.05 Perfil no Google (contas do Rodrigo); desligar a Vercel antiga quando as coletas estiverem conferidas nos logs do Worker; depois 7.x (investidores).
 
 ## Ponto de retomada anterior — 11/12/2026
 
@@ -120,10 +120,10 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 
 - [x] **3.01** Sitemap antigo do Wix salvo em `docs/migracao-wix/` (18 páginas + 2 posts, lido em 12/12/2026) e mapa em `src/content/redirecionamentos-wix.ts` (308, ligado em `next.config.ts`). 15 endereços redirecionados; `/` e `/arquitetura` existem iguais.
   - **Decidido (Rodrigo, 12/12/2026):** Chácara Macacu encerrada → seus 6 endereços ficam sem redirecionamento (404, saem do Google). `/investimento` também 404 por enquanto, com o caminho reservado para a futura página de investidores (item 7.x). Do Wix não se traz nenhuma página: o site na Vercel é só o que está sendo criado aqui; os 308 apenas levam visitas e links antigos para essas páginas novas.
-- [ ] **3.02** Domínio e DNS. Situação em 12/12/2026 (consulta pública): domínio **registrado no Wix** (desde 22/01/2022, **vence em 22/01/2027**); DNS no Wix (`ns8/ns9.wixdns.net`); `www` aponta para o Wix e o domínio sem www redireciona para ele; **e-mail na Zoho** (registros MX `mx/mx2/mx3.zoho.com` dentro do DNS do Wix, mais SPF/DKIM se houver).
+- [x] **3.02** *Concluída: RDAP de 15/12 mostra o registrador Cloudflare, Inc. e vencimento em 22/01/2028; NS da Cloudflare; MX/SPF/DKIM da Zoho respondendo. Falta só cancelar o plano do Wix (Rodrigo).* Domínio e DNS. Situação em 12/12/2026 (consulta pública): domínio **registrado no Wix** (desde 22/01/2022, **vence em 22/01/2027**); DNS no Wix (`ns8/ns9.wixdns.net`); `www` aponta para o Wix e o domínio sem www redireciona para ele; **e-mail na Zoho** (registros MX `mx/mx2/mx3.zoho.com` dentro do DNS do Wix, mais SPF/DKIM se houver).
   - **Decidido (Rodrigo, 12/12/2026, revisto no mesmo dia): domínio e DNS na Cloudflare** (preço de custo); ~~site na Vercel~~ → **revisto em 13/12: tudo na Cloudflare, Vercel abandonada** (ver 3.06). Transferência **já pedida no Wix** (aguarda o e-mail com o código EPP). Passo a passo em `docs/migracao-wix/transferencia-dominio.md`; registros a preservar (e-mail Zoho, Google, site do Wix provisório) em `docs/migracao-wix/tyronengenharia.com.zone`, para importar na Cloudflare.
   - Ordem (a Cloudflare só aceita o código com o DNS dela já Active): conta Cloudflare + importar zone file (tudo "DNS only") → trocar servidores de nome no Wix → Active + testar e-mail → Transfer Domains com o código EPP → conferir → site do Wix por apontamento até o lançamento → no lançamento, ligar raiz + `www` (→ raiz) ao projeto na Vercel e trocar A/CNAME na Cloudflare → só então cancelar o Wix.
-- [ ] **3.03** Ligar `SITE_PUBLICO=1` no Worker da Cloudflare (só com OK do Rodrigo e 0 pendências), ligar o domínio ao Worker, conferir robots/sitemap/redirecionamentos em produção, PageSpeed Insights. Depende do 3.06.
+- [x] **3.03** *No ar (feito pelo Rodrigo; conferido em 15/12 com `scripts/conferir-producao.mjs`: sitemap, robots, 15 redirecionamentos do Wix, 404 decididos, áreas fechadas e e-mail OK). Pendentes: o `www` → raiz no próximo deploy, o Always Use HTTPS no painel e o PageSpeed.* Ligar `SITE_PUBLICO=1` no Worker da Cloudflare (só com OK do Rodrigo e 0 pendências), ligar o domínio ao Worker, conferir robots/sitemap/redirecionamentos em produção, PageSpeed Insights. Depende do 3.06.
 - [ ] **3.06** (parcial: Worker `tyron` publicado em `tyron.tyronengenharia.workers.dev` pela branch `obra-aberta/fase-1`; falta o Rodrigo acrescentar a URL no login do Supabase e testar o admin logado, PDFs e coletas, ver `docs/cloudflare/publicacao.md`) Migrar a hospedagem da Vercel para a Cloudflare (decisão do Rodrigo, 13/12/2026: "Agora tudo é Cloudflare"). Site, painel, admin e as duas coletas agendadas. Proposta:
   - Adaptador **OpenNext** (`@opennextjs/cloudflare`): roda o build do próprio Next; suporta Next 16; o `proxy.ts` (Node) tem suporte experimental desde a 1.20.3 (a página da Cloudflare ainda diz "não suportado": testar primeiro). Alternativa: **vinext** (recomendado pela Cloudflare para apps novos, mas reimplementa o Next e está em beta: risco maior para o admin).
   - Plano **Workers Paid** (US$ 5/mês): o gratuito limita a 10 ms de CPU e 3 MB de código, insuficiente para o admin.
@@ -153,7 +153,7 @@ Pedido do Rodrigo (14/12/2026): "aplicativo para o cliente ver a sua obra; plane
 - [x] **4.05** Telas do cliente: Início (capa, status, avanço, semana X de Y, próximas etapas, último diário, decisões pendentes, resumo financeiro, quem acompanha, responsável técnico), Cronograma (Gantt previsto × hoje), Diário (linha do tempo + galeria), Financeiro (contratado por etapa, medições, aditivos), Documentos, Decisões (aprovar/recusar com confirmação).
 - [x] **4.06** Admin: aba "Obra Aberta" na obra (ligar painel, capa, mensagem, acessos com convite por e-mail, decisões, o que o cliente vê do diário e dos documentos, botão "Ver como o cliente").
 - [x] **4.07** Verificação com dados reais pelo fluxo normal: Rodrigo entrou como cliente (14/12); equipe conferiu Início, Cronograma, Financeiro e Decisões da obra real (ajuste: estado "Em planejamento" para obra sem cronograma).
-- [ ] **4.08** Ligar "Área do cliente" no site (`PAINEL_NO_AR`) quando houver uma obra real no painel (OK do Rodrigo).
+- [x] **4.08** Ligar "Área do cliente" no site (`PAINEL_NO_AR`) quando houver uma obra real no painel (OK do Rodrigo). *Ligada em 15/12 com o OK do Rodrigo: menu e rodapé.*
 
 **Pendências do Rodrigo para o cliente entrar:** aplicar 0048; no Supabase, SMTP próprio (Resend) e modelo do e-mail "Magic Link" com o código (`{{ .Token }}`), guia em `docs/painel/email-de-acesso.md`; acrescentar `/painel/auth/confirmar` nas URLs de redirecionamento.
 
@@ -530,4 +530,57 @@ Conforme seção 13 do brief (admin + portfólio, depois).
   - a página Documentos do painel abre sem erro.
 - **Não testado:** envio real (o bucket só existe depois da 0062) e a abertura pelo cliente. Testar depois de aplicar.
 - Próximo: testes reais do Rodrigo; 4.08 com o OK dele; depois Fase 3 ou 7.x.
+
+### 15/12/2026 — Fase 4 (4.08): "Área do cliente" ligada no site
+- OK do Rodrigo ("Ligar 4.08"). `PAINEL_NO_AR = true` em `src/content/navegacao.ts`.
+- **Decisão:** o link fica no menu (como já estava previsto) e também no rodapé, ao lado de Privacidade, onde o cliente procura o acesso. Não entrou no cabeçalho do computador, que segue só com "Pedir orçamento" e Menu: o site é para quem ainda não é cliente.
+- O painel segue fora dos buscadores (`robots`: Disallow `/painel`).
+- **Testes:**
+  - build OK;
+  - no navegador, o link aparece no menu e no rodapé;
+  - `/painel` sem sessão leva a `/painel/entrar` (200).
+- **Vale no ar** com o próximo deploy do Worker, e o site público continua atrás de `SITE_PUBLICO` (3.03).
+- Próximo: testes reais do Rodrigo; depois Fase 3 (3.06 → 3.02/3.03) ou 7.x.
+
+### 15/12/2026 — Fase 3: conferência do site no ar
+- **Estado encontrado** (consultas públicas, sem login):
+  - **domínio transferido**: RDAP com registrador Cloudflare, Inc., vencimento 22/01/2028 (a transferência soma 1 ano) e última mudança em 13/12;
+  - NS `aliza`/`eugene.ns.cloudflare.com`; MX, SPF e as verificações Zoho e Google respondendo;
+  - **site público já no ar** em `tyronengenharia.com`, `www` e `workers.dev`, servido pelo Worker (`x-opennext-cache`), com robots liberando o site e o sitemap do domínio. O plano ainda não registrava isso: 3.02 e 3.03 marcadas.
+  - `check-placeholders`: nenhum dado pendente no site.
+- **Novo:** `scripts/conferir-producao.mjs`. Faz só pedidos públicos e confere:
+  - a raiz; o `www` levando à raiz; `http` → `https`; o HSTS;
+  - robots e cada página do sitemap;
+  - os 15 endereços do Wix (308 e destino exato), os 404 decididos e a página inexistente;
+  - `/admin` e `/painel` pedindo login; `/api/arquivo` e a coleta fechados;
+  - o MX da Zoho.
+- **Resultado no domínio:** tudo OK, menos:
+  - **o `www` servia o site duplicado (200)**. Corrigido no `next.config.ts`: 308 para `https://tyronengenharia.com/<caminho>` mantendo os parâmetros;
+  - **`http://` abre sem ir para `https`**. É ajuste do painel: Rodrigo liga "Always Use HTTPS";
+  - aviso: sem HSTS. Agora sai na raiz (1 ano, sem subdomínios, para não mexer no e-mail).
+- **Também:** o `workers.dev` servia uma cópia indexável do site; agora leva `X-Robots-Tag: noindex, nofollow`.
+- **Erro meu, corrigido:** a primeira versão do script acusou falha em `/arquitetura → /#arquitetura` porque descartava o `#`; o site estava certo.
+- **Testes:** build OK. As regras estão no `routes-manifest`. No `next start` local, com o cabeçalho Host trocado:
+  - `www` → 308 para a raiz, com caminho e `?x=1`;
+  - HSTS só na raiz;
+  - noindex só no `workers.dev`;
+  - localhost sem os dois cabeçalhos;
+  - os redirecionamentos do Wix intactos.
+- **Pendente (Rodrigo):**
+  - deploy (envio da branch);
+  - Always Use HTTPS;
+  - rodar o script de novo (meta: 0 falha) e o PageSpeed;
+  - 3.04 Search Console: já existe um TXT `google-site-verification` no DNS; ver se a propriedade antiga serve e enviar `https://tyronengenharia.com/sitemap.xml`;
+  - 3.05 Perfil da Empresa;
+  - conferir as coletas nos logs do Worker antes de desligar a Vercel;
+  - cancelar o plano do Wix.
+
+### 15/12/2026 — 7.x (investidores): pesquisa antes de escrever
+- **Página antiga:** o Wix está fora do ar e `/investimento` dá 404; o arquivo da Wayback Machine não pôde ser lido daqui. Não há texto antigo para aproveitar.
+- **Regras (pesquisa pública; não é parecer jurídico):**
+  - **Oferta pública:** a Resolução CVM 160/2022 trata como oferta pública o material publicitário dirigido ao público investidor em geral, por qualquer meio. Uma página aberta no site conta.
+  - **Cotas de empreendimento:** a CVM trata a captação por cotas (inclusive de SCP) ligadas a empreendimentos imobiliários como **contrato de investimento coletivo**, que é valor mobiliário. Há processos sancionadores recentes de anúncios em sites (2024).
+  - **Exige registro na CVM** ou uso de plataforma de crowdfunding autorizada (Resolução CVM 88; limites em revisão desde a Consulta SDM 05/2025). Sem isso, a oferta é irregular e pode configurar crime (Lei 7.492/1986, segundo artigo citado).
+  - **Comprar imóvel para investir**, sozinho, não é contrato de investimento coletivo (voto do diretor Daniel Maeda, 2024).
+- **Consequência:** a página **não pode** oferecer cotas, rentabilidade nem captar recursos do público. Formato a decidir com o Rodrigo antes de escrever.
 

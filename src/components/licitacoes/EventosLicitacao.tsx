@@ -92,15 +92,23 @@ export function Ato({ evento }: { evento: EventoLicitacao }) {
 }
 
 /** Painel do dashboard: contagem por tipo e lista com favoritos primeiro. */
-export function PainelAlteracoes({ eventos, dias }: { eventos: EventoLicitacao[]; dias: number }) {
+/** `linkTipo` (2.048): link de Oportunidades com as alteradas no período, de um tipo ou (null) de qualquer um. */
+export function PainelAlteracoes({ eventos, dias, linkTipo }: {
+  eventos: EventoLicitacao[]; dias: number; linkTipo?: (tipo: TipoEvento | null) => string
+}) {
   const contagem = TIPOS_EVENTO.map(tipo => ({ tipo, n: eventos.filter(e => e.tipo === tipo).length }))
   const maior = Math.max(1, ...contagem.map(c => c.n))
   return <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-5" aria-labelledby="alteracoes-recentes">
-    <h2 id="alteracoes-recentes" className="font-semibold">Alterações nos últimos {dias} dias</h2>
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 id="alteracoes-recentes" className="font-semibold">Alterações nos últimos {dias} dias</h2>
+      {linkTipo && eventos.length > 0 && <Link href={linkTipo(null)} className="text-xs text-blue-300 hover:underline">Ver as oportunidades alteradas →</Link>}
+    </div>
     <p className="mb-3 text-xs text-zinc-400">Suspensões, revogações, reaberturas e retificações publicadas nas fontes. Favoritos aparecem primeiro.</p>
     {!eventos.length ? <p className="text-sm text-zinc-400">Nenhuma alteração registrada com estes filtros.</p> : <>
       <div className="mb-4 grid gap-2 sm:grid-cols-5">{contagem.map(({ tipo, n }) => <div key={tipo} className="text-sm">
-        <span className="flex justify-between"><span>{ROTULO[tipo]}</span><strong>{n}</strong></span>
+        <span className="flex justify-between">{linkTipo && n > 0
+          ? <Link href={linkTipo(tipo)} className="hover:underline" title={`Oportunidades com ${tipo} nos últimos ${dias} dias`}>{ROTULO[tipo]}</Link>
+          : <span>{ROTULO[tipo]}</span>}<strong>{n}</strong></span>
         <span className="mt-1 block h-1 rounded bg-zinc-800"><span className={`block h-full rounded ${BARRA[tipo]}`} style={{ width: `${100 * n / maior}%` }} /></span>
       </div>)}</div>
       <ul className="space-y-3">{eventos.map(e => <li key={e.id} className="space-y-2 rounded-lg border border-zinc-800 p-3">

@@ -2,7 +2,7 @@
 // três resultados. Regras iguais às da migração 0051 (status antigo derivado da etapa), sem acesso a
 // banco, para a tela e os testes. "Nova" e "Favoritada" também recebem as oportunidades da pesquisa que
 // ainda não foram levadas para Minhas licitações.
-import { filtroParaParams, type FiltroLicitacoes } from '@/lib/licitacaoFiltros'
+import { filtroParaParams, type FiltroLicitacoes, type SituacaoInterna } from '@/lib/licitacaoFiltros'
 
 export const ROTA_KANBAN = '/admin/licitacao/monitoramento/kanban'
 
@@ -40,6 +40,11 @@ export const FASES: Record<Fase, string> = {
 const POR_ID = new Map(ETAPAS.map(e => [e.id, e]))
 export const ehEtapa = (v: unknown): v is Etapa => typeof v === 'string' && POR_ID.has(v as Etapa)
 export const rotuloEtapa = (e: string | null | undefined) => (e && POR_ID.get(e as Etapa)?.rotulo) || 'Sem etapa'
+/** 2.050 · Opção do filtro de situação interna de cada etapa: a fase; no resultado, a própria etapa (mesma regra da 0064). */
+export const situacaoInternaDaEtapa = (e: Etapa): SituacaoInterna => {
+  const { fase } = POR_ID.get(e)!
+  return fase === 'resultado' ? e as SituacaoInterna : fase
+}
 /** Mesma regra de licitacao_status_da_etapa (0051). */
 export const statusDaEtapa = (e: Etapa): Situacao => POR_ID.get(e)!.status
 /** Mesma regra de licitacao_etapa_do_status (0051): a primeira etapa da situação antiga. */

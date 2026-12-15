@@ -3,7 +3,7 @@ import { createSupabaseServer } from '@/lib/supabaseServer'
 import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { PainelAlteracoes, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
 import {
-  descreverFiltro, filtroParaBanco, lerFiltro, type FiltroLicitacoes,
+  ALTERACOES, descreverFiltro, filtroParaBanco, lerFiltro, type FiltroLicitacoes, type TipoAlteracao,
 } from '@/lib/licitacaoFiltros'
 import { linkOportunidades } from '@/lib/licitacaoOportunidades'
 import { GraficosIndicadores, type GraficosLicitacoes } from '@/components/licitacoes/GraficosIndicadores'
@@ -63,7 +63,9 @@ export default async function DashboardLicitacoes({ searchParams }: { searchPara
           <strong className="text-3xl">{total?.toLocaleString('pt-BR')}</strong>
         </Link>}
         {eventos.error ? <p className="text-sm text-zinc-400">Não foi possível ler as alterações recentes.</p>
-          : <PainelAlteracoes eventos={(eventos.data ?? []) as EventoLicitacao[]} dias={30} />}
+          : <PainelAlteracoes eventos={(eventos.data ?? []) as EventoLicitacao[]} dias={30}
+            linkTipo={tipo => linkOportunidades({ ...filtro, alteracoesDias: 30,
+              alteracoes: tipo ? (Object.keys(ALTERACOES) as TipoAlteracao[]).filter(k => ALTERACOES[k] === tipo) : undefined })} />}
         <div className="grid gap-4 md:grid-cols-2">{grupos.map(([dimensao,titulo]) => {
           const linhas = indicadores.filter(i => i.dimensao === dimensao)
             .sort((a,b) => dimensao === 'mes' ? b.rotulo.localeCompare(a.rotulo) : b.quantidade-a.quantidade || a.rotulo.localeCompare(b.rotulo))

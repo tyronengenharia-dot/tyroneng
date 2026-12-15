@@ -108,6 +108,23 @@ Depois de mudar variáveis, faça um novo deploy: `SITE_PUBLICO` e as
 - Domínio no Worker (ver `docs/migracao-wix/transferencia-dominio.md`, passo 8).
 - `SITE_PUBLICO=1` nas duas listas de variáveis e novo deploy.
 
+**7b. Depois do lançamento (conferido em 15/12/2026)**
+- O site está no ar em `tyronengenharia.com`, e o domínio já é da Cloudflare (vence em 22/01/2028).
+- Conferência automática, sem login e sem gravar nada:
+  `node scripts/conferir-producao.mjs` (ou passe outro endereço, como o `workers.dev`).
+  O script confere:
+  - páginas do sitemap e robots;
+  - os 15 endereços antigos do Wix e os 404 decididos;
+  - o `www` levando para a raiz, `http` → `https` e o HSTS;
+  - `/admin` e `/painel` pedindo login, e as rotas fechadas;
+  - o e-mail da Zoho no DNS.
+- Ajustes no código (valem no próximo deploy):
+  - `www` → raiz com redirecionamento permanente;
+  - HSTS na raiz;
+  - `X-Robots-Tag: noindex` no `*.workers.dev`, para o Google não indexar a cópia.
+- **No painel da Cloudflare (Rodrigo):** SSL/TLS → **Edge Certificates** → ligar **Always Use HTTPS**. Hoje `http://tyronengenharia.com` abre sem levar para `https`.
+- Rodar o script de novo depois do deploy e desse ajuste: deve dar 0 falha.
+
 **8. Desligar o sistema antigo**
 - Só depois de tudo conferido na Cloudflare.
 - Apagar o `vercel.json` e a pasta `.vercel/` do projeto.

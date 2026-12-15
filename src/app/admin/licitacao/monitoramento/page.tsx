@@ -6,7 +6,7 @@ import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/component
 import { SeloEvento, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
 import { BotaoFavorito, FavoritosDoNavegador, LembrarConsulta, PesquisasSalvas } from '@/components/licitacoes/OportunidadesCliente'
 import {
-  ESFERAS, FONTES, NOMES_ESFERAS, OPCOES_NOVAS, OPCOES_RAIO, REGIOES, SITUACOES, TERMOS_ENGENHARIA, descreverFiltro, filtroParaBanco, lerFiltro,
+  ALTERACOES, ESFERAS, FONTES, NOMES_ESFERAS, OPCOES_ALTERACAO_DIAS, OPCOES_NOVAS, OPCOES_RAIO, REGIOES, SITUACOES, SITUACOES_INTERNAS, TERMOS_ENGENHARIA, descreverFiltro, filtroParaBanco, lerFiltro,
   linkComFiltro, type FiltroLicitacoes,
 } from '@/lib/licitacaoFiltros'
 import {
@@ -66,7 +66,7 @@ const rotulo = 'space-y-1 text-xs text-zinc-400'
 // Parâmetros com controle no formulário; os demais (vista, ordem, colunas) seguem como ocultos.
 const NO_FORMULARIO = ['busca', 'municipio', 'orgao', 'fonte', 'modalidade', 'uf', 'valorMin', 'valorMax', 'abertas', 'favoritos', 'mes',
   'localidade', 'numero', 'plataforma', 'execucao', 'regiao', 'situacao', 'esfera', 'publicadaDe', 'publicadaAte', 'aberturaDe', 'aberturaAte',
-  'prazoDe', 'prazoAte', 'novas', 'naoVistas', 'raio']
+  'prazoDe', 'prazoAte', 'novas', 'naoVistas', 'raio', 'alteracao', 'alteracaoDias', 'interno']
 const caixa = 'flex items-center gap-2 text-sm text-zinc-300'
 
 function Ocultos({ params, exceto }: { params: URLSearchParams; exceto: string[] }) {
@@ -293,7 +293,7 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
   const ativos = descreverFiltro(filtro)
   const maisFiltros = !!(filtro.modalidade || filtro.mes || filtro.localidade || filtro.ufs || filtro.numeros || filtro.execucao || filtro.plataformas
     || filtro.regioes || filtro.situacoes || filtro.esferas || filtro.novasDias || filtro.naoVistas || filtro.publicadaDe || filtro.publicadaAte
-    || filtro.aberturaDe || filtro.aberturaAte || filtro.prazoDe || filtro.prazoAte || filtro.raioKm)
+    || filtro.aberturaDe || filtro.aberturaAte || filtro.prazoDe || filtro.prazoAte || filtro.raioKm || filtro.alteracoes || filtro.alteracoesDias || filtro.interno)
   const semPagina = paramsOportunidades(filtro, { ...vista, pagina: 1 }).toString()
   const ehInicial = paramsOportunidades(filtro).toString() === paramsOportunidades(FILTRO_INICIAL).toString()
   // Atalhos e "Limpar" trocam o recorte: mantêm a vista e as colunas, e a ordem volta à padrão do recorte.
@@ -373,6 +373,25 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
                 {filtro.raioKm && !(OPCOES_RAIO as readonly number[]).includes(filtro.raioKm) && <option value={filtro.raioKm}>Até {filtro.raioKm} km</option>}
               </select></label>
           </div>
+          {/* 2.050: situação em Minhas licitações (ligação da 0044 e etapa do Kanban). */}
+          <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-zinc-800 p-3">
+            <legend className="px-1 text-xs text-zinc-400">Situação em Minhas licitações (vale qualquer uma das marcadas)</legend>
+            {(Object.keys(SITUACOES_INTERNAS) as (keyof typeof SITUACOES_INTERNAS)[]).map(k => <label key={k} className={caixa}>
+              <input type="checkbox" name="interno" value={k} defaultChecked={filtro.interno?.includes(k)} />{SITUACOES_INTERNAS[k].rotulo}</label>)}
+          </fieldset>
+          {/* 2.048: alteração publicada nas fontes (eventos da 0041). */}
+          <fieldset className="flex flex-wrap items-end gap-x-4 gap-y-2 rounded-lg border border-zinc-800 p-3">
+            <legend className="px-1 text-xs text-zinc-400">Alteração publicada no edital (marque os tipos; sem marcar, vale qualquer um)</legend>
+            {(Object.keys(ALTERACOES) as (keyof typeof ALTERACOES)[]).map(k => <label key={k} className={caixa}>
+              <input type="checkbox" name="alteracao" value={k} defaultChecked={filtro.alteracoes?.includes(k)} />
+              {ALTERACOES[k][0].toUpperCase() + ALTERACOES[k].slice(1)}</label>)}
+            <label className={`${rotulo} min-w-48`}>Publicada
+              <select name="alteracaoDias" defaultValue={filtro.alteracoesDias ?? ''} className={campo}>
+                <option value="">Em qualquer data</option>
+                {OPCOES_ALTERACAO_DIAS.map(d => <option key={d} value={d}>{d === 1 ? 'Nas últimas 24 horas' : `Nos últimos ${d} dias`}</option>)}
+                {filtro.alteracoesDias && !(OPCOES_ALTERACAO_DIAS as readonly number[]).includes(filtro.alteracoesDias) && <option value={filtro.alteracoesDias}>Nos últimos {filtro.alteracoesDias} dias</option>}
+              </select></label>
+          </fieldset>
           <div className="grid gap-4 md:grid-cols-3">
             <fieldset className="space-y-1.5"><legend className="mb-1 text-xs text-zinc-400">Região do IBGE (unidade ou execução)</legend>
               {Object.entries(REGIOES).map(([c, nome]) => <label key={c} className={caixa}>
@@ -413,8 +432,10 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
     <FavoritosDoNavegador />
     <AvisoColetas situacoes={(situacao.data ?? []) as unknown as SituacaoColeta[]} fontes={filtro.fontes ?? [...FONTES]} />
 
-    {lista.error ? /raioKm/.test(lista.error.message ?? '')
-      ? <p role="alert" className="rounded-lg border border-amber-900 bg-amber-950 p-4 text-sm text-amber-200">Falta aplicar a migração 0050 no banco para filtrar pela distância da sede.</p>
+    {lista.error ? /raioKm|alteracoes|interno/.test(lista.error.message ?? '')
+      ? <p role="alert" className="rounded-lg border border-amber-900 bg-amber-950 p-4 text-sm text-amber-200">
+        Falta aplicar a migração {/interno/.test(lista.error.message ?? '') ? '0064 no banco para filtrar pela situação em Minhas licitações'
+          : /alteracoes/.test(lista.error.message ?? '') ? '0063 no banco para filtrar por alteração publicada' : '0050 no banco para filtrar pela distância da sede'}.</p>
       : <p role="alert" className="rounded-lg border border-red-900 bg-red-950 p-4 text-sm text-red-200">Falha ao consultar as oportunidades.</p> : <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
