@@ -49,7 +49,9 @@ export function ConfirmarRecebimento({ obraId, obraNome, entregueEm, ressalvas }
 
           <p className="mt-6 text-[15px] leading-relaxed">
             {ressalvas
-              ? `As ${ressalvas === 1 ? 'pendência ainda aberta entra' : `${ressalvas} pendências ainda abertas entram`} no termo como ressalva, e a Tyron segue responsável por ${ressalvas === 1 ? 'ela' : 'elas'} no prazo combinado.`
+              ? ressalvas === 1
+                ? 'A pendência ainda aberta entra no termo como ressalva, e a Tyron segue responsável por ela no prazo combinado.'
+                : `As ${ressalvas} pendências ainda abertas entram no termo como ressalvas, e a Tyron segue responsável por elas no prazo combinado.`
               : 'Todas as pendências da vistoria foram resolvidas. O termo sai sem ressalvas.'}
           </p>
 

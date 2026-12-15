@@ -10,6 +10,7 @@ import {
   type LinhaChecklist, type LinhaLicitacao, type StatusLicitacao,
 } from '@/lib/licitacaoPainel'
 import { nomeResponsavel, painelTarefas, prazoTarefa, type TarefaAberta } from '@/lib/licitacaoTarefas'
+import { FASES_PARADA, montarFunil, porcento, type LicitacaoFunil, type MovimentacaoFunil } from '@/lib/licitacaoFunil'
 
 // Painel da Central: o que a Tyron está disputando (Minhas licitações), o que vence nos próximos
 // dias, urgências e as novas oportunidades. As abas seguintes têm a procura e a parte técnica.
@@ -43,7 +44,7 @@ export default async function PainelCentral() {
     { p_filtro: filtroParaBanco({ abertas: true, ...(termos ? { termos: TERMOS_ENGENHARIA } : {}) }) }, { count: 'exact' })
     .select(COLUNAS_OPORTUNIDADE)
 
-  const [licitacoes, checklist, novasHoje, novasSemana, vencendo, favoritos, eventos, situacao, tarefas, equipe, usuario] = await Promise.all([
+  const [licitacoes, checklist, novasHoje, novasSemana, vencendo, favoritos, eventos, situacao, tarefas, equipe, usuario, movimentacoes] = await Promise.all([
     // Todas as colunas: o Painel funciona antes e depois da migração 0043 (valores do resultado).
     db.from('licitacoes').select('*'),
     db.from('licitacao_checklist').select('licitacao_id,status'),
@@ -58,6 +59,8 @@ export default async function PainelCentral() {
     db.from('licitacao_tarefas').select('id,titulo,responsavel,vence_em,licitacao_id,licitacoes(titulo)').is('concluida_em', null).limit(5000),
     db.rpc('licitacao_equipe'),
     db.auth.getUser(),
+    // 2.028 · Histórico de etapas (0051) para o funil; sem ele, o funil usa só a etapa atual.
+    db.from('licitacao_movimentacoes').select('licitacao_id,de,para').order('em').limit(20000),
   ])
   const chavesFavoritas = (favoritos.data ?? []).map(f => f.chave as string)
   const favoritasAbertas = (chavesFavoritas.length
@@ -74,6 +77,8 @@ export default async function PainelCentral() {
   const abertasTarefas: TarefaAberta[] = ((tarefas.error ? [] : tarefas.data ?? []) as unknown as LinhaTarefa[]).map(({ licitacoes: l, ...t }) =>
     ({ ...t, licitacao_id: String(t.licitacao_id), licitacao: (Array.isArray(l) ? l[0]?.titulo : l?.titulo) ?? '' }))
   const quadroTarefas = tarefas.error ? null : painelTarefas(abertasTarefas, hoje, meuId)
+  const funil = montarFunil((licitacoes.data ?? []) as LicitacaoFunil[], (movimentacoes.error ? [] : movimentacoes.data ?? []) as MovimentacaoFunil[])
+  const totalFunil = funil.passos[0].quantidade
 
   return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
     <header className="flex flex-wrap items-end justify-between gap-3">
@@ -167,6 +172,26 @@ export default async function PainelCentral() {
                 <span className="mt-1 block h-1.5 rounded bg-zinc-800"><span className={`block h-full rounded ${STATUS[s].cor}`} style={{ width: `${100 * resumo.porStatus[s] / maiorStatus}%` }} /></span>
               </li>)}</ul>}
           </section>
+
+          {totalFunil > 0 && <section aria-labelledby="funil" className={cartao}>
+            <h2 id="funil" className="mb-1 font-semibold">Funil de participação</h2>
+            <p className="mb-3 text-xs text-zinc-500">Até onde cada licitação chegou, pelo histórico do Kanban. A taxa compara com a etapa anterior.</p>
+            <ol className="space-y-3">{funil.passos.map((p, i) => <li key={p.id} title={p.explica} className="text-sm">
+              <span className="flex items-baseline justify-between gap-2">
+                <span className="text-zinc-300">{p.rotulo}</span>
+                <span><strong className="tabular-nums text-white">{p.quantidade}</strong>
+                  {i > 0 && p.taxa !== null && <span className="ml-2 text-xs tabular-nums text-zinc-400">{porcento(p.taxa)} da anterior</span>}</span>
+              </span>
+              <span className="mt-1 block h-2 rounded bg-zinc-800" aria-hidden>
+                <span className="block h-full rounded bg-[#338ced]" style={{ width: p.quantidade ? `max(4px, ${100 * p.quantidade / totalFunil}%)` : 0 }}
+                  title={`${p.rotulo}: ${p.quantidade} de ${totalFunil} cadastradas (${porcento(p.quantidade / totalFunil)})`} />
+              </span>
+            </li>)}</ol>
+            <p className="mt-4 text-xs text-zinc-400">
+              {funil.emAndamento} em andamento · {funil.perdidas} {funil.perdidas === 1 ? 'perdida' : 'perdidas'} · {funil.descartadas} {funil.descartadas === 1 ? 'descartada' : 'descartadas'}
+              {funil.descartadas > 0 && ` (${FASES_PARADA.filter(f => funil.paradas[f.id]).map(f => `${funil.paradas[f.id]} ${f.rotulo}`).join(', ')})`}</p>
+            {funil.semHistorico > 0 && <p className="mt-1 text-xs text-zinc-500">{funil.semHistorico} {funil.semHistorico === 1 ? 'licitação sem movimentação registrada conta' : 'licitações sem movimentação registrada contam'} só pela etapa atual.</p>}
+          </section>}
 
           <section aria-labelledby="novas" className={cartao}>
             <h2 id="novas" className="mb-3 flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 text-emerald-400" />Novas oportunidades</h2>

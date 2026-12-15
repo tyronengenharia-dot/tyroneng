@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, CircleCheck, Download, FileText, ShieldCheck, Wrench } from 'lucide-react'
+import { ArrowRight, ChevronDown, CircleCheck, Download, FileText, ShieldCheck, Wrench } from 'lucide-react'
 import { lerEntrega, lerObra } from '@/lib/painel/dados'
 import { hojeISO } from '@/lib/painel/calculos'
 import { dataCurta, dataHora, dataLonga, mesAno } from '@/lib/painel/formato'
@@ -204,7 +204,7 @@ export default async function EntregaPage({ params }: Props) {
                             </p>
                           </div>
                         </div>
-                        <div className="md:text-right">
+                        <div className="pl-9 md:pl-0 md:text-right">
                           {g.sit ? (
                             <>
                               <p className={cn('font-mono text-[13px]', g.sit.vencida ? 'text-cinza' : 'text-grafite')}>
@@ -255,7 +255,7 @@ export default async function EntregaPage({ params }: Props) {
               {e.sistemas.length === 0 ? (
                 <Vazio titulo="O manual aparece aqui na entrega." />
               ) : (
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid items-start gap-4 md:grid-cols-2">
                   {e.sistemas.map(s => (
                     <details key={s.id} className="group bg-branco ring-1 ring-concreto/70 open:ring-grafite/30">
                       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 [&::-webkit-details-marker]:hidden">
@@ -267,7 +267,7 @@ export default async function EntregaPage({ params }: Props) {
                               .join(' · ') || 'Cuidados de uso'}
                           </span>
                         </span>
-                        <ArrowRight aria-hidden="true" className="size-4 flex-none transition-transform group-open:rotate-90" strokeWidth={1.5} />
+                        <ChevronDown aria-hidden="true" className="size-5 flex-none text-aco transition-transform group-open:rotate-180" strokeWidth={1.5} />
                       </summary>
                       <div className="border-t border-concreto px-6 pb-6 pt-5">
                         {s.fornecedor && <p className="font-mono text-[12px] text-cinza">{s.fornecedor}</p>}

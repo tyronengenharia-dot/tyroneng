@@ -109,6 +109,7 @@ export function EntregaTab({ obra_id }: Props) {
   }, [obra_id])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial da aba (busca no banco e preenche o estado)
     carregar()
   }, [carregar])
 

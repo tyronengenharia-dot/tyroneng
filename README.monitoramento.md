@@ -36,6 +36,8 @@ Histórico e notas (2.066, 2.071, migração 0053): cada licitação de Minhas l
 
 Tarefas (2.067, migração 0054): cada licitação de Minhas licitações tem tarefas (`licitacao_tarefas`) com responsável da equipe (`licitacao_equipe()`), vencimento e conclusão gravada pelo banco (quem e quando). A equipe edita e conclui; quem criou ou um admin apaga. Regras de prazo e ordem em `src/lib/licitacaoTarefas.ts`. As tarefas abertas também aparecem no Painel (cartão Tarefas), no cartão do Kanban e no Calendário (vencimento).
 
+Funil de participação (2.028): o Painel mostra quantas licitações chegaram a cada passo (cadastradas, decidiu participar, proposta enviada, vencidas), pela fase mais adiantada no histórico do Kanban, e onde as descartadas pararam. Regras em `src/lib/licitacaoFunil.ts`; teste em `scripts/testes-licitacoes/teste-funil.mjs`.
+
 ## Ativação
 
 1. Aplique as migrações de `supabase/migrations` em ordem no Supabase do projeto, pelo SQL Editor e com o arquivo inteiro. Cada uma tem um `.down.sql` de reversão quando aplicável.
