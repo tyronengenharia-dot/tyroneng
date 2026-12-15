@@ -42,6 +42,8 @@ Vitórias e perdas (2.029): o Painel mostra as licitações ganhas e perdidas po
 
 Vistas pela primeira vez (2.030, migração 0058): Indicadores mostra, por dia e com os filtros da página, quantas oportunidades a coleta encontrou pela primeira vez, separando as publicadas até 7 dias antes (novidade) das publicadas antes (carga inicial ou coleta do passado). Função `licitacao_primeiras_observacoes`; tela em `src/components/licitacoes/HistoricoObservacoes.tsx`; testes `teste-0058.mjs` e `teste-observacoes.mjs`.
 
+Prazos internos e custos (2.072, migração 0059): em cada licitação, "Sugerir prazos internos" cria tarefas marcadas (esclarecimento ou impugnação, decisão, documentação, orçamento, revisão) com datas em dias úteis antes da entrega e da sessão; "Custos de participação" guarda o que foi gasto por categoria e as garantias de proposta até a devolução. Regras em `src/lib/licitacaoTarefas.ts` e `src/lib/licitacaoCustos.ts`; tela em `src/components/licitacoes/CustosLicitacao.tsx`; teste `teste-0059.mjs`.
+
 ## Ativação
 
 1. Aplique as migrações de `supabase/migrations` em ordem no Supabase do projeto, pelo SQL Editor e com o arquivo inteiro. Cada uma tem um `.down.sql` de reversão quando aplicável.

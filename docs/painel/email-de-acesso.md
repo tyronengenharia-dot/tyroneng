@@ -119,11 +119,40 @@ Depois da migration `0055_obra_avisos.sql`, o sistema avisa por e-mail quem acom
 
 - **Decisão nova:** sai na hora seguinte.
 - **Diário liberado, medição aprovada, pagamento registrado:** vão num resumo às 19h (no máximo um por dia).
-- Recebe quem tem acesso ativo, já foi convidado ou já entrou, e não desligou os avisos. O cliente liga e desliga em **Avisos**, no topo do painel.
+- Recebe quem tem acesso ativo, já foi convidado ou já entrou, e não desligou os avisos. O cliente liga e desliga em **Conta**, no topo do painel.
 
 Quem envia é o cron do Worker, de hora em hora (`0 * * * *` no `wrangler.jsonc`, rota `/api/painel/avisos`). Ele usa variáveis que já existem: `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` e `PAINEL_EMAIL_DE`.
 
 Uma variável é nova e opcional: **`PAINEL_URL`** (texto), com a base dos links do e-mail. Enquanto o domínio não aponta para o Worker, use `https://tyron.tyronengenharia.workers.dev`. Sem ela, os links usam `https://tyronengenharia.com`.
 
 Para testar sem esperar o cron: no sistema, abra a obra → aba **Obra Aberta** → **Avisos por e-mail** → **Enviar agora**. O botão envia na hora tudo o que está na fila daquela obra.
+
+## 8. Notificações no celular (item 5.06)
+
+Depois da migration `0060_obra_push.sql`, quem instalou o Obra Aberta pode receber notificação no celular. A pessoa liga em **Conta → Avisos → Ligar notificações**; no app instalado aparece também um convite discreto ("Saiba na hora").
+
+- **O que chega:** decisão nova, registro no diário, medição aprovada e pagamento, das **8h às 21h** (Brasília). O que surgir à noite sai às 8h. Aviso com mais de 3 dias não é enviado.
+- **O texto mostra só o assunto, sem valores**, porque a tela bloqueada pode ser vista por outras pessoas. Tocar na notificação abre a página certa (Decisões, Diário ou Financeiro).
+- **iPhone:** funciona só com o app instalado na tela de início (iOS 16.4 ou mais novo). Pelo Safari comum, o painel explica como instalar. **Android:** pelo Chrome, instalado ou não.
+- Sai pelo mesmo cron dos e-mails (`/api/painel/avisos`, de hora em hora). O botão **Enviar agora** da aba Obra Aberta também envia as notificações, respeitando o horário.
+
+**Configurar (uma vez):** as notificações precisam de um par de chaves do servidor (VAPID).
+
+1. Na raiz do projeto, gere as chaves:
+   ```
+   node scripts/gerar-chaves-push.mjs
+   ```
+   Saem duas linhas: `VAPID_PUBLIC_KEY=...` e `VAPID_PRIVATE_KEY=...`. Guarde as duas num lugar seguro (por exemplo, no gerenciador de senhas).
+2. Grave no Worker como **segredos** (cada comando pede o valor; cole o que vem depois do `=`):
+   ```
+   npx wrangler secret put VAPID_PUBLIC_KEY
+   npx wrangler secret put VAPID_PRIVATE_KEY
+   ```
+3. Publique o Worker.
+
+Para testar: entre no painel pelo celular (como cliente), abra **Conta**, toque em **Ligar notificações** e aceite. Chega na hora uma notificação de teste ("Tudo certo…"). Na aba **Obra Aberta** do sistema, a pessoa passa a mostrar "notificação em iPhone · app" (ou o aparelho dela).
+
+**Não troque as chaves depois de em uso:** isso desliga as notificações de todos os aparelhos, e cada pessoa precisa ligar de novo. O `.env.local` do computador já tem um par próprio, só para testes locais.
+
+Se não chegar: nos logs do Worker procure `[painel] push`. Um aparelho que o serviço diz não existir mais é apagado sozinho, e o mesmo vale para um aparelho que falha 5 vezes seguidas.
 

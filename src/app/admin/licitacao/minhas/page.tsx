@@ -20,6 +20,7 @@ import { ChecklistTable } from '@/components/licitacoes/ChecklistTable'
 import { LicitacaoForm } from '@/components/licitacoes/LicitacaoForm'
 import { HistoricoLicitacao } from '@/components/licitacoes/HistoricoLicitacao'
 import { TarefasLicitacao } from '@/components/licitacoes/TarefasLicitacao'
+import { CustosLicitacao } from '@/components/licitacoes/CustosLicitacao'
 import { useRole } from '@/hooks/useRole'
 import { mensagemErroMover, statusDaEtapa, type Etapa } from '@/lib/licitacaoKanban'
 
@@ -192,7 +193,9 @@ export default function LicitacoesPage() {
                 onChangeStatus={handleChangeStatus}
                 onDelete={handleDeleteItem}
               />
-              <TarefasLicitacao licitacaoId={selected.id} meuId={userId} isAdmin={isAdmin} />
+              <TarefasLicitacao licitacaoId={selected.id} meuId={userId} isAdmin={isAdmin}
+                datas={{ entrega: selected.dataEntrega || null, disputa: selected.dataDisputa || null }} />
+              <CustosLicitacao licitacaoId={selected.id} meuId={userId} isAdmin={isAdmin} />
               <HistoricoLicitacao licitacaoId={selected.id} meuId={userId} versao={versaoHistorico} isAdmin={isAdmin} />
             </div>
           </>

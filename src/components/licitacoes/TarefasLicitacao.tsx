@@ -202,8 +202,9 @@ export function TarefasLicitacao({ licitacaoId, meuId, isAdmin = false, datas }:
         <span className="ml-2">Esclarecimento, decisão, documentação, orçamento e revisão, contados da entrega e da sessão.</span></p>}
       {sugestoes && <fieldset className="space-y-2 rounded-lg border border-zinc-700 p-3">
         <legend className="px-1 text-xs font-medium text-zinc-200">Prazos internos sugeridos</legend>
-        <p className="text-[11px] text-zinc-400">Datas em dias úteis antes da {datas?.entrega ? 'entrega da proposta' : datas?.disputa ? 'sessão pública' : 'entrega (sem data: preencha à mão)'}.
-          Sábados e domingos são pulados, feriados não: confira o calendário e o edital.</p>
+        <p className="text-[11px] text-zinc-400">{datas?.entrega || datas?.disputa
+          ? 'Datas contadas em dias úteis antes da entrega da proposta e da sessão. Sábados e domingos são pulados, feriados não: confira o calendário e o edital.'
+          : 'Esta licitação não tem data de entrega nem de sessão: preencha as datas à mão ou cadastre as datas da licitação antes.'}</p>
         <ul className="space-y-1.5">{sugestoes.map((p, i) => <li key={p.marco} className="flex flex-wrap items-center gap-2 text-xs">
           <input id={`prazo-${p.marco}`} type="checkbox" checked={p.incluir} className="h-4 w-4 accent-[#FF5A1F]"
             onChange={e => setSugestoes(sugestoes.map((x, j) => j === i ? { ...x, incluir: e.target.checked } : x))} />

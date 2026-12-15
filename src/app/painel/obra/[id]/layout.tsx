@@ -6,6 +6,7 @@ import { EMPRESA } from '@/content/empresa'
 import { lerEntrega, lerObra } from '@/lib/painel/dados'
 import { NavBase, NavTopo } from '@/components/painel/NavPainel'
 import { SugestaoInstalar } from '@/components/painel/SugestaoInstalar'
+import { SugestaoAvisos } from '@/components/painel/SugestaoAvisos'
 import { sair } from '../../entrar/acoes'
 
 type Props = { children: React.ReactNode; params: Promise<{ id: string }> }
@@ -120,6 +121,7 @@ export default async function ObraLayout({ children, params }: Props) {
       </footer>
 
       <SugestaoInstalar />
+      {!d.usuario.equipe && <SugestaoAvisos chave={process.env.VAPID_PUBLIC_KEY?.trim() || null} />}
       <NavBase base={base} pendentes={pendentes} entrega={entrega} />
     </div>
   )

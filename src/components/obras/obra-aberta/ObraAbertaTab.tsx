@@ -119,6 +119,8 @@ export function ObraAbertaTab({ obra_id }: Props) {
   const [avisos, setAvisos] = useState<Avisos | 'sem-migracao' | null>(null)
   const [avisando, setAvisando] = useState(false)
   // 5.04 (0057): quem o titular convidou e quem ele removeu. Sem a 0057, fica vazio.
+  // 5.06 (0060): aparelhos com notificação, por e-mail. Sem a 0060, fica vazio.
+  const [aparelhos, setAparelhos] = useState<Map<string, string[]>>(new Map())
   const [origem, setOrigem] = useState<Map<string, { convidado_por: string | null; removido_em: string | null }>>(new Map())
   const [limpando, setLimpando] = useState(false)
   const [salvando, setSalvando] = useState(false)
@@ -127,7 +129,7 @@ export function ObraAbertaTab({ obra_id }: Props) {
   const [enviando, setEnviando] = useState<string | null>(null)
 
   const carregar = useCallback(async () => {
-    const [c, a, d, di, dc, ad, fu, av, ae, og] = await Promise.all([
+    const [c, a, d, di, dc, ad, fu, av, ae, og, pp] = await Promise.all([
       supabase.from('obra_painel').select('ativo, capa_url, capa_posicao, apresentacao').eq('obra_id', obra_id).maybeSingle(),
       supabase.from('obra_acessos').select('id, email, nome, papel, pode_aprovar, ativo, convite_enviado_em, ultimo_acesso_em').eq('obra_id', obra_id).order('criado_em'),
       supabase.from('obra_decisoes').select('id, titulo, descricao, valor, prazo_dias, responder_ate, status, aditivo_planilha_id, criada_em, decidida_em, decidida_por_nome, comentario_cliente').eq('obra_id', obra_id).order('criada_em', { ascending: false }),
@@ -138,7 +140,13 @@ export function ObraAbertaTab({ obra_id }: Props) {
       supabase.from('obra_avisos').select('tipo, criado_em, enviado_em').eq('obra_id', obra_id).order('criado_em', { ascending: false }).limit(300),
       supabase.from('obra_acessos').select('id, avisos_email').eq('obra_id', obra_id),
       supabase.from('obra_acessos').select('id, convidado_por, removido_em').eq('obra_id', obra_id),
+      supabase.from('painel_push').select('email, aparelho'),
     ])
+    {
+      const m = new Map<string, string[]>()
+      for (const x of (pp.error ? [] : pp.data ?? []) as { email: string; aparelho: string | null }[]) m.set(x.email, [...(m.get(x.email) ?? []), x.aparelho ?? 'aparelho'])
+      setAparelhos(m)
+    }
     setOrigem(og.error ? new Map() : new Map(((og.data ?? []) as { id: string; convidado_por: string | null; removido_em: string | null }[]).map(x => [x.id, x])))
     // Só conta como "migration faltando" o que as migrations do painel criam:
     // as 3 tabelas (0048) e a coluna visivel_cliente (0048 no diário, 0051 nos
@@ -255,9 +263,19 @@ export function ObraAbertaTab({ obra_id }: Props) {
       body: JSON.stringify({ obra_id }),
     }).catch(() => null)
     setAvisando(false)
-    const r = (await resp?.json().catch(() => null)) as { erro?: string; enviados?: number; falhas?: number; sem_destinatario?: number } | null
+    const r = (await resp?.json().catch(() => null)) as {
+      erro?: string
+      erro_email?: string
+      enviados?: number
+      falhas?: number
+      sem_destinatario?: number
+      push?: { enviados?: number; pulado?: string }
+    } | null
     if (!resp?.ok || !r) return toast.error(r?.erro ?? 'Não foi possível enviar os avisos')
-    if (r.enviados) toast.success(`${r.enviados} e-mail(s) enviado(s)`)
+    if (r.push?.enviados) toast.success(`${r.push.enviados} notificação(ões) no celular enviada(s)`)
+    else if (r.push?.pulado) toast('Notificações no celular saem só das 8h às 21h; as pendentes vão no próximo horário')
+    if (r.erro_email) toast.error(r.erro_email)
+    else if (r.enviados) toast.success(`${r.enviados} e-mail(s) enviado(s)`)
     else if (r.sem_destinatario) toast('Nada enviado: ninguém com avisos ligados que já tenha sido convidado ou entrado')
     else if (r.falhas) toast.error('O serviço de e-mail recusou. Confira o remetente verificado no Resend.')
     else toast('Nada pendente para enviar')
@@ -350,6 +368,7 @@ export function ObraAbertaTab({ obra_id }: Props) {
                       Convite: {quando(a.convite_enviado_em)} · Último acesso: {quando(a.ultimo_acesso_em)}
                       {origem.get(a.id)?.convidado_por && <> · convidado por {acessos.find(x => x.id === origem.get(a.id)?.convidado_por)?.nome ?? 'o titular'}</>}
                       {!a.ativo && origem.get(a.id)?.removido_em && <> · removido pelo titular em {quando(origem.get(a.id)!.removido_em)}</>}
+                      {a.ativo && aparelhos.get(a.email.toLowerCase())?.length ? <> · notificação em {aparelhos.get(a.email.toLowerCase())!.join(', ')}</> : null}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">

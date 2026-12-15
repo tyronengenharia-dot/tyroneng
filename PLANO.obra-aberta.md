@@ -2,9 +2,9 @@
 
 Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão de 11/12/2026. Este plano é separado do `PLANO.central-licitacoes.md`; não misturar os dois.
 
-## Ponto de retomada — 14/12/2026 (Fase 5: 5.01 a 5.04 prontas)
+## Ponto de retomada — 15/12/2026 (Fase 5: 5.01 a 5.04 e 5.06 prontas)
 
-**Fase 4 pronta** (0048 e 0051 aplicadas; Rodrigo entrou como cliente). 4.08 (ligar "Área do cliente" no site, `PAINEL_NO_AR`) só com o OK do Rodrigo. **5.01 fotos do diário:** 0054 aplicada; falta testar um envio real pelo celular. **5.02 avisos por e-mail:** código pronto. **5.03 entrega:** código pronto. **5.04 pessoas pelo titular:** código pronto. **Falta o Rodrigo:** (1) aplicar `0055_obra_avisos.sql`, `0056_obra_entrega.sql` e `0057_obra_pessoas.sql` no SQL Editor, nessa ordem; (2) e-mail próprio no Resend e no Supabase (guia `docs/painel/email-de-acesso.md`, passos 1 a 7), incluindo `PAINEL_URL` no Worker enquanto o domínio não aponta para ele; (3) publicar o Worker (o cron novo `0 * * * *` só vale depois do deploy); (4) testar os avisos ("Enviar agora" na aba Obra Aberta) e a entrega (aba Entrega da obra: "Usar modelo Tyron", revisar prazos, publicar, marcar vistoria e entrega, e confirmar o recebimento entrando como cliente) e o convite pelo titular (entrar como titular, abrir **Conta**, convidar um e-mail de teste e removê-lo). **Atenção:** o `npm run build` hoje para num erro de tipo em `src/app/admin/licitacao/monitoramento/dashboard/page.tsx`, arquivo da sessão da Central de Licitações; precisa ser corrigido lá antes do deploy. **Próximo ID: 5.05** (documentos em bucket privado com URL assinada; depende de 1.5.03), ou 5.06 (push no celular).
+**Fase 4 pronta** (0048 e 0051 aplicadas; Rodrigo entrou como cliente). 4.08 (ligar "Área do cliente" no site, `PAINEL_NO_AR`) só com o OK do Rodrigo. **5.01 fotos do diário:** 0054 aplicada; falta testar um envio real pelo celular. **5.02 avisos por e-mail:** código pronto. **5.03 entrega:** código pronto. **5.04 pessoas pelo titular:** código pronto. **5.06 notificações no celular:** código pronto. **Falta o Rodrigo:** (1) aplicar `0055_obra_avisos.sql`, `0056_obra_entrega.sql`, `0057_obra_pessoas.sql` e `0060_obra_push.sql` no SQL Editor, nessa ordem (0058 e 0059 são da Central de Licitações); (2) e-mail próprio no Resend e no Supabase (guia `docs/painel/email-de-acesso.md`, passos 1 a 7), incluindo `PAINEL_URL` no Worker enquanto o domínio não aponta para ele; (3) gerar as chaves das notificações e gravar no Worker (`node scripts/gerar-chaves-push.mjs`, depois `npx wrangler secret put VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`; guia, seção 8) e publicar o Worker (o cron novo `0 * * * *` só vale depois do deploy); (4) testar os avisos ("Enviar agora" na aba Obra Aberta) e a entrega (aba Entrega da obra: "Usar modelo Tyron", revisar prazos, publicar, marcar vistoria e entrega, e confirmar o recebimento entrando como cliente) e o convite pelo titular (entrar como titular, abrir **Conta**, convidar um e-mail de teste e removê-lo) e as notificações (no celular, como cliente: **Conta → Ligar notificações**; chega uma de teste). O build voltou a passar em 15/12. **Próximo ID: 5.05** (documentos em bucket privado com URL assinada; depende de 1.5.03, que precisa vir antes).
 
 ## Ponto de retomada anterior — 11/12/2026
 
@@ -161,7 +161,7 @@ Pedido do Rodrigo (14/12/2026): "aplicativo para o cliente ver a sua obra; plane
 
 - [x] **5.01** Upload de fotos do diário direto no admin (hoje são URLs coladas), com redução de tamanho e sem metadados de localização. *0054 aplicada (14/12); falta testar um envio real pelo celular.*
 - [x] **5.02** Avisos ao cliente: e-mail quando entra diário novo, medição ou decisão pendente. *Código pronto; falta aplicar a `0055_obra_avisos.sql` e o e-mail próprio (guia, passo 7).* Push do PWA fica para depois (5.06).
-- [ ] **5.06** Notificação no celular (push do PWA), depois do uso real dos e-mails.
+- [x] **5.06** Notificação no celular (push do PWA). *Código pronto; falta aplicar a `0060_obra_push.sql` e gravar as chaves VAPID no Worker (guia, seção 8).*
 - [x] **5.03** Entrega: termo de entrega, garantias por item e manual de uso e manutenção dentro do painel. *Código pronto; falta aplicar a `0056_obra_entrega.sql`. Prazos do modelo são sugestões: revisar com o contrato e a ABNT NBR 17170:2022 antes de publicar.*
 - [x] **5.04** O titular convida e remove pessoas sozinho. *Código pronto; falta aplicar a `0057_obra_pessoas.sql` (depois da 0055 e da 0056).*
 - [ ] **5.05** Documentos e comprovantes em bucket privado com URL assinada (depende de 1.5.03).
@@ -445,3 +445,35 @@ Conforme seção 13 do brief (admin + portfólio, depois).
 - **Navegador** (servidor de desenvolvimento, porque o build de produção hoje para no erro de tipo do arquivo de licitações citado no ponto de retomada): sem a 0057, a equipe vê "depois da migration 0057, o titular convida…". Com dados de exemplo (troca temporária, já desfeita): lista com situação de cada pessoa (último acesso, convite enviado, ainda não enviado), "convidado por Ana", botões Reenviar ou Enviar e Remover só onde cabe; formulário de convite; o erro do banco aparece na linha ou no formulário, sem perder o que foi digitado (ajuste feito no teste); celular 375 px sem rolagem lateral.
 - **Não testado:** convite e remoção de ponta a ponta no banco real e o e-mail chegando (dependem da 0057 e do Resend).
 - Próximo ID: **5.05** (depende de 1.5.03) ou **5.06**.
+
+### 15/12/2026 — Fase 5 (5.06): notificações no celular
+- **O que mudou:** quem instalou o Obra Aberta recebe notificação no celular de decisão nova, registro no diário, medição aprovada e pagamento. Liga em **Conta → Avisos → Ligar notificações**; no app instalado aparece também um convite discreto ("Saiba na hora"), só depois da sugestão de instalar e só enquanto o navegador ainda não perguntou.
+- **Decisões:**
+  - **Sem biblioteca externa.** A `web-push` usa partes do Node que o Worker da Cloudflare não tem. A criptografia (RFC 8291, aes128gcm) e a assinatura do servidor (VAPID, RFC 8292, JWT ES256) foram escritas com Web Crypto em `src/lib/painel/webpush.ts`. A cifra sai **idêntica, byte a byte, ao exemplo do apêndice A da RFC 8291**.
+  - **Mesma fila do e-mail, com controle próprio** (`push_enviado_em` em `obra_avisos`). O push sai de hora em hora, sem esperar o resumo das 19h, **só das 8h às 21h** de Brasília. Aplicar a 0060 não dispara o passado, e aviso com mais de 3 dias não vai.
+  - **A notificação mostra só o assunto**, sem valores (a tela bloqueada pode ser vista por outros). Tocar abre a página certa. Cada lote tem etiqueta própria, então uma decisão não some quando chega um diário depois. Decisão fica 3 dias no serviço de push (para celular desligado); o resto, 1 dia.
+  - **Aparelhos** (`painel_push`): um por endpoint, ligado ao e-mail de quem acompanha a obra, até 10 por pessoa. Só aceitamos endpoints dos serviços conhecidos (Google, Mozilla, Apple e Microsoft), para o servidor nunca postar num endereço qualquer. O aparelho que o serviço diz não existir é apagado, assim como o que falha 5 vezes seguidas. Quem perde o acesso deixa de receber na hora.
+  - **iPhone:** o push só existe no app instalado (iOS 16.4+). Pelo Safari, o painel explica como instalar.
+  - **Service worker** `public/painel/sw.js`, só para notificações (não guarda páginas no aparelho). Escopo `/painel/`; o proxy deixa buscar sem login.
+  - **Sistema:** a aba Obra Aberta mostra "notificação em iPhone · app" (ou o aparelho) por pessoa. **Enviar agora** também manda as notificações, respeitando o horário.
+  - **Chaves:** `scripts/gerar-chaves-push.mjs` gera o par VAPID. O `.env.local` já tem um par só para testes locais; produção precisa de um par próprio gravado como segredo no Worker (guia, seção 8).
+- **Testes:**
+  - PGlite **205/205 OK** (39 novos da 0060). Cobrem:
+    - acesso: intruso e anon barrados; endpoint fora dos serviços, sem https ou com chave inválida recusado; cliente não lê nem altera a tabela;
+    - aparelhos: Google, Apple, Mozilla e Microsoft aceitos; reinscrever não duplica; limite de 10; aparelho que troca de dono; teste limitado a um a cada 30 s; só o dono desliga;
+    - fila: aplicar não dispara o passado; avisos depois entram; texto sem aviso velho nem decisão já respondida; quem perdeu o acesso não recebe; marcar não mexe na fila do e-mail;
+    - resultado do envio: entregue, aparelho que sumiu, 5 falhas;
+    - painel desligado barra; down e up.
+  - Web Push **24/24 OK** (`scripts/testes-painel/teste-webpush.ts`):
+    - exemplo da RFC 8291 idêntico;
+    - ida e volta aberta por `node:crypto`, implementação independente;
+    - sal e chave novos a cada envio;
+    - JWT VAPID conferido com a chave pública;
+    - cabeçalhos do envio; 404/410 = apagar; 500/429/rede = falha;
+    - textos (sem valores em reais, título longo cortado);
+    - horário 8h–21h.
+  - `tsc`, ESLint e build OK.
+- **Navegador:** `/painel/sw.js` e o ícone da barra abrem sem login; a rota pede login (401), e sem a 0060 responde "ainda não disponível" (501); o cron sem segredo dá 401. O service worker instala, ativa e controla `/painel/` (foi removido depois do teste). Conta mostra a prévia da equipe; na visão do cliente (troca temporária, desfeita e recompilada), o estado "bloqueadas" com a explicação, porque o navegador interno bloqueia notificações.
+- **Não testado:** a entrega real num celular (o navegador interno não tem serviço de push). Depende da 0060 e das chaves no Worker; o teste é ligar em Conta e esperar a notificação "Tudo certo…".
+- Próximo ID: **5.05** (depende de 1.5.03).
+

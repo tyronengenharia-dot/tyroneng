@@ -22,7 +22,7 @@ assert.deepEqual([r.cortado, r.escala, r.comecaNaColeta], [true, 1286, true])
 assert.equal(O.dicaDia(h.dias[2], h.inicio), '13/12: 386 vistas pela primeira vez — 2 publicadas na semana, 384 publicadas antes')
 assert.equal(O.dicaDia(h.dias[0], h.inicio), '11/12 (início da coleta): 4.894 vistas pela primeira vez — 858 publicadas na semana, 4.036 publicadas antes')
 assert.equal(O.dicaDia(dia(15, 0, 0), h.inicio), '15/12: nenhuma vista pela primeira vez')
-assert.equal(O.dicaDia(dia(15, 1, 0), null), '15/12: 1 vista pela primeira vez — 1 publicadas na semana')
+assert.equal(O.dicaDia(dia(15, 1, 0), null), '15/12: 1 vista pela primeira vez — 1 publicada na semana')
 // Sem corte: início fora da janela, ou só o dia do início com dados, ou o início não é o maior.
 assert.equal(O.resumirObservacoes({ ...h, inicio: '2026-11-01', de: '2026-11-15' }).cortado, false)
 assert.deepEqual(O.resumirObservacoes({ ...h, dias: [dia(11, 5, 5), dia(12, 0, 0)] }).cortado, false)

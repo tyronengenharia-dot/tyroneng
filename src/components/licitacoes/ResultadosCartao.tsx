@@ -7,9 +7,11 @@ import { CORES_RESULTADO, textoSequencia, type Resultado, type SerieResultados }
 const MINHAS = '/admin/licitacao/minhas'
 const ALTURA = 96 // px da área das colunas
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
+const reaisInteiros = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 const dataCurta = (dia: string | null) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : 'sem data')
 
-export function ResultadosCartao({ serie, className = '' }: { serie: SerieResultados; className?: string }) {
+/** custos (2.072, 0059): gasto para participar nos últimos 12 meses e garantias ainda a devolver; ausente sem a 0059. */
+export function ResultadosCartao({ serie, className = '', custos }: { serie: SerieResultados; className?: string; custos?: { gasto: number; aDevolver: number } | null }) {
   const decididas = serie.ganhas + serie.perdidas
   const maior = Math.max(1, ...serie.meses.flatMap(m => [m.ganhas, m.perdidas]))
   const barra = (r: Resultado, n: number) => <span className="flex w-1/2 max-w-3 flex-col items-center justify-end">
@@ -58,5 +60,8 @@ export function ResultadosCartao({ serie, className = '' }: { serie: SerieResult
         </li>)}
       </ol>
     </>}
+    {custos && (custos.gasto > 0 || custos.aDevolver > 0) && <p className="mt-4 border-t border-zinc-800 pt-3 text-xs text-zinc-400">
+      Custo de participação nos últimos 12 meses: <strong className="tabular-nums text-white">{reaisInteiros(custos.gasto)}</strong>
+      {custos.aDevolver > 0 && <> · garantias a devolver: <strong className="tabular-nums text-zinc-200">{reaisInteiros(custos.aDevolver)}</strong></>}</p>}
   </section>
 }

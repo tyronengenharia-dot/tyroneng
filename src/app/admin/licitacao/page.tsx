@@ -11,6 +11,7 @@ import {
 } from '@/lib/licitacaoPainel'
 import { nomeResponsavel, painelTarefas, prazoTarefa, type TarefaAberta } from '@/lib/licitacaoTarefas'
 import { serieResultados } from '@/lib/licitacaoResultados'
+import { custosDoPeriodo, type CustoLinha } from '@/lib/licitacaoCustos'
 import { ResultadosCartao } from '@/components/licitacoes/ResultadosCartao'
 import { FASES_PARADA, montarFunil, porcento, type LicitacaoFunil, type MovimentacaoFunil } from '@/lib/licitacaoFunil'
 
@@ -46,7 +47,7 @@ export default async function PainelCentral() {
     { p_filtro: filtroParaBanco({ abertas: true, ...(termos ? { termos: TERMOS_ENGENHARIA } : {}) }) }, { count: 'exact' })
     .select(COLUNAS_OPORTUNIDADE)
 
-  const [licitacoes, checklist, novasHoje, novasSemana, vencendo, favoritos, eventos, situacao, tarefas, equipe, usuario, movimentacoes] = await Promise.all([
+  const [licitacoes, checklist, novasHoje, novasSemana, vencendo, favoritos, eventos, situacao, tarefas, equipe, usuario, movimentacoes, custos] = await Promise.all([
     // Todas as colunas: o Painel funciona antes e depois da migração 0043 (valores do resultado).
     db.from('licitacoes').select('*'),
     db.from('licitacao_checklist').select('licitacao_id,status'),
@@ -63,6 +64,8 @@ export default async function PainelCentral() {
     db.auth.getUser(),
     // 2.028 · Histórico de etapas (0051) para o funil; sem ele, o funil usa só a etapa atual.
     db.from('licitacao_movimentacoes').select('licitacao_id,de,para').order('em').limit(20000),
+    // 2.072 · Custos de participação (0059); sem a tabela, o Painel não mostra custos.
+    db.from('licitacao_custos').select('categoria,valor,data,devolvida_em').limit(20000),
   ])
   const chavesFavoritas = (favoritos.data ?? []).map(f => f.chave as string)
   const favoritasAbertas = (chavesFavoritas.length
@@ -166,7 +169,8 @@ export default async function PainelCentral() {
             </li>)}</ol>
           </section>
 
-          {resumo.total > 0 && <ResultadosCartao serie={serie} className={cartao} />}
+          {resumo.total > 0 && <ResultadosCartao serie={serie} className={cartao}
+            custos={custos.error ? null : custosDoPeriodo((custos.data ?? []) as CustoLinha[], hoje)} />}
         </div>
 
         <div className="space-y-6 lg:col-span-2">

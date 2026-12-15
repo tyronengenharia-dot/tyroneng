@@ -5,13 +5,14 @@ import { lerObra, lerPessoas, ROTULO_PAPEL } from '@/lib/painel/dados'
 import { iniciais } from '@/lib/painel/formato'
 import { Cabecalho, Cartao, Pagina, TituloSecao } from '@/components/painel/ui'
 import { GerenciarPessoas } from '@/components/painel/GerenciarPessoas'
+import { AvisosCelular } from '@/components/painel/AvisosCelular'
 import { alterarAvisos } from './acoes'
 
 export const metadata: Metadata = { title: 'Sua conta' }
 
 type Props = { params: Promise<{ id: string }> }
 
-// Conta do cliente nesta obra: avisos por e-mail (5.02) e quem acompanha (5.04).
+// Conta do cliente nesta obra: avisos por e-mail (5.02), no celular (5.06) e quem acompanha (5.04).
 export default async function ContaPage({ params }: Props) {
   const { id } = await params
   const r = await lerObra(id)
@@ -24,6 +25,7 @@ export default async function ContaPage({ params }: Props) {
   const indisponivel = !!error
   const titular = d.usuario.papel === 'titular'
   const nomeTitular = d.pessoas.find(p => p.papel === 'titular')?.nome
+  const chavePush = process.env.VAPID_PUBLIC_KEY?.trim() || null
 
   return (
     <Pagina className="pb-16">
@@ -34,7 +36,7 @@ export default async function ContaPage({ params }: Props) {
       <div className="space-y-14 md:space-y-20">
         <section aria-labelledby="t-avisos" className="max-w-3xl">
           <TituloSecao>
-            <span id="t-avisos">Avisos por e-mail</span>
+            <span id="t-avisos">Avisos</span>
           </TituloSecao>
           <Cartao>
             {d.usuario.equipe ? (
@@ -73,8 +75,13 @@ export default async function ContaPage({ params }: Props) {
               </div>
             )}
           </Cartao>
+          {chavePush && (
+            <Cartao className="mt-3">
+              <AvisosCelular chave={chavePush} equipe={d.usuario.equipe} />
+            </Cartao>
+          )}
           <p className="mt-4 text-sm leading-relaxed text-cinza">
-            Decisão nova chega na hora. Diário, medição aprovada e pagamento vêm num resumo, no máximo uma vez por dia, no fim da tarde. Mesmo com os avisos
+            Por e-mail, decisão nova chega na hora. Diário, medição aprovada e pagamento vêm num resumo, no máximo uma vez por dia, no fim da tarde. Mesmo com os avisos
             desligados, tudo continua no painel; os e-mails nunca trazem custo nem dados de outras pessoas.
           </p>
         </section>

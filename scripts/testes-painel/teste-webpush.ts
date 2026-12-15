@@ -7,8 +7,10 @@
 //    como o navegador faria com a chave privada do aparelho.
 // 3. VAPID: o JWT é conferido com a chave pública por node:crypto.
 // 4. Envio com um fetch falso: cabeçalhos e leitura das respostas do serviço de push.
+// 5. Texto da notificação e horário (8h às 21h em Brasília).
 import { createECDH, createDecipheriv, createPublicKey, hkdfSync, verify, generateKeyPairSync, randomBytes } from 'node:crypto'
 import { b64uParaBytes, bytesParaB64u, criptografar, enviarPush, tokenVapid } from '@/lib/painel/webpush'
+import { horarioDeAvisar, montarPush, type PendenciaPush } from '@/lib/painel/push'
 
 let falhas = 0
 const ok = (c: boolean, m: string) => {
@@ -105,6 +107,23 @@ const quebra = (async () => {
 }) as unknown as typeof fetch
 ok((await enviarPush(insc, {}, vapid, {}, quebra)).resultado === 'falha', 'envio: erro de rede = falha')
 ok((await enviarPush({ ...insc, p256dh: 'AAAA' }, {}, vapid, {}, falso(201))).resultado === 'sumiu', 'envio: chave do aparelho inválida = apagar')
+
+// 5. Texto e horário
+const base: PendenciaPush = { obra_id: 'o1', obra_nome: 'Casa Joá', avisos: ['a1', 'a2'], decisoes: [], diarios: 0, fotos: 0, medicoes: 0, pagamentos: 0, aparelhos: [] }
+ok(montarPush(base) === null, 'texto: sem conteúdo, sem notificação')
+const p1 = montarPush({ ...base, decisoes: ['Cor da fachada'], diarios: 2, fotos: 1, pagamentos: 1 })!
+ok(p1.dados.t === 'Casa Joá' && p1.dados.b === 'Decisão aguardando você: Cor da fachada\n2 registros novos no diário com 1 foto\nPagamento registrado', 'texto: decisão, diários com fotos e pagamento, um por linha')
+ok(p1.dados.u === '/painel/obra/o1/decisoes' && p1.urgente && p1.dados.tag === 'obra-o1-a1', 'texto: com decisão abre Decisões e é urgente; etiqueta por lote')
+const p2 = montarPush({ ...base, diarios: 1, fotos: 12 })!
+ok(p2.dados.b === 'Novo registro no diário com 12 fotos' && p2.dados.u === '/painel/obra/o1/diario' && !p2.urgente, 'texto: só diário abre o Diário, sem urgência')
+const p3 = montarPush({ ...base, medicoes: 2 })!
+ok(p3.dados.b === '2 medições aprovadas' && p3.dados.u === '/painel/obra/o1/financeiro', 'texto: medições abrem o Financeiro')
+ok(montarPush({ ...base, decisoes: ['a', 'b', 'c'] })!.dados.b === '3 decisões aguardando você', 'texto: várias decisões viram contagem')
+ok(!/R\$|\d+,\d{2}/.test(p1.dados.b + p2.dados.b + p3.dados.b), 'texto: nenhum valor em reais')
+const longo = montarPush({ ...base, decisoes: ['x'.repeat(200)] })!
+ok(longo.dados.b.length < 110 && longo.dados.b.endsWith('…'), 'texto: título longo cortado')
+const emBrasilia = (horaBrasilia: number) => horarioDeAvisar(new Date(Date.UTC(2026, 11, 15, (horaBrasilia + 3) % 24)))
+ok(!emBrasilia(7) && emBrasilia(8) && emBrasilia(20) && !emBrasilia(21) && !emBrasilia(23) && !emBrasilia(2), 'horário: das 8h às 21h em Brasília')
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo')
 process.exit(falhas ? 1 : 0)

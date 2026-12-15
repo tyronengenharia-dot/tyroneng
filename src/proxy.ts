@@ -130,7 +130,10 @@ export async function proxy(request: NextRequest) {
   // Quem pode ver cada obra é decidido no banco (funções painel_*, 0048).
   if (casa(pathname, PAINEL)) {
     const livre =
-      pathname === `${PAINEL}/entrar` || casa(pathname, `${PAINEL}/auth`) || /\.(png|webmanifest)$/.test(pathname)
+      pathname === `${PAINEL}/entrar` ||
+      casa(pathname, `${PAINEL}/auth`) ||
+      /\.(png|webmanifest)$/.test(pathname) ||
+      pathname === `${PAINEL}/sw.js` // service worker das notificações (5.06): o navegador busca sem seguir redirecionamento
     const response = NextResponse.next({ request: { headers: request.headers } })
     const supabase = clienteSupabase(request, response)
     const { data: { user } } = await supabase.auth.getUser()

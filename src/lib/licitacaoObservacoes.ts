@@ -4,10 +4,10 @@ export interface HistoricoObservacoes { inicio: string | null; de: string; ate: 
 
 export type ParteObservacao = 'recentes' | 'antigas' | 'semData'
 /** Cores validadas juntas no fundo escuro (as da Central). Sempre com texto: legenda, dica e tabela. */
-export const PARTES_OBSERVACAO: { id: ParteObservacao; rotulo: string; curto: string; cor: string }[] = [
-  { id: 'recentes', rotulo: 'Publicadas até 7 dias antes de vistas', curto: 'publicadas na semana', cor: '#338ced' },
-  { id: 'antigas', rotulo: 'Publicadas antes (carga inicial ou coleta do passado)', curto: 'publicadas antes', cor: '#e76624' },
-  { id: 'semData', rotulo: 'Sem data de publicação', curto: 'sem data', cor: '#00a888' },
+export const PARTES_OBSERVACAO: { id: ParteObservacao; rotulo: string; curto: string; um: string; cor: string }[] = [
+  { id: 'recentes', rotulo: 'Publicadas até 7 dias antes de vistas', curto: 'publicadas na semana', um: 'publicada na semana', cor: '#338ced' },
+  { id: 'antigas', rotulo: 'Publicadas antes (carga inicial ou coleta do passado)', curto: 'publicadas antes', um: 'publicada antes', cor: '#e76624' },
+  { id: 'semData', rotulo: 'Sem data de publicação', curto: 'sem data', um: 'sem data', cor: '#00a888' },
 ]
 
 export const totalDia = (d: DiaObservacao) => d.recentes + d.antigas + d.semData
@@ -41,6 +41,6 @@ export function resumirObservacoes(h: HistoricoObservacoes) {
 export function dicaDia(d: DiaObservacao, inicio: string | null): string {
   const n = totalDia(d)
   if (!n) return `${diaCurto(d.dia)}: nenhuma vista pela primeira vez`
-  const partes = PARTES_OBSERVACAO.filter(p => d[p.id]).map(p => `${d[p.id].toLocaleString('pt-BR')} ${p.curto}`)
+  const partes = PARTES_OBSERVACAO.filter(p => d[p.id]).map(p => `${d[p.id].toLocaleString('pt-BR')} ${d[p.id] === 1 ? p.um : p.curto}`)
   return `${diaCurto(d.dia)}${d.dia === inicio ? ' (início da coleta)' : ''}: ${n.toLocaleString('pt-BR')} ${n === 1 ? 'vista' : 'vistas'} pela primeira vez — ${partes.join(', ')}`
 }
