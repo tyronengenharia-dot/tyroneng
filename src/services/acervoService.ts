@@ -9,6 +9,7 @@ import type {
   DocumentStatus,
   Professional,
 } from '@/types/acervo'
+import { linkArquivo } from '@/lib/arquivos'
 
 // ─── Mappers: DB (snake_case) → App (camelCase) ───────────────────────────────
 
@@ -157,9 +158,8 @@ async function uploadArquivo(
 
   if (error) throw new Error(`Erro no upload: ${error.message}`)
 
-  const { data } = supabase.storage.from('acervo').getPublicUrl(path)
-
-  return { url: data.publicUrl, path }
+  // Bucket privado (1.5.03): o link passa pela rota que confere a sessão
+  return { url: linkArquivo('acervo', path), path }
 }
 
 // ─── Criar documento ──────────────────────────────────────────────────────────

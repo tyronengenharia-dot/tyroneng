@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabaseClient'
 import { Medicao, MedicaoBoletim, MedicaoItem, PlanilhaItem } from '@/types'
 import { getCategoriasByObra, getItensByObra } from '@/services/planilhaService'
 import { getPlanilhasStatus } from '@/services/planilhaEstadoService'
+import { linkArquivo } from '@/lib/arquivos'
 
 export async function getMedicoesByObra(obra_id: string): Promise<Medicao[]> {
   const { data, error } = await supabase
@@ -165,8 +166,8 @@ export async function uploadComprovante(
 
   if (error) throw new Error(`Erro no upload do comprovante: ${error.message}`)
 
-  const { data } = supabase.storage.from('comprovantes').getPublicUrl(path)
-  return { url: data.publicUrl, path }
+  // Bucket privado (1.5.03): o link passa pela rota que confere a sessão
+  return { url: linkArquivo('comprovantes', path), path }
 }
 
 export async function removeComprovante(path: string): Promise<void> {

@@ -1,12 +1,20 @@
 import type { Metadata } from 'next'
 import { ArrowUpRight, FileSignature, FileText, FolderOpen, ShieldCheck } from 'lucide-react'
-import { lerObra } from '@/lib/painel/dados'
+import { lerObra, type DocumentoPainel } from '@/lib/painel/dados'
+import { caminhoDoLink, extensao, tamanhoLegivel } from '@/lib/obraDocumentos'
 import { dataCurta, TIPO_DOCUMENTO } from '@/lib/painel/formato'
 import { Cabecalho, Pagina, Vazio } from '@/components/painel/ui'
 
 export const metadata: Metadata = { title: 'Documentos' }
 
 type Props = { params: Promise<{ id: string }> }
+
+/** "PDF · 812 KB" para arquivo enviado pelo sistema; nada para link de fora. */
+function detalheArquivo(doc: DocumentoPainel) {
+  if (!caminhoDoLink(doc.url)) return ''
+  const ext = extensao(doc.url).toUpperCase()
+  return [ext, doc.tamanho_kb ? tamanhoLegivel(doc.tamanho_kb * 1024) : ''].filter(Boolean).join(' · ')
+}
 
 const ORDEM = ['contrato', 'art', 'projeto', 'planilha', 'foto', 'outro']
 const ICONE: Record<string, typeof FileText> = { contrato: FileSignature, art: ShieldCheck, projeto: FolderOpen }
@@ -50,7 +58,9 @@ export default async function Documentos({ params }: Props) {
                       <span className="min-w-0 flex-1">
                         <span className="block text-[16px] leading-snug">{doc.nome}</span>
                         {doc.descricao && <span className="mt-1 block text-sm leading-snug text-cinza">{doc.descricao}</span>}
-                        <span className="mt-2 block font-mono text-[11px] uppercase tracking-[0.08em] text-cinza">{dataCurta(doc.data?.slice(0, 10))}</span>
+                        <span className="mt-2 block font-mono text-[11px] uppercase tracking-[0.08em] text-cinza">
+                          {[dataCurta(doc.data?.slice(0, 10)), detalheArquivo(doc)].filter(Boolean).join(' · ')}
+                        </span>
                       </span>
                       <ArrowUpRight aria-hidden="true" className="size-5 flex-none text-cinza transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-grafite" strokeWidth={1.4} />
                       <span className="sr-only">(abre em nova aba)</span>

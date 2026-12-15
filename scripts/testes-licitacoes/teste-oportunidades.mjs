@@ -17,7 +17,7 @@ assert.equal(v('abertas=1').ordem, 'prazo')
 assert.deepEqual(v('vista=tabela&ordem=valor&colunas=prazo,xx,orgao,prazo&pagina=3&todas=1'),
   { vista: 'tabela', ordem: 'valor', colunas: ['prazo', 'orgao'], pagina: 3, todas: true })
 assert.deepEqual(v('colunas=orgao&colunas=valor').colunas, ['orgao', 'valor'])   // caixas do formulário
-assert.deepEqual([v('vista=lista').vista, v('ordem=drop').ordem, v('pagina=-4').pagina, v('pagina=abc').pagina, v('pagina=999999999').pagina],
+assert.deepEqual([v('vista=mosaico').vista, v('ordem=drop').ordem, v('pagina=-4').pagina, v('pagina=abc').pagina, v('pagina=999999999').pagina],
   ['cards', 'atualizada', 1, 1, 100000])
 assert.deepEqual(v({ ordem: ['novas', 'valor'], vista: undefined }), v('ordem=novas'))   // objeto do Next
 const pagina = (await import('node:fs')).readFileSync(`${repo}/src/app/admin/licitacao/monitoramento/page.tsx`, 'utf8')
@@ -32,6 +32,13 @@ assert.equal(c({ abertas: true }, { ordem: 'prazo', colunas: O.COLUNAS_PADRAO, p
 assert.equal(c({ abertas: true }, { ordem: 'valor', vista: 'tabela', colunas: ['orgao'], pagina: 2 }),
   'abertas=1&vista=tabela&ordem=valor&colunas=orgao&pagina=2')
 assert.equal(c({}, { vista: 'tabela' }), 'vista=tabela&todas=1')
+// 2.036 · lista compacta: lida, gravada na URL e com 100 por página; forma desconhecida volta a cards.
+assert.equal(v('vista=lista&pagina=2').vista, 'lista')
+assert.equal(c({ abertas: true }, { vista: 'lista', ordem: 'prazo', pagina: 2 }), 'abertas=1&vista=lista&pagina=2')
+assert.equal(v('vista=toString').vista, 'cards')
+assert.equal(v('vista=xx').vista, 'cards')
+assert.deepEqual(Object.entries(O.VISTAS).map(([k, x]) => [k, x.porPagina]), [['cards', 24], ['tabela', 50], ['lista', 100]])
+assert.equal(O.consultaInicial([{ contexto: 'oportunidades', valor: { consulta: 'busca=ponte&vista=lista' } }]), 'busca=ponte&vista=lista')
 assert.equal(O.linkOportunidades({ favoritos: true }), '/admin/licitacao/monitoramento?favoritos=1')
 // Ida e volta: a URL canônica relida dá o mesmo filtro e a mesma vista.
 const ida = new URLSearchParams(c({ termos: ['obra', 'reforma'], valorMin: 1000, fontes: ['PNCP'] }, { vista: 'tabela', ordem: 'novas', colunas: ['prazo'] }))

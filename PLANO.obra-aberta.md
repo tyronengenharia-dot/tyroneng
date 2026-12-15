@@ -2,9 +2,9 @@
 
 Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão de 11/12/2026. Este plano é separado do `PLANO.central-licitacoes.md`; não misturar os dois.
 
-## Ponto de retomada — 15/12/2026 (Fase 5: 5.01 a 5.04 e 5.06 prontas)
+## Ponto de retomada — 15/12/2026 (Fase 5 pronta no código; 1.5.03 pronta)
 
-**Fase 4 pronta** (0048 e 0051 aplicadas; Rodrigo entrou como cliente). 4.08 (ligar "Área do cliente" no site, `PAINEL_NO_AR`) só com o OK do Rodrigo. **5.01 fotos do diário:** 0054 aplicada; falta testar um envio real pelo celular. **5.02 avisos por e-mail:** código pronto. **5.03 entrega:** código pronto. **5.04 pessoas pelo titular:** código pronto. **5.06 notificações no celular:** código pronto. **Falta o Rodrigo:** (1) aplicar `0055_obra_avisos.sql`, `0056_obra_entrega.sql`, `0057_obra_pessoas.sql` e `0060_obra_push.sql` no SQL Editor, nessa ordem (0058 e 0059 são da Central de Licitações); (2) e-mail próprio no Resend e no Supabase (guia `docs/painel/email-de-acesso.md`, passos 1 a 7), incluindo `PAINEL_URL` no Worker enquanto o domínio não aponta para ele; (3) gerar as chaves das notificações e gravar no Worker (`node scripts/gerar-chaves-push.mjs`, depois `npx wrangler secret put VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`; guia, seção 8) e publicar o Worker (o cron novo `0 * * * *` só vale depois do deploy); (4) testar os avisos ("Enviar agora" na aba Obra Aberta) e a entrega (aba Entrega da obra: "Usar modelo Tyron", revisar prazos, publicar, marcar vistoria e entrega, e confirmar o recebimento entrando como cliente) e o convite pelo titular (entrar como titular, abrir **Conta**, convidar um e-mail de teste e removê-lo) e as notificações (no celular, como cliente: **Conta → Ligar notificações**; chega uma de teste). O build voltou a passar em 15/12. **Próximo ID: 5.05** (documentos em bucket privado com URL assinada; depende de 1.5.03, que precisa vir antes).
+**Fase 4 pronta** (0048 e 0051 aplicadas; Rodrigo entrou como cliente). 4.08 (ligar "Área do cliente" no site, `PAINEL_NO_AR`) só com o OK do Rodrigo. **5.01 fotos do diário:** 0054 aplicada; falta testar um envio real pelo celular. **5.02 avisos por e-mail:** código pronto. **5.03 entrega:** código pronto. **5.04 pessoas pelo titular:** código pronto. **5.06 notificações no celular:** código pronto. **1.5.03 arquivos privados:** código pronto e conferido com um PDF real do acervo (equipe abre; sem sessão, 404); a `0061_arquivos_privados.sql` só pode ser aplicada **depois de publicar** o Worker com a rota `/api/arquivo`. **5.05 documentos enviados:** código pronto; `0062_obra_documentos.sql` depois da 0056 e do deploy. **Falta o Rodrigo:** (1) aplicar `0055_obra_avisos.sql`, `0056_obra_entrega.sql`, `0057_obra_pessoas.sql` e `0060_obra_push.sql` no SQL Editor, nessa ordem (0058 e 0059 são da Central de Licitações); (2) e-mail próprio no Resend e no Supabase (guia `docs/painel/email-de-acesso.md`, passos 1 a 7), incluindo `PAINEL_URL` no Worker enquanto o domínio não aponta para ele; (3) gerar as chaves das notificações e gravar no Worker (`node scripts/gerar-chaves-push.mjs`, depois `npx wrangler secret put VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`; guia, seção 8) e publicar o Worker (o cron novo `0 * * * *` só vale depois do deploy); (4) testar os avisos ("Enviar agora" na aba Obra Aberta) e a entrega (aba Entrega da obra: "Usar modelo Tyron", revisar prazos, publicar, marcar vistoria e entrega, e confirmar o recebimento entrando como cliente) e o convite pelo titular (entrar como titular, abrir **Conta**, convidar um e-mail de teste e removê-lo) e as notificações (no celular, como cliente: **Conta → Ligar notificações**; chega uma de teste). O build voltou a passar em 15/12. Depois do deploy: aplicar a 0061 e abrir um comprovante em Financeiro, Pagamentos ou Empréstimos (deve abrir normalmente; o mesmo link, sem login, dá 404); aplicar a 0062, enviar um PDF na aba Docs & Contratos, liberar na aba Obra Aberta e abrir como cliente em Documentos. **Fase 5 concluída no código.** **Próximo:** testes reais do Rodrigo (lista acima) e, com o OK dele, 4.08; depois Fase 3 (3.06 → 3.02/3.03) ou 7.x (investidores).
 
 ## Ponto de retomada anterior — 11/12/2026
 
@@ -73,8 +73,8 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
 - [x] **1.5.01** Levantar RLS e policies reais de todas as tabelas, views e buckets.
 - [x] **1.5.02** (aplicada em 11/12/2026) `is_staff()` + policies “staff faz tudo” no lugar de `anon_all`; views com `security_invoker`. Arquivos `0027_fechar_banco_rls.sql` e `0028_storage_so_equipe_grava.sql`, com `.down.sql`.
 - [x] **1.5.02a** Código de servidor que usava o cliente do navegador (acessa como anon): `/admin/propostas`, `/admin/propostas/[id]`, `/admin/acervotecnico` e `/api/propostas*` passam a usar a sessão (`createSupabaseServer` / `exigirEquipe`).
-- [ ] **1.5.02b** Antes da Fase 4: as RPCs `security definer` (aprovar_custo_planejado, criar_aditivo, fechar_aditivo, fechar_venda, reabrir_custo_planejado, criar_boletim_medicao, transferir_entre_contas) precisam checar `is_staff()`, senão um cliente logado poderia chamá-las.
-- [ ] **1.5.03** Buckets sensíveis privados + URL assinada.
+- [x] **1.5.02b** *Feito: a 0048 (4.02) põe `tyron_exigir_equipe()` nas 6 RPCs de planilha/medição; `transferir_entre_contas` não é security definer, então vale o RLS de `bancos_movimentacoes` (só equipe desde a 0027). Caixa marcada em 15/12.* Antes da Fase 4: as RPCs `security definer` (aprovar_custo_planejado, criar_aditivo, fechar_aditivo, fechar_venda, reabrir_custo_planejado, criar_boletim_medicao, transferir_entre_contas) precisam checar `is_staff()`, senão um cliente logado poderia chamá-las.
+- [x] **1.5.03** Buckets sensíveis privados + URL assinada. *Código pronto; aplicar a `0061_arquivos_privados.sql` só depois de publicar o código.*
 - [x] **1.5.04** Script de reversão pronto; teste módulo a módulo; teste de que a anon key sem login não lê nada.
 
 - [x] **1.5.05** `/api/propostas` e `/api/propostas/[id]` exigem admin logado (401 sem login).
@@ -164,7 +164,7 @@ Pedido do Rodrigo (14/12/2026): "aplicativo para o cliente ver a sua obra; plane
 - [x] **5.06** Notificação no celular (push do PWA). *Código pronto; falta aplicar a `0060_obra_push.sql` e gravar as chaves VAPID no Worker (guia, seção 8).*
 - [x] **5.03** Entrega: termo de entrega, garantias por item e manual de uso e manutenção dentro do painel. *Código pronto; falta aplicar a `0056_obra_entrega.sql`. Prazos do modelo são sugestões: revisar com o contrato e a ABNT NBR 17170:2022 antes de publicar.*
 - [x] **5.04** O titular convida e remove pessoas sozinho. *Código pronto; falta aplicar a `0057_obra_pessoas.sql` (depois da 0055 e da 0056).*
-- [ ] **5.05** Documentos e comprovantes em bucket privado com URL assinada (depende de 1.5.03).
+- [x] **5.05** Documentos e comprovantes em bucket privado com URL assinada (depende de 1.5.03). *Código pronto; comprovantes ficaram na 1.5.03 (0061). Documentos da obra: aplicar a `0062_obra_documentos.sql` depois da 0056 e do deploy.*
 
 ### Fases 6 e 7
 
@@ -476,4 +476,58 @@ Conforme seção 13 do brief (admin + portfólio, depois).
 - **Navegador:** `/painel/sw.js` e o ícone da barra abrem sem login; a rota pede login (401), e sem a 0060 responde "ainda não disponível" (501); o cron sem segredo dá 401. O service worker instala, ativa e controla `/painel/` (foi removido depois do teste). Conta mostra a prévia da equipe; na visão do cliente (troca temporária, desfeita e recompilada), o estado "bloqueadas" com a explicação, porque o navegador interno bloqueia notificações.
 - **Não testado:** a entrega real num celular (o navegador interno não tem serviço de push). Depende da 0060 e das chaves no Worker; o teste é ligar em Conta e esperar a notificação "Tudo certo…".
 - Próximo ID: **5.05** (depende de 1.5.03).
+
+### 15/12/2026 — Fase 1.5 (1.5.03): arquivos sensíveis em bucket privado
+- **Antes:** `comprovantes`, `documentos`, `acervo` e `receipts` eram buckets públicos. Quem tivesse o link de um comprovante de pagamento ou de um documento (e-mail encaminhado, print, histórico) abria para sempre, sem login. Escrever já era só da equipe desde a 0028.
+- **Decisões:**
+  - **Rota em vez de URL pública:** o banco passa a guardar `/api/arquivo/<bucket>/<caminho>`. A rota confere a sessão e redireciona para uma URL assinada de 5 minutos; a policy do Storage decide quem lê (hoje, só a equipe, `equipe_arquivos` da 0028). Sem sessão, sem permissão ou arquivo inexistente → 404, sem dizer qual. `?baixar=1` força o download. É o mesmo desenho das fotos do diário (5.01).
+  - **As telas não mudam:** a migration converte os links já gravados, e os uploads novos (`bancoService`, `custoRealPagamentoService`, `emprestimoService`, `medicaoService`, `acervoService`, `upload.ts`) gravam o link da rota (`src/lib/arquivos.ts`). Comprovantes, anexos, acervo e avatares continuam abrindo pelo mesmo campo.
+  - **Conversão genérica e segura:** a 0061 percorre todas as colunas de texto e JSON das tabelas do schema public, porque o banco real tem colunas de link que o repositório não descreve todas. Em texto, só converte quando o campo inteiro é o link; em JSON, cada link. Links de fora (Google Drive) e textos que só citam um link ficam como estão. Durante a troca, os gatilhos da tabela ficam desligados (uma trava de auditoria barraria mudar uma linha fechada; o arquivo é o mesmo), e depois são religados só os que estavam ligados. A migration lista, por coluna, quantos links mudaram.
+  - **"diario de obra"** (sem uso no código) só fica privado se estiver vazio; com arquivos, continua público com aviso, porque foto antiga pode estar no painel do cliente.
+  - **Ordem:** publicar o código antes de aplicar a 0061 (com o código antigo, o link convertido daria 404). Com o código novo e a 0061 ainda não aplicada, tudo funciona: a rota também serve bucket público.
+  - **Reverter:** a down devolve os buckets a públicos; os links continuam pela rota (funcionam igual).
+  - Documento da obra que tenha sido colado como link público do bucket `documentos` vira link da rota, só da equipe: o cliente deixa de abrir até a 5.05. Se a 0061 listar `documentos_obras.url`, é esse caso.
+- **Testes:**
+  - PGlite **21/21 OK** (`scripts/testes-painel/teste-0061.mjs`), cobrindo:
+    - linha travada (paga) convertida, com a trava religada e barrando depois;
+    - gatilho que já estava desligado continua desligado e não roda;
+    - caminho com espaço; link de fora, vazio, já convertido e de outro bucket intactos; texto que cita link intacto;
+    - varchar, jsonb e json; a view lê o link novo;
+    - os quatro buckets privados; buckets já privados mantidos; "diario de obra" com arquivo público e vazio privado;
+    - idempotente; down.
+  - `tsc`, ESLint e build OK.
+- **Navegador, sem login:** `/api/arquivo/...` → 404 com `no-store` para arquivo de comprovante, bucket fora da lista (obra-fotos, inventado) e caminho com `..`.
+- **Não testado:** abrir um comprovante real logado como equipe (o navegador de teste estava sem sessão, e a senha não é digitada por mim). Testar depois do deploy, antes e depois da 0061.
+- Próximo ID: **5.05**.
+
+### 15/12/2026 — Fase 5 (5.05): documentos da obra enviados pelo sistema
+- **Conferência da 1.5.03 com a sessão do Rodrigo:** um PDF real do acervo (89 KB) abriu pela rota nova (302 → URL assinada → 200 `application/pdf`); `?baixar=1` força o download. **Erro achado e corrigido:** o redirecionamento ficava 2 min no cache do navegador, e um pedido sem sessão logo depois ainda era redirecionado. Agora a resposta é `private, no-store`: cada abertura confere a sessão (sem sessão → 404, conferido na mesma URL logo depois).
+- **Decisões:**
+  - **Comprovantes** já ficaram privados na 1.5.03 (só equipe). A 5.05 cuida dos **documentos da obra**, os que o cliente vê.
+  - **Bucket próprio `obra-documentos`**, privado: PDF, imagem, Word e Excel, até 20 MB. Caminho `<obra>/<documento>/<nome>` (nome sem acento nem espaço). O documento guarda o link da mesma rota `/api/arquivo` da 1.5.03, então não há rota nova.
+  - **Quem lê:** a equipe lê tudo. O cliente lê só o arquivo **exato** para o qual aponta um documento liberado, de obra com painel ligado e acesso ativo. Esconder o documento ou desligar o painel corta na hora. Se o link de um documento for forjado para outro arquivo da mesma pasta, ou de outra obra, o cliente não abre.
+  - **Envio:** registra o documento, envia o arquivo e grava o link; se algo falha no meio, desfaz tudo. Excluir o documento apaga o arquivo; se a remoção falhar, o arquivo aparece como "sem documento" para a limpeza.
+  - **Espaço visível e limpeza** (decisão de 14/12): a aba Docs & Contratos mostra quanto a obra ocupa e um botão para liberar os arquivos sem documento (ignora a última hora, para não pegar envio em andamento).
+  - **Painel do cliente:** `painel_obra` e `painel_entrega` aceitam também o arquivo da própria obra (regra única em `painel_link_documento_ok`), e a lista mostra "PDF · 812 KB". Link de outro bucket (ex.: comprovante convertido pela 0061) continua fora, e a aba Obra Aberta avisa "arquivo só da equipe: reenvie pela aba Docs & Contratos".
+  - Os corpos de `painel_obra` (0054) e `painel_entrega` (0056) foram copiados por script, mudando só o filtro e o tamanho. A down devolve as versões anteriores.
+  - Link colado passa a exigir `https://` (antes aceitava qualquer texto).
+- **1.5.02b:** a caixa estava aberta, mas o trabalho já tinha sido feito na 0048; marcada com a explicação.
+- **Testes:**
+  - PGlite **228/228 OK** (`scripts/testes-painel/teste-0048.mjs`, agora com a 0062), 23 checagens novas:
+    - quem envia e quem lê: a equipe envia; o cliente não envia nem apaga, e lê só o arquivo do documento liberado (não o escondido, o solto, outro arquivo da mesma pasta, nem um de outra obra); o intruso não lê nada;
+    - o painel mostra o arquivo com tamanho e deixa fora o escondido, o link só da equipe, o de outra obra e o caminho com `..`; o link https continua aparecendo;
+    - o termo da entrega pode ser arquivo, mas não link só da equipe;
+    - esconder o documento corta o acesso na hora, e com o painel desligado o cliente não lê;
+    - o uso soma só a obra, os soltos ignoram a última hora, e o cliente não consulta;
+    - a regra do link recusa `javascript:`, vazio e `.`/`..`;
+    - down e up de novo.
+  - Funções de nome e de link: **14/14 OK** (acento, `..`, extensão maiúscula, links de outra obra e de outro bucket).
+  - `tsc`, ESLint e build OK.
+- **Navegador (sessão da equipe, sem gravar no banco):**
+  - a aba Docs & Contratos mostra o aviso para aplicar a 0062;
+  - no formulário (abas "Enviar arquivo" e "Colar link"), soltar `Contrato Assinado – Casa Joá (v2).pdf` preencheu o nome e o tipo Contrato;
+  - `.exe` e um PDF de 21 MB foram recusados, mantendo o arquivo já escolhido;
+  - a página Documentos do painel abre sem erro.
+- **Não testado:** envio real (o bucket só existe depois da 0062) e a abertura pelo cliente. Testar depois de aplicar.
+- Próximo: testes reais do Rodrigo; 4.08 com o OK dele; depois Fase 3 ou 7.x.
 

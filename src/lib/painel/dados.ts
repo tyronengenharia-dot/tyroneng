@@ -48,6 +48,8 @@ export type DocumentoPainel = {
   url: string
   descricao: string | null
   data: string | null
+  /** Só em arquivo enviado pelo sistema (0062) */
+  tamanho_kb?: number | null
 }
 
 export type DecisaoPainel = {

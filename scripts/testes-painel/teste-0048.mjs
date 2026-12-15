@@ -1,12 +1,12 @@
-// Teste das migrations 0048, 0051, 0054, 0055, 0056, 0057 e 0060 (Obra Aberta: painel do cliente) num Postgres embutido,
+// Teste das migrations 0048, 0051, 0054, 0055, 0056, 0057, 0060 e 0062 (Obra Aberta: painel do cliente) num Postgres embutido,
 // com esquema simulado das tabelas da obra. Não toca no banco real.
 // Rodar na raiz do projeto:
 //   npm i --no-save @electric-sql/pglite@0.3
-//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql supabase/migrations/0051_obra_aberta_documentos.sql supabase/migrations/0051_obra_aberta_documentos.down.sql supabase/migrations/0054_obra_fotos.sql supabase/migrations/0054_obra_fotos.down.sql supabase/migrations/0055_obra_avisos.sql supabase/migrations/0055_obra_avisos.down.sql supabase/migrations/0056_obra_entrega.sql supabase/migrations/0056_obra_entrega.down.sql supabase/migrations/0057_obra_pessoas.sql supabase/migrations/0057_obra_pessoas.down.sql supabase/migrations/0060_obra_push.sql supabase/migrations/0060_obra_push.down.sql
+//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql supabase/migrations/0051_obra_aberta_documentos.sql supabase/migrations/0051_obra_aberta_documentos.down.sql supabase/migrations/0054_obra_fotos.sql supabase/migrations/0054_obra_fotos.down.sql supabase/migrations/0055_obra_avisos.sql supabase/migrations/0055_obra_avisos.down.sql supabase/migrations/0056_obra_entrega.sql supabase/migrations/0056_obra_entrega.down.sql supabase/migrations/0057_obra_pessoas.sql supabase/migrations/0057_obra_pessoas.down.sql supabase/migrations/0060_obra_push.sql supabase/migrations/0060_obra_push.down.sql supabase/migrations/0062_obra_documentos.sql supabase/migrations/0062_obra_documentos.down.sql
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 
-const [, , up, down, up51, down51, up54, down54, up55, down55, up56, down56, up57, down57, up60, down60] = process.argv
+const [, , up, down, up51, down51, up54, down54, up55, down55, up56, down56, up57, down57, up60, down60, up62, down62] = process.argv
 const db = new PGlite()
 let falhas = 0
 const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FALHA'} ${msg}`); if (!cond) falhas++ }
@@ -126,6 +126,8 @@ const sqlUp57 = readFileSync(up57, 'utf8')
 const sqlDown57 = readFileSync(down57, 'utf8')
 const sqlUp60 = readFileSync(up60, 'utf8')
 const sqlDown60 = readFileSync(down60, 'utf8')
+const sqlUp62 = readFileSync(up62, 'utf8')
+const sqlDown62 = readFileSync(down62, 'utf8')
 await db.exec(sqlUp)
 ok(true, 'migration 0048 aplicada')
 await db.exec(sqlUp)
@@ -149,6 +151,9 @@ await db.exec(sqlUp57)
 ok(true, 'migration 0057 aplicada duas vezes (idempotente)')
 await db.exec(sqlUp60)
 await db.exec(sqlUp60)
+await db.exec(sqlUp62)
+await db.exec(sqlUp62)
+ok((await q(`select public, file_size_limit from storage.buckets where id='obra-documentos'`))[0]?.public === false, 'migration 0062 aplicada duas vezes; bucket obra-documentos privado')
 ok(true, 'migration 0060 aplicada duas vezes (idempotente)')
 ok((await q(`select table_name from information_schema.columns where table_schema='public' and column_name='visivel_cliente' and table_name like 'documentos%'`)).map(r => r.table_name).join() === 'documentos_obras', '0051: visibilidade só em documentos_obras')
 
@@ -519,12 +524,62 @@ ok(p2.decisoes.length === 1 && p2.decisoes[0].aditivo_numero === 2, 'cancelada s
   await q(`update obra_avisos set enviado_em = now() where enviado_em is null`)
 }
 
+// Documentos da obra enviados pelo sistema (0062)
+{
+  const st = sql => como('authenticated', staff, () => erro(db.query(sql)))
+  const id = n => `00000000-0000-0000-0000-0000000000d${n}`
+  const A = (n, arq = 'contrato.pdf') => `/api/arquivo/obra-documentos/${OBRA}/${id(n)}/${arq}`
+  ok((await st(`insert into documentos_obras (id, obra_id, nome, tipo, url, tamanho_kb, visivel_cliente) values
+    ('${id(1)}', '${OBRA}', 'Contrato assinado', 'contrato', '${A(1)}', 812, true),
+    ('${id(2)}', '${OBRA}', 'Orçamento interno', 'planilha', '${A(2)}', 40, false),
+    ('${id(3)}', '${OBRA}', 'Comprovante antigo', 'outro', '/api/arquivo/documentos/u/x.pdf', null, true),
+    ('${id(4)}', '${OBRA}', 'Forjado', 'outro', '/api/arquivo/obra-documentos/${OBRA2}/x/y.pdf', null, true),
+    ('${id(5)}', '${OBRA}', 'Escapando', 'outro', '/api/arquivo/obra-documentos/${OBRA}/../${OBRA2}/x/y.pdf', null, true)`)) === null, 'documentos: equipe registra documentos com arquivo')
+  ok((await st(`insert into storage.objects (bucket_id, name, metadata, created_at) values
+    ('obra-documentos', '${OBRA}/${id(1)}/contrato.pdf', '{"size":831488}', now() - interval '2 hours'),
+    ('obra-documentos', '${OBRA}/${id(2)}/contrato.pdf', '{"size":40960}', now() - interval '2 hours'),
+    ('obra-documentos', '${OBRA}/${id(9)}/solto.pdf', '{"size":1000}', now() - interval '2 hours'),
+    ('obra-documentos', '${OBRA}/${id(1)}/enviando.pdf', '{"size":5}', now()),
+    ('obra-documentos', '${OBRA2}/x/y.pdf', '{"size":7}', now() - interval '2 hours')`)) === null, 'documentos: equipe envia arquivos')
+  ok((await como('authenticated', cliente, () => erro(db.query(`insert into storage.objects (bucket_id, name) values ('obra-documentos', '${OBRA}/${id(1)}/z.pdf')`)))) === '42501', 'documentos: cliente não envia arquivo')
+  const vistos = async quem => (await como('authenticated', quem, () => q(`select name from storage.objects where bucket_id='obra-documentos' order by name`))).map(r => r.name)
+  ok((await vistos(cliente)).join() === `${OBRA}/${id(1)}/contrato.pdf`, 'documentos: cliente lê só o arquivo do documento liberado (não o escondido, o solto, outro arquivo da mesma pasta nem de outra obra)')
+  ok((await vistos(intruso)).length === 0, 'documentos: e-mail sem acesso não lê nada')
+  ok((await vistos(staff)).length === 5, 'documentos: equipe lê tudo')
+  ok((await como('authenticated', cliente, () => q(`delete from storage.objects where bucket_id='obra-documentos' returning name`))).length === 0, 'documentos: cliente não apaga arquivo')
+
+  const docs = (await como('authenticated', cliente, () => q(`select painel_obra('${OBRA}') r`)))[0].r.documentos
+  const d1 = docs.find(d => d.id === id(1))
+  ok(d1?.url === A(1) && d1.tamanho_kb === 812, 'painel: documento com arquivo aparece, com tamanho')
+  ok(![2, 3, 4, 5].some(n => docs.some(d => d.id === id(n))), 'painel: escondido, link só da equipe, arquivo de outra obra e caminho com .. ficam fora')
+  ok(docs.some(d => d.url?.startsWith('https://')), 'painel: documento com link https continua aparecendo')
+
+  await st(`update obra_entrega set termo_documento_id='${id(1)}' where obra_id='${OBRA}'`)
+  ok((await como('authenticated', cliente, () => q(`select painel_entrega('${OBRA}') r`)))[0].r.termo?.url === A(1), 'entrega: termo pode ser arquivo enviado')
+  await st(`update obra_entrega set termo_documento_id='${id(3)}' where obra_id='${OBRA}'`)
+  ok((await como('authenticated', cliente, () => q(`select painel_entrega('${OBRA}') r`)))[0].r.termo === null, 'entrega: termo com link só da equipe não aparece')
+
+  await st(`update documentos_obras set visivel_cliente=false where id='${id(1)}'`)
+  ok((await vistos(cliente)).length === 0, 'documentos: esconder o documento corta o arquivo na hora')
+  await st(`update documentos_obras set visivel_cliente=true where id='${id(1)}'`)
+
+  const uso = (await como('authenticated', staff, () => q(`select obra_documentos_uso('${OBRA}') r`)))[0].r
+  ok(uso.arquivos === 4 && uso.bytes === 831488 + 40960 + 1000 + 5, 'uso: soma só os arquivos desta obra')
+  ok(uso.soltos.join() === `${OBRA}/${id(9)}/solto.pdf` && uso.soltos_bytes === 1000, 'uso: solto é o arquivo sem documento (o envio da última hora não conta)')
+  ok((await como('authenticated', cliente, () => erro(db.query(`select obra_documentos_uso('${OBRA}')`)))) === '42501', 'uso: cliente não consulta')
+
+  const lk = async (u, o = OBRA) => (await q(`select painel_link_documento_ok($1, $2) r`, [u, o]))[0].r
+  ok(await lk('https://drive.google.com/x') && await lk('http://x') && !(await lk(null)) && !(await lk('')) && !(await lk('javascript:alert(1)')), 'link: https sim; vazio e javascript não')
+  ok(await lk(A(1)) && !(await lk(A(1), OBRA2)) && !(await lk(`/api/arquivo/obra-documentos/${OBRA}/./x.pdf`)), 'link: arquivo só vale na própria obra e sem . ou ..')
+}
+
 // Painel desligado
 await como('authenticated', staff, () => db.query(`update obra_painel set ativo=false where obra_id='${OBRA}'`))
 ok((await como('authenticated', cliente, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === '42501', 'painel desligado: cliente não abre')
 ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === null, 'painel desligado: equipe ainda vê (prévia)')
 ok((await como('authenticated', staff, () => q(`select painel_minhas_obras() r`)))[0].r.length === 1, 'equipe lista obras com painel configurado')
 ok((await como('authenticated', cliente, () => q(`select name from storage.objects where bucket_id='obra-fotos'`))).length === 0, 'painel desligado: cliente não lê fotos')
+ok((await como('authenticated', cliente, () => q(`select name from storage.objects where bucket_id='obra-documentos'`))).length === 0, 'painel desligado: cliente não lê documentos')
 await como('authenticated', staff, () => db.query(`insert into diarios_obra (obra_id,data,numero) values ('${OBRA}','2026-12-15',22)`))
 ok((await q(`select count(*)::int n from obra_avisos where enviado_em is null`))[0].n === 0, 'painel desligado: nada entra na fila de avisos')
 
@@ -532,6 +587,9 @@ ok((await como('authenticated', cliente, () => erro(db.query(`select painel_entr
 ok((await como('authenticated', cliente, () => erro(db.query(`select painel_push_inscrever('https://fcm.googleapis.com/fcm/send/z', $1, $2)`, ['B' + 'A'.repeat(86), 'k'.repeat(22)])))) === '42501', 'painel desligado: cliente não inscreve aparelho')
 
 // Reverter e reaplicar
+await db.exec(sqlDown62)
+ok((await q(`select count(*)::int n from pg_proc where proname in ('obra_documentos_uso','obra_documento_visivel','painel_link_documento_ok')`))[0].n === 0, 'down 0062: funções removidas')
+ok((await como('authenticated', staff, () => erro(db.query(`select painel_entrega('${OBRA}')`)))) === null && (await como('authenticated', staff, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === null, 'down 0062: painel_obra e painel_entrega voltam à versão anterior')
 await db.exec(sqlDown60)
 ok((await q(`select to_regclass('public.painel_push') r`))[0].r === null && (await q(`select count(*)::int n from information_schema.columns where table_name='obra_avisos' and column_name='push_enviado_em'`))[0].n === 0, 'down 0060: aparelhos e coluna removidos')
 await db.exec(sqlDown57)
@@ -554,6 +612,8 @@ await db.exec(sqlUp55)
 await db.exec(sqlUp56)
 await db.exec(sqlUp57)
 await db.exec(sqlUp60)
+await db.exec(sqlUp62)
+ok((await como('authenticated', staff, () => erro(db.query(`select obra_documentos_uso('${OBRA}')`)))) === null, 'up 0062 de novo depois do down: obra_documentos_uso funciona')
 ok((await como('service_role', { role: 'service_role' }, () => erro(db.query(`select painel_push_pendentes()`)))) === null, 'up 0060 de novo depois do down: painel_push_pendentes funciona')
 ok((await como('authenticated', staff, () => erro(db.query(`select painel_pessoas('${OBRA}')`)))) === null, 'up 0057 de novo depois do down: painel_pessoas funciona')
 ok((await como('authenticated', staff, () => erro(db.query(`select painel_entrega('${OBRA}')`)))) === null, 'up 0056 de novo depois do down: painel_entrega funciona')

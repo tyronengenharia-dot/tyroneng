@@ -10,6 +10,7 @@ import {
   FormaPagamento,
 } from '@/types/emprestimo'
 import { gerarParcelas, recalcularParcelas } from '@/lib/emprestimoCalc'
+import { linkArquivo } from '@/lib/arquivos'
 
 export type EmprestimoPayload = Omit<
   Emprestimo,
@@ -396,8 +397,8 @@ export async function uploadAnexo(
 
   if (error) throw new Error(`Erro no upload do anexo: ${error.message}`)
 
-  const { data } = supabase.storage.from('comprovantes').getPublicUrl(path)
-  return { url: data.publicUrl, path }
+  // Bucket privado (1.5.03): o link passa pela rota que confere a sessão
+  return { url: linkArquivo('comprovantes', path), path }
 }
 
 export async function removeAnexo(path: string): Promise<void> {

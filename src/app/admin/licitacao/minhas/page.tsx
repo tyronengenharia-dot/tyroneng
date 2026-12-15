@@ -21,7 +21,7 @@ import { LicitacaoForm } from '@/components/licitacoes/LicitacaoForm'
 import { HistoricoLicitacao } from '@/components/licitacoes/HistoricoLicitacao'
 import { TarefasLicitacao } from '@/components/licitacoes/TarefasLicitacao'
 import { CustosLicitacao } from '@/components/licitacoes/CustosLicitacao'
-import { useRole } from '@/hooks/useRole'
+import { lerSessaoCentral, comNovaTentativa, mensagemFalhaLeitura } from '@/lib/licitacaoSessao'
 import { mensagemErroMover, statusDaEtapa, type Etapa } from '@/lib/licitacaoKanban'
 
 
@@ -33,24 +33,34 @@ export default function LicitacoesPage() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<Licitacao | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
-  const { isAdmin } = useRole()
+  const [papel, setPapel] = useState<string | null>(null)
+  const isAdmin = papel === 'admin'
+  const [falha, setFalha] = useState<string | null>(null)
   // Muda a cada movimentação feita aqui, para o histórico recarregar.
   const [versaoHistorico, setVersaoHistorico] = useState(0)
 
   const selected = licitacoes.find(l => l.id === selectedId) ?? null
 
+  // Uma leitura só da sessão guardada (sem ida ao servidor de login): menos tempo segurando a trava do Supabase.
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null))
+    lerSessaoCentral(supabase)
+      .then(s => { setUserId(s.userId); setPapel(s.papel) })
+      .catch(() => { /* sem sessão legível: a página segue só com leitura */ })
   }, [])
 
   const load = useCallback(async () => {
     try {
       setLoading(true)
-      const data = await getLicitacoes()
+      setFalha(null)
+      // Falha da trava de login ("Lock broken… steal") é repetida; antes, ela deixava a lista vazia sem aviso.
+      const data = await comNovaTentativa(() => getLicitacoes())
       setLicitacoes(data)
       // O Painel abre uma licitação específica com ?id=.
       const pedida = new URLSearchParams(window.location.search).get('id')
       if (!selectedId && data.length > 0) setSelectedId(data.find(l => l.id === pedida)?.id ?? data[0].id)
+    } catch (e) {
+      console.error('Minhas licitações: leitura falhou', e)
+      setFalha(mensagemFalhaLeitura(e))
     } finally {
       setLoading(false)
     }
@@ -157,6 +167,20 @@ export default function LicitacoesPage() {
         <div className="flex flex-col items-center gap-3">
           <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
           <p className="text-sm text-zinc-500">Carregando licitações...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (falha) {
+    return (
+      <div className="flex h-full items-center justify-center p-6">
+        <div role="alert" className="max-w-md rounded-xl border border-amber-500/30 bg-amber-500/10 p-5 text-center">
+          <p className="text-sm text-amber-200">{falha}</p>
+          <button onClick={() => load()}
+            className="mt-4 bg-blue-600 hover:bg-blue-700 text-white text-sm px-5 py-2 rounded-lg transition-colors">
+            Tentar de novo
+          </button>
         </div>
       </div>
     )

@@ -1,10 +1,11 @@
 import { supabase } from '@/lib/supabaseClient'
+import { linkArquivo } from '@/lib/arquivos'
 
 export async function uploadArquivo(file: File, userId: string) {
   const fileExt = file.name.split('.').pop()
   const fileName = `${userId}/${Date.now()}.${fileExt}`
 
-  const { data, error } = await supabase.storage
+  const { error } = await supabase.storage
     .from('documentos')
     .upload(fileName, file)
 
@@ -13,9 +14,6 @@ export async function uploadArquivo(file: File, userId: string) {
     throw new Error(error.message)
   }
 
-  const { data: publicUrl } = supabase.storage
-    .from('documentos')
-    .getPublicUrl(fileName)
-
-  return publicUrl.publicUrl
+  // Bucket privado (1.5.03): o link passa pela rota que confere a sessão
+  return linkArquivo('documentos', fileName)
 }

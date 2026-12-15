@@ -8,6 +8,7 @@ import {
   MovStatus,
   MovTipo,
 } from '@/types/banco'
+import { linkArquivo } from '@/lib/arquivos'
 
 export type ContaPayload = Omit<BancoConta, 'id' | 'created_at' | 'updated_at'>
 export type CategoriaPayload = Omit<BancoCategoria, 'id' | 'created_at'>
@@ -260,8 +261,8 @@ export async function uploadComprovante(
 
   if (error) throw new Error(`Erro no upload do comprovante: ${error.message}`)
 
-  const { data } = supabase.storage.from('comprovantes').getPublicUrl(path)
-  return { url: data.publicUrl, path }
+  // Bucket privado (1.5.03): o link passa pela rota que confere a sessão
+  return { url: linkArquivo('comprovantes', path), path }
 }
 
 export async function removeComprovante(path: string): Promise<void> {

@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { supabase } from '@/lib/supabaseClient'
 import { Btn, Input, LoadingSpinner, Modal, Select } from '@/components/ui'
 import { cn, fmtCurrency, fmtDate } from '@/lib/utils'
+import { linkParaCliente } from '@/lib/obraDocumentos'
 
 // Aba "Obra Aberta" da obra (Fase 4.06): o que o cliente vê no painel.
 // Tudo aqui usa a sessão da equipe (RLS equipe_tudo). O cliente não lê estas
@@ -449,14 +450,15 @@ export function ObraAbertaTab({ obra_id }: Props) {
           )}
         </Bloco>
 
-        <Bloco titulo="Documentos no painel" sub="Só os marcados aparecem para o cliente (o link precisa ser https e abrir para ele)">
+        <Bloco titulo="Documentos no painel" sub="Só os marcados aparecem para o cliente: arquivo enviado pela aba Docs & Contratos, ou link https que abra para ele">
           {docs.length ? (
             <ul className="max-h-80 divide-y divide-white/[0.06] overflow-y-auto pr-1">
               {docs.map(x => (
                 <li key={x.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <span className="min-w-0 truncate text-white/70">
                     {x.nome} <span className="text-white/30">· {x.tipo ?? 'outro'}</span>
-                    {!x.url?.startsWith('http') && <span className="text-amber-400/80"> · sem link</span>}
+                    {linkParaCliente(x.url, obra_id) === 'sem-link' && <span className="text-amber-400/80"> · sem link</span>}
+                    {linkParaCliente(x.url, obra_id) === 'so-equipe' && <span className="text-amber-400/80"> · arquivo só da equipe: reenvie pela aba Docs & Contratos</span>}
                   </span>
                   <Chave ligada={x.visivel_cliente} onClick={() => alternarDoc(x.id, !x.visivel_cliente)} rotulo={`${x.nome} visível ao cliente`} />
                 </li>

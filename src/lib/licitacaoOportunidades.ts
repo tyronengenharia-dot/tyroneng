@@ -1,6 +1,6 @@
 // 2.037 · Tela única de oportunidades: no lugar de "Oportunidades abertas" (só PNCP aberto, no navegador)
 // e do "Catálogo" (todas as fontes, servidor). Mesmo filtro comum (2.006) e a mesma base
-// (licitacao_oportunidades_filtradas); aqui ficam a vista (cards ou tabela), a ordem, as colunas e a página.
+// (licitacao_oportunidades_filtradas); aqui ficam a vista (cards, tabela ou lista compacta), a ordem, as colunas e a página.
 import { TERMOS_ENGENHARIA, filtroParaParams, lerFiltro, type FiltroLicitacoes } from '@/lib/licitacaoFiltros'
 
 export const ROTA_OPORTUNIDADES = '/admin/licitacao/monitoramento'
@@ -37,8 +37,16 @@ export const COLUNAS = {
 export type Coluna = keyof typeof COLUNAS
 export const COLUNAS_PADRAO: Coluna[] = ['orgao', 'municipio', 'valor', 'prazo', 'fontes']
 
+/** 2.036 · Formas de ver a mesma pesquisa e quantas por página: cards (detalhe), tabela (colunas), lista (uma linha cada). */
+export const VISTAS = {
+  cards: { rotulo: 'Cards', porPagina: 24 },
+  tabela: { rotulo: 'Tabela', porPagina: 50 },
+  lista: { rotulo: 'Lista', porPagina: 100 },
+} as const
+export type FormaVista = keyof typeof VISTAS
+
 export interface Vista {
-  vista: 'cards' | 'tabela'
+  vista: FormaVista
   ordem: Ordem
   colunas: Coluna[]
   pagina: number
@@ -57,10 +65,11 @@ export const ordemPadrao = (f: FiltroLicitacoes): Ordem => f.abertas ? 'prazo' :
 
 export function lerVista(params: Parametros, filtro: FiltroLicitacoes): Vista {
   const ordem = bruto(params, 'ordem')[0]
+  const forma = bruto(params, 'vista')[0]
   const colunas = [...new Set(bruto(params, 'colunas'))].filter((c): c is Coluna => c in COLUNAS)
   const pagina = Number.parseInt(bruto(params, 'pagina')[0] ?? '1')
   return {
-    vista: bruto(params, 'vista')[0] === 'tabela' ? 'tabela' : 'cards',
+    vista: forma && Object.hasOwn(VISTAS, forma) ? forma as FormaVista : 'cards',
     ordem: ordem && ordem in ORDENS ? ordem as Ordem : ordemPadrao(filtro),
     colunas: colunas.length ? colunas : COLUNAS_PADRAO,
     pagina: Number.isFinite(pagina) ? Math.min(100000, Math.max(1, pagina)) : 1,
@@ -73,7 +82,7 @@ const mesmasColunas = (a: Coluna[], b: Coluna[]) => a.length === b.length && a.e
 /** URL canônica: filtro comum + vista, sem valores padrão; sem filtro, `todas=1` (ver tudo). */
 export function paramsOportunidades(filtro: FiltroLicitacoes, vista: Partial<Vista> = {}): URLSearchParams {
   const extras: Record<string, string> = {}
-  if (vista.vista === 'tabela') extras.vista = 'tabela'
+  if (vista.vista && vista.vista !== 'cards') extras.vista = vista.vista
   if (vista.ordem && vista.ordem !== ordemPadrao(filtro)) extras.ordem = vista.ordem
   if (vista.colunas && !mesmasColunas(vista.colunas, COLUNAS_PADRAO)) extras.colunas = vista.colunas.join(',')
   if (vista.pagina && vista.pagina > 1) extras.pagina = String(vista.pagina)

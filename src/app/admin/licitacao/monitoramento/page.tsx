@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { CalendarDays, Columns3, Download, LayoutGrid, Map as Mapa, Rows3, SlidersHorizontal } from 'lucide-react'
+import { CalendarDays, Columns3, Download, LayoutGrid, List, Map as Mapa, Rows3, SlidersHorizontal } from 'lucide-react'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { SeloEvento, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
@@ -10,8 +10,8 @@ import {
   linkComFiltro, type FiltroLicitacoes,
 } from '@/lib/licitacaoFiltros'
 import {
-  COLUNAS, CONTEXTO_OPORTUNIDADES, CONTEXTO_PESQUISAS, FILTRO_INICIAL, lerPesquisas, ORDENS, ROTA_OPORTUNIDADES, consultaInicial, diasAte, lerVista,
-  linkOportunidades, paginaOportunidade, paramsOportunidades, rotuloPrazo, temVazio, type Coluna, type Vista,
+  COLUNAS, CONTEXTO_OPORTUNIDADES, CONTEXTO_PESQUISAS, FILTRO_INICIAL, lerPesquisas, ORDENS, ROTA_OPORTUNIDADES, VISTAS, consultaInicial, diasAte, lerVista,
+  linkOportunidades, paginaOportunidade, paramsOportunidades, rotuloPrazo, temVazio, type Coluna, type FormaVista, type Vista,
 } from '@/lib/licitacaoOportunidades'
 import { linkCalendario } from '@/lib/licitacaoCalendario'
 import { linkMapa } from '@/lib/licitacaoMapa'
@@ -19,7 +19,7 @@ import { linkKanban } from '@/lib/licitacaoKanban'
 import { MAX_LINHAS_CSV } from '@/lib/licitacaoCsv'
 
 // 2.037 · Uma só tela de procura: tudo o que as três fontes trouxeram, com o filtro comum (2.006)
-// aplicado no banco, em cards ou tabela (2.035). Substitui "Oportunidades abertas" e "Catálogo".
+// aplicado no banco, em cards, tabela (2.035) ou lista compacta (2.036). Substitui "Oportunidades abertas" e "Catálogo".
 
 const COLUNAS_LIDAS = 'chave,fontes,objeto,orgao,orgao_cnpj,municipio_unidade,ente_informante,modalidade,valor_estimado,' +
   'publicada_em,abertura_em,encerramento_em,link,situacao_id,situacao,plataforma,processo,numero_compra,primeira_observacao,atualizada'
@@ -187,6 +187,50 @@ function Tabela({ itens, vista, filtro, favoritos, agora, minhas }: {
   </div>
 }
 
+// 2.036 · Lista compacta: uma linha por oportunidade, para correr os olhos por muitas (100 por página) e funcionar
+// no celular sem rolar para o lado. Mostra o que decide se vale abrir: objeto, órgão e município, valor e prazo.
+function Lista({ itens, ultimos, favoritos, agora, minhas }: {
+  itens: Oportunidade[]; ultimos: Map<string, Ultimo>; favoritos: Set<string>; agora: number; minhas: Map<string, string>
+}) {
+  // contain: o texto cortado com "…" não pode alargar o layout do admin no celular (ele mede o conteúdo inteiro).
+  return <ul aria-label="Oportunidades" className="divide-y divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40 [contain:inline-size]">
+    {itens.map(item => {
+      const nova = agora - Date.parse(item.primeira_observacao) < 2 * 86_400_000
+      const evento = ultimos.get(item.chave)
+      const local = item.municipio_unidade ?? item.ente_informante
+      const prazo = rotuloPrazo(diasAte(item.encerramento_em, agora))
+      return <li key={item.chave} data-chave={item.chave} className="flex items-start gap-2 px-3 py-2 hover:bg-zinc-900">
+        <BotaoFavorito chave={item.chave} inicial={favoritos.has(item.chave)} compacto />
+        <div className="min-w-0 flex-1 sm:flex sm:items-start sm:gap-4">
+          <div className="min-w-0 flex-1">
+            <Link href={paginaOportunidade(item.chave)} title={item.objeto ?? undefined}
+              className="line-clamp-2 text-sm leading-snug text-zinc-100 hover:underline sm:line-clamp-1">{item.objeto ?? 'Objeto não informado'}</Link>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-zinc-500">
+              {nova && <span className="rounded border border-emerald-800 bg-emerald-950 px-1.5 font-medium text-emerald-200">Nova</span>}
+              {evento && <span className="text-[11px] [&>span]:mr-0 [&>span]:px-1.5 [&>span]:py-0"><SeloEvento evento={evento} /></span>}
+              {item.situacao_id != null && item.situacao_id !== 1 &&
+                <span className="rounded bg-amber-950 px-1.5 font-medium text-amber-200">{item.situacao ?? 'Situação ' + item.situacao_id}</span>}
+              {minhas.has(item.chave) && <Link href={`/admin/licitacao/minhas?id=${encodeURIComponent(minhas.get(item.chave)!)}`}
+                className="text-[#FF8A5B] hover:underline">em Minhas licitações</Link>}
+              <span className="min-w-0 truncate">{[item.orgao ?? 'Órgão não informado', local, item.modalidade].filter(Boolean).join(' · ')}</span>
+            </p>
+          </div>
+          <dl className="mt-1 flex flex-wrap gap-x-4 text-xs sm:mt-0 sm:w-56 sm:shrink-0 sm:flex-col sm:items-end sm:text-right">
+            <div><dt className="sr-only">Valor estimado</dt>
+              <dd className={item.valor_estimado === null ? 'text-zinc-500' : 'font-medium text-emerald-300'}>
+                {item.valor_estimado === null ? 'Valor não informado' : moeda.format(Number(item.valor_estimado))}</dd></div>
+            <div><dt className="sr-only">Prazo da proposta</dt>
+              <dd className="whitespace-nowrap">{item.encerramento_em
+                ? <><span className="text-zinc-100">{quando(item.encerramento_em)}</span>
+                  {prazo && <span className={`ml-1.5 sm:ml-0 sm:block ${prazo.cor}`}><span className="sm:hidden">· </span>{prazo.texto}</span>}</>
+                : <span className="text-zinc-500">Sem prazo informado</span>}</dd></div>
+          </dl>
+        </div>
+      </li>
+    })}
+  </ul>
+}
+
 export default async function Oportunidades({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams
   const db = await createSupabaseServer()
@@ -202,7 +246,7 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
   // Formulário enviado com campos em branco: volta para a URL limpa, que é a guardada na conta.
   if (temVazio(params)) redirect(`${ROTA_OPORTUNIDADES}?${canonica}`)
 
-  const tamanho = vista.vista === 'tabela' ? 50 : 24
+  const tamanho = VISTAS[vista.vista].porPagina
   const ordem = ORDENS[vista.ordem]
   const momento = new Date()
   const agora = momento.getTime()
@@ -232,7 +276,8 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
   const minhas = new Map(((vinculos.data ?? []) as { id: string; oportunidade_chave: string }[]).map(v => [v.oportunidade_chave, String(v.id)]))
   const execucao = new Map(((consulta.data ?? []) as { chave: string; municipios_execucao: string[] | null }[])
     .map(c => [c.chave, c.municipios_execucao ?? []]))
-  const comLocal = chaves.filter(c => execucao.get(c)?.length)
+  // A comprovação do local só aparece nos cards.
+  const comLocal = vista.vista === 'cards' ? chaves.filter(c => execucao.get(c)?.length) : []
   const evidencias = comLocal.length ? await db.from('licitacao_evidencias_execucao')
     .select('chave,fonte,identificador,codigo_ibge,municipio,documento,url_documento,trecho,pagina,item_documento,verificado_em')
     .in('chave', comLocal).order('municipio').order('fonte') : { data: [] }
@@ -393,10 +438,12 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
             </select>
             <button className="rounded-lg border border-zinc-700 px-2.5 py-1.5 text-xs hover:bg-zinc-800">Aplicar</button>
           </form>
-          <Link className={`${botao} ${vista.vista === 'cards' ? ativo : inativo}`} href={linkOportunidades(filtro, { ...vista, vista: 'cards', pagina: 1 })} aria-current={vista.vista === 'cards' || undefined}>
-            <LayoutGrid className="h-3.5 w-3.5" /> Cards</Link>
-          <Link className={`${botao} ${vista.vista === 'tabela' ? ativo : inativo}`} href={linkOportunidades(filtro, { ...vista, vista: 'tabela', pagina: 1 })} aria-current={vista.vista === 'tabela' || undefined}>
-            <Rows3 className="h-3.5 w-3.5" /> Tabela</Link>
+          {(Object.keys(VISTAS) as FormaVista[]).map(f => {
+            const Icone = { cards: LayoutGrid, tabela: Rows3, lista: List }[f]
+            return <Link key={f} className={`${botao} ${vista.vista === f ? ativo : inativo}`} href={linkOportunidades(filtro, { ...vista, vista: f, pagina: 1 })}
+              aria-current={vista.vista === f || undefined} title={`${VISTAS[f].porPagina} por página`}>
+              <Icone className="h-3.5 w-3.5" /> {VISTAS[f].rotulo}</Link>
+          })}
           {/* 2.038: o calendário com a mesma pesquisa. */}
           <Link className={`${botao} ${inativo}`} href={linkCalendario(filtro)}><CalendarDays className="h-3.5 w-3.5" /> Calendário</Link>
           <Link className={`${botao} ${inativo}`} href={linkMapa(filtro)}><Mapa className="h-3.5 w-3.5" /> Mapa</Link>
@@ -422,6 +469,8 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
         Nenhuma oportunidade com estes filtros{vista.pagina > 1 ? ' nesta página' : ''}.</p>
         : vista.vista === 'tabela'
           ? <Tabela itens={itens} vista={vista} filtro={filtro} favoritos={marcados} agora={agora} minhas={minhas} />
+          : vista.vista === 'lista'
+          ? <Lista itens={itens} ultimos={ultimos} favoritos={marcados} agora={agora} minhas={minhas} />
           : <ul className="grid gap-3 lg:grid-cols-2">{itens.map(item => <Cartao key={item.chave} item={item} evento={ultimos.get(item.chave)}
             favorito={marcados.has(item.chave)} execucao={execucao.get(item.chave) ?? []} agora={agora} minhas={minhas.get(item.chave)}
             evidencias={((evidencias.data ?? []) as Evidencia[]).filter(e => e.chave === item.chave)} />)}</ul>}
