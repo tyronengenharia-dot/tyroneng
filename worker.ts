@@ -1,7 +1,8 @@
 // Entrada do Worker da Tyron na Cloudflare.
 // - fetch: o site e o sistema, como o OpenNext gera em .open-next/worker.js
 // - scheduled: as coletas diárias da Central de Licitações, que eram crons da
-//   Vercel. Chamam as mesmas rotas, com o mesmo CRON_SECRET, sem sair do Worker.
+//   Vercel, e os avisos do painel do cliente (de hora em hora). Chamam as rotas
+//   com o CRON_SECRET, sem sair do Worker.
 
 // @ts-expect-error: gerado pelo build do OpenNext (`npm run cf:build`)
 import { default as handler } from './.open-next/worker.js'
@@ -11,6 +12,8 @@ type Ambiente = { CRON_SECRET?: string }
 const COLETAS: Record<string, string> = {
   '0 10 * * *': '/api/monitoramento-pncp',
   '0 11 * * *': '/api/coletas-complementares',
+  // Obra Aberta (5.02): decisão nova sai na hora seguinte; às 22h UTC, o resumo do dia
+  '0 * * * *': '/api/painel/avisos',
 }
 
 export default {

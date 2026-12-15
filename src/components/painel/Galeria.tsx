@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 /** detalhe: texto já formatado (ex.: data do diário) mostrado abaixo da legenda */
-export type FotoGaleria = { url: string; legenda?: string | null; detalhe?: string | null }
+export type FotoGaleria = { url: string; previa?: string | null; legenda?: string | null; detalhe?: string | null }
 
 type Props = {
   fotos: FotoGaleria[]
@@ -47,7 +47,7 @@ export function Galeria({ fotos, limite, className, miniatura = 'aspect-square' 
               aria-label={`Abrir foto ${i + 1} de ${fotos.length}${f.legenda ? `: ${f.legenda}` : ''}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- fotos do diário vêm de endereços externos */}
-              <img src={f.url} alt="" loading="lazy" className="size-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
+              <img src={f.previa ?? f.url} alt="" loading="lazy" className="size-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
               {i === visiveis.length - 1 && restantes > 0 && (
                 <span className="absolute inset-0 flex items-center justify-center bg-noite/60 text-[20px] font-light text-papel">+{restantes}</span>
               )}

@@ -1,12 +1,12 @@
-// Teste das migrations 0048, 0051 e 0054 (Obra Aberta: painel do cliente) num Postgres embutido,
+// Teste das migrations 0048, 0051, 0054 e 0055 (Obra Aberta: painel do cliente) num Postgres embutido,
 // com esquema simulado das tabelas da obra. Não toca no banco real.
 // Rodar na raiz do projeto:
 //   npm i --no-save @electric-sql/pglite@0.3
-//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql supabase/migrations/0051_obra_aberta_documentos.sql supabase/migrations/0051_obra_aberta_documentos.down.sql supabase/migrations/0054_obra_fotos.sql supabase/migrations/0054_obra_fotos.down.sql
+//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql supabase/migrations/0051_obra_aberta_documentos.sql supabase/migrations/0051_obra_aberta_documentos.down.sql supabase/migrations/0054_obra_fotos.sql supabase/migrations/0054_obra_fotos.down.sql supabase/migrations/0055_obra_avisos.sql supabase/migrations/0055_obra_avisos.down.sql
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 
-const [, , up, down, up51, down51, up54, down54] = process.argv
+const [, , up, down, up51, down51, up54, down54, up55, down55] = process.argv
 const db = new PGlite()
 let falhas = 0
 const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FALHA'} ${msg}`); if (!cond) falhas++ }
@@ -118,6 +118,8 @@ const sqlUp51 = readFileSync(up51, 'utf8')
 const sqlDown51 = readFileSync(down51, 'utf8')
 const sqlUp54 = readFileSync(up54, 'utf8')
 const sqlDown54 = readFileSync(down54, 'utf8')
+const sqlUp55 = readFileSync(up55, 'utf8')
+const sqlDown55 = readFileSync(down55, 'utf8')
 await db.exec(sqlUp)
 ok(true, 'migration 0048 aplicada')
 await db.exec(sqlUp)
@@ -130,6 +132,9 @@ ok(true, 'migration 0051 aplicada duas vezes (idempotente)')
 await db.exec(sqlUp54)
 await db.exec(sqlUp54)
 ok((await q(`select public from storage.buckets where id='obra-fotos'`))[0]?.public === false, 'migration 0054 aplicada duas vezes; bucket obra-fotos privado')
+await db.exec(sqlUp55)
+await db.exec(sqlUp55)
+ok(true, 'migration 0055 aplicada duas vezes (idempotente)')
 ok((await q(`select table_name from information_schema.columns where table_schema='public' and column_name='visivel_cliente' and table_name like 'documentos%'`)).map(r => r.table_name).join() === 'documentos_obras', '0051: visibilidade só em documentos_obras')
 
 // 1.5.02b
@@ -242,14 +247,61 @@ ok(p2.decisoes.length === 1 && p2.decisoes[0].aditivo_numero === 2, 'cancelada s
   ok((await como('authenticated', cliente, () => erro(db.query(`select obra_fotos_uso('${OBRA}')`)))) === '42501', 'uso: cliente não consulta')
 }
 
+// Avisos por e-mail (0055)
+{
+  const pend = (claims, obra = null, resumo = false) => como('authenticated', claims, () => q(`select painel_avisos_pendentes(${obra ? `'${obra}'` : 'null'}, ${resumo}) r`)).then(r => r[0].r)
+  // A 0055 foi aplicada antes de a equipe configurar o painel: as decisões criadas depois já entraram na fila
+  ok((await q(`select count(*)::int n from obra_avisos where tipo='decisao'`))[0].n === 2 && (await q(`select count(*)::int n from obra_avisos where tipo<>'decisao'`))[0].n === 0, 'avisos: decisões criadas com o painel ligado entram; diário e medição de antes, não')
+  await q(`update obra_avisos set enviado_em = now()`)
+  await como('authenticated', staff, async () => {
+    await db.query(`insert into diarios_obra (obra_id,data,numero,servicos,fotos) values ('${OBRA}','2026-12-14',20,'[{"descricao":"Reboco"},{"descricao":""}]','[{"url":"https://x/9.jpg"}]')`)
+    await db.query(`insert into diarios_obra (obra_id,data,numero,servicos,fotos,visivel_cliente) values ('${OBRA}','2026-12-14',21,'[]','[]',false)`)
+    await db.query(`update medicao_boletins set status='pago' where numero=2 and obra_id='${OBRA}'`)
+    await db.query(`update medicao_boletins set status='aprovado' where numero=3 and obra_id='${OBRA}'`)
+  })
+  const fila1 = await q(`select tipo from obra_avisos where enviado_em is null order by tipo`)
+  ok(fila1.map(r => r.tipo).join() === 'diario,medicao,pagamento', 'avisos: diário visível, medição aprovada e paga entram; diário escondido não')
+  ok((await pend(staff)).length === 0, 'avisos: sem decisão, nada urgente')
+  const resumo = await pend(staff, null, true)
+  ok(resumo.length === 1 && resumo[0].diarios.length === 1 && resumo[0].diarios[0].servicos.join() === 'Reboco' && resumo[0].diarios[0].fotos === 1, 'resumo: diário com serviços e nº de fotos')
+  ok(resumo[0].medicoes.length === 2 && resumo[0].medicoes.find(m => m.numero === 2).pago === true && Number(resumo[0].medicoes.find(m => m.numero === 2).valor) === 2000, 'resumo: medição paga e aprovada com valor')
+  ok(resumo[0].destinatarios.length === 1 && resumo[0].destinatarios[0].email === 'cliente@x.com', 'resumo: só quem já entrou ou foi convidado')
+  ok((await como('authenticated', cliente, () => erro(db.query(`select painel_avisos_pendentes(null, true)`)))) === '42501', 'avisos: cliente não lê a fila')
+  ok((await como('authenticated', cliente, () => erro(db.query(`select * from obra_avisos`)))) === null && (await como('authenticated', cliente, () => q(`select * from obra_avisos`))).length === 0, 'avisos: RLS esconde a fila do cliente')
+
+  await como('authenticated', staff, () => db.query(`update diarios_obra set visivel_cliente=true where numero=21 and obra_id='${OBRA}'`))
+  await como('authenticated', staff, () => db.query(`insert into obra_decisoes (obra_id, titulo, valor, prazo_dias) values ('${OBRA}', 'Troca da louça', 1500, 1), ('${OBRA}', 'Cor do rodapé', 0, 0)`))
+  const urg = await pend(staff)
+  ok(urg.length === 1 && urg[0].decisoes.length === 2 && urg[0].diarios.length === 2 && urg[0].avisos.length === 6, 'urgente: decisão nova leva tudo junto; diário liberado depois entra')
+  const rodape = (await q(`select id from obra_decisoes where titulo='Cor do rodapé'`))[0].id
+  await como('authenticated', cliente, () => q(`select painel_decidir('${rodape}', true, null)`))
+  ok((await pend(staff))[0].decisoes.length === 1, 'decisão já respondida sai do e-mail')
+  ok((await como('authenticated', staff, () => q(`select painel_avisos_marcar($1::uuid[]) r`, [urg[0].avisos])))[0].r === 6, 'marcar: 6 avisos enviados')
+  ok((await pend(staff, null, true)).length === 0 && (await pend(staff, OBRA)).length === 0, 'depois de marcar, nada pendente')
+
+  // Preferência do cliente
+  ok((await como('authenticated', cliente, () => q(`select painel_avisos_preferencia('${OBRA}') r`)))[0].r.avisos_email === true, 'preferência: padrão é receber')
+  ok((await como('authenticated', cliente, () => q(`select painel_avisos_preferencia('${OBRA}', false) r`)))[0].r.avisos_email === false, 'preferência: cliente desliga')
+  ok((await como('authenticated', staff, () => q(`select painel_avisos_preferencia('${OBRA}') r`)))[0].r === null, 'preferência: equipe recebe nulo')
+  ok((await como('authenticated', intruso, () => erro(db.query(`select painel_avisos_preferencia('${OBRA}', true)`)))) === '42501', 'preferência: e-mail sem acesso não muda nada')
+  await como('authenticated', staff, () => db.query(`insert into obra_decisoes (obra_id, titulo) values ('${OBRA}', 'Puxadores')`))
+  ok((await pend(staff))[0].destinatarios.length === 0, 'cliente que desligou não está nos destinatários')
+  await como('authenticated', cliente, () => q(`select painel_avisos_preferencia('${OBRA}', true) r`))
+  await como('authenticated', staff, () => q(`select painel_avisos_marcar(array(select id from obra_avisos where enviado_em is null)) r`))
+}
+
 // Painel desligado
 await como('authenticated', staff, () => db.query(`update obra_painel set ativo=false where obra_id='${OBRA}'`))
 ok((await como('authenticated', cliente, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === '42501', 'painel desligado: cliente não abre')
 ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === null, 'painel desligado: equipe ainda vê (prévia)')
 ok((await como('authenticated', staff, () => q(`select painel_minhas_obras() r`)))[0].r.length === 1, 'equipe lista obras com painel configurado')
 ok((await como('authenticated', cliente, () => q(`select name from storage.objects where bucket_id='obra-fotos'`))).length === 0, 'painel desligado: cliente não lê fotos')
+await como('authenticated', staff, () => db.query(`insert into diarios_obra (obra_id,data,numero) values ('${OBRA}','2026-12-15',22)`))
+ok((await q(`select count(*)::int n from obra_avisos where enviado_em is null`))[0].n === 0, 'painel desligado: nada entra na fila de avisos')
 
 // Reverter e reaplicar
+await db.exec(sqlDown55)
+ok((await q(`select to_regclass('public.obra_avisos') r`))[0].r === null, 'down 0055: fila removida')
 await db.exec(sqlDown54)
 ok((await q(`select count(*)::int n from pg_proc where proname in ('obra_fotos_uso','obra_foto_visivel')`))[0].n === 0, 'down 0054: funções removidas')
 await db.exec(sqlDown51)
@@ -260,7 +312,8 @@ ok((await como('authenticated', cliente, () => erro(db.query(`select fechar_adit
 await db.exec(sqlUp)
 await db.exec(sqlUp51)
 await db.exec(sqlUp54)
-ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === null, 'up 0048 + 0051 + 0054 de novo depois do down: painel_obra funciona')
+await db.exec(sqlUp55)
+ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === null, 'up 0048 + 0051 + 0054 + 0055 de novo depois do down: painel_obra funciona')
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo')
 process.exit(falhas ? 1 : 0)

@@ -213,7 +213,7 @@ export default async function Inicio({ params }: Props) {
                 <Galeria
                   className="grid-cols-3"
                   limite={6}
-                  fotos={ultimo.fotos.map(ft => ({ url: ft.url, legenda: ft.legenda, detalhe: dataComSemana(ultimo.data) }))}
+                  fotos={ultimo.fotos.map(ft => ({ url: ft.url, previa: ft.previa, legenda: ft.legenda, detalhe: dataComSemana(ultimo.data) }))}
                 />
               ) : (
                 <div className="flex items-center justify-center gap-3 bg-papel text-cinza">

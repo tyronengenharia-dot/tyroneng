@@ -19,6 +19,8 @@ import { LicitacaoDisputa } from '@/components/licitacoes/LicitacaoDisputa'
 import { ChecklistTable } from '@/components/licitacoes/ChecklistTable'
 import { LicitacaoForm } from '@/components/licitacoes/LicitacaoForm'
 import { HistoricoLicitacao } from '@/components/licitacoes/HistoricoLicitacao'
+import { TarefasLicitacao } from '@/components/licitacoes/TarefasLicitacao'
+import { useRole } from '@/hooks/useRole'
 import { mensagemErroMover, statusDaEtapa, type Etapa } from '@/lib/licitacaoKanban'
 
 
@@ -30,6 +32,7 @@ export default function LicitacoesPage() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<Licitacao | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
+  const { isAdmin } = useRole()
   // Muda a cada movimentação feita aqui, para o histórico recarregar.
   const [versaoHistorico, setVersaoHistorico] = useState(0)
 
@@ -189,7 +192,8 @@ export default function LicitacoesPage() {
                 onChangeStatus={handleChangeStatus}
                 onDelete={handleDeleteItem}
               />
-              <HistoricoLicitacao licitacaoId={selected.id} meuId={userId} versao={versaoHistorico} />
+              <TarefasLicitacao licitacaoId={selected.id} meuId={userId} isAdmin={isAdmin} />
+              <HistoricoLicitacao licitacaoId={selected.id} meuId={userId} versao={versaoHistorico} isAdmin={isAdmin} />
             </div>
           </>
         ) : (

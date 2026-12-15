@@ -109,7 +109,7 @@ export default async function Diario({ params }: Props) {
                         className={x.fotos.length === 1 ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3'}
                         miniatura={x.fotos.length === 1 ? 'aspect-[4/3]' : 'aspect-square'}
                         limite={6}
-                        fotos={x.fotos.map(f => ({ url: f.url, legenda: f.legenda, detalhe: dataComSemana(x.data) }))}
+                        fotos={x.fotos.map(f => ({ url: f.url, previa: f.previa, legenda: f.legenda, detalhe: dataComSemana(x.data) }))}
                       />
                     )}
                   </div>

@@ -36,7 +36,8 @@ export type DiarioPainel = {
   chuva_mm: number | null
   total_funcionarios: number | null
   servicos: { descricao: string | null; percentual_executado: number | null }[]
-  fotos: { url: string; legenda: string | null }[]
+  /** previa: versão leve (640 px) das fotos enviadas pelo sistema; ausente nas fotos antigas por link */
+  fotos: { url: string; previa?: string | null; legenda: string | null }[]
 }
 
 export type DocumentoPainel = {

@@ -112,3 +112,18 @@ Cloudflare → Workers → `tyron` → **Settings** → **Variables and Secrets*
 Se a tela disser "Não conseguimos enviar o código agora": nos logs do Worker (Cloudflare → Workers → `tyron` → Logs) procure `[painel]`. A linha mostra o motivo exato, como chave de serviço ausente, SMTP ou limite de envio.
 
 Se o código não chegar: Supabase → **Authentication** → **Logs** mostra o erro do SMTP. As causas mais comuns são o domínio ainda não verificado e a senha (API key) errada.
+
+## 7. Avisos automáticos ao cliente (item 5.02)
+
+Depois da migration `0055_obra_avisos.sql`, o sistema avisa por e-mail quem acompanha a obra:
+
+- **Decisão nova:** sai na hora seguinte.
+- **Diário liberado, medição aprovada, pagamento registrado:** vão num resumo às 19h (no máximo um por dia).
+- Recebe quem tem acesso ativo, já foi convidado ou já entrou, e não desligou os avisos. O cliente liga e desliga em **Avisos**, no topo do painel.
+
+Quem envia é o cron do Worker, de hora em hora (`0 * * * *` no `wrangler.jsonc`, rota `/api/painel/avisos`). Ele usa variáveis que já existem: `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` e `PAINEL_EMAIL_DE`.
+
+Uma variável é nova e opcional: **`PAINEL_URL`** (texto), com a base dos links do e-mail. Enquanto o domínio não aponta para o Worker, use `https://tyron.tyronengenharia.workers.dev`. Sem ela, os links usam `https://tyronengenharia.com`.
+
+Para testar sem esperar o cron: no sistema, abra a obra → aba **Obra Aberta** → **Avisos por e-mail** → **Enviar agora**. O botão envia na hora tudo o que está na fila daquela obra.
+

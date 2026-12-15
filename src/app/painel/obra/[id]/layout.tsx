@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { LogOut } from 'lucide-react'
+import { Bell, LogOut } from 'lucide-react'
 import { EMPRESA } from '@/content/empresa'
 import { lerObra } from '@/lib/painel/dados'
 import { NavBase, NavTopo } from '@/components/painel/NavPainel'
@@ -81,15 +81,25 @@ export default async function ObraLayout({ children, params }: Props) {
                 <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-texto-escuro-2">Obra Aberta</span>
               </span>
             </Link>
+            <div className="flex flex-none items-center gap-1 sm:gap-5">
+            <Link
+              href={`${base}/conta`}
+              aria-label="Avisos por e-mail"
+              className="flex min-h-11 min-w-11 items-center justify-center gap-2 text-[11px] uppercase tracking-[0.16em] text-texto-escuro-2 hover:text-papel sm:min-w-0"
+            >
+              <Bell aria-hidden="true" className="size-4" strokeWidth={1.5} />
+              <span className="hidden sm:inline">Avisos</span>
+            </Link>
             <form action={sair}>
               <button
                 aria-label="Sair do painel"
-                className="flex min-h-11 items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-texto-escuro-2 hover:text-papel"
+                className="flex min-h-11 min-w-11 items-center justify-center gap-2 text-[11px] uppercase tracking-[0.16em] text-texto-escuro-2 hover:text-papel sm:min-w-0"
               >
                 <LogOut aria-hidden="true" className="size-4" strokeWidth={1.5} />
                 <span className="hidden sm:inline">Sair</span>
               </button>
             </form>
+            </div>
           </div>
           <NavTopo base={base} pendentes={pendentes} />
         </div>

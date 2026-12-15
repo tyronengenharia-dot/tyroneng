@@ -5,7 +5,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowRightLeft, Gavel, StickyNote } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
-import { useRole } from '@/hooks/useRole'
 import {
   LIMITE_NOTA, TIPOS_NOTA, formatarQuando, mensagemErroNotas, montarHistorico, validarNota,
   type ItemHistorico, type MovimentacaoLinha, type NotaLinha, type TipoNota,
@@ -35,8 +34,7 @@ async function carregar(licitacaoId: string, meuId: string | null): Promise<Dado
   }
 }
 
-export function HistoricoLicitacao({ licitacaoId, meuId, versao }: { licitacaoId: string; meuId: string | null; versao: number }) {
-  const { isAdmin } = useRole()
+export function HistoricoLicitacao({ licitacaoId, meuId, versao, isAdmin = false }: { licitacaoId: string; meuId: string | null; versao: number; isAdmin?: boolean }) {
   const [dados, setDados] = useState<Dados | null>(null)
   const [recarga, setRecarga] = useState(0)
   const [texto, setTexto] = useState('')
@@ -95,7 +93,7 @@ export function HistoricoLicitacao({ licitacaoId, meuId, versao }: { licitacaoId
   return <section aria-labelledby="historico-titulo" className="rounded-xl border border-zinc-800 bg-zinc-900">
     <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-zinc-800 px-5 py-3">
       <h2 id="historico-titulo" className="text-sm font-semibold text-zinc-100">Histórico e notas</h2>
-      <p className="text-xs text-zinc-500">{dados ? `${itens.length - totalNotas} movimentações · ${totalNotas} notas e decisões` : 'Carregando…'}</p>
+      <p className="text-xs text-zinc-500">{dados ? `${itens.length - totalNotas} ${itens.length - totalNotas === 1 ? 'movimentação' : 'movimentações'} · ${totalNotas} ${totalNotas === 1 ? 'nota ou decisão' : 'notas e decisões'}` : 'Carregando…'}</p>
     </header>
 
     <div className="space-y-4 p-5">

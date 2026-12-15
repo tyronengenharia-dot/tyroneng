@@ -60,6 +60,20 @@ function quando(ts: string | null) {
   return new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
+type Avisos = { pendentes: { tipo: string; criado_em: string }[]; ultimoEnvio: string | null; desligados: Set<string> }
+const ROTULO_AVISO: Record<string, string> = { decisao: 'decisão', diario: 'diário', medicao: 'medição aprovada', pagamento: 'pagamento' }
+
+type UsoFotos = { bytes: number; arquivos: number; total_bucket: number; total_projeto: number; soltas: string[]; soltas_bytes: number }
+
+/** 1536 → "1,5 KB" (base 1024, como o painel do Supabase) */
+function tamanho(b: number) {
+  const v = Math.max(0, Number(b) || 0)
+  if (v < 1024) return `${v} B`
+  const [u, d] = v < 1024 ** 2 ? ['KB', 1024] : v < 1024 ** 3 ? ['MB', 1024 ** 2] : ['GB', 1024 ** 3]
+  const x = v / (d as number)
+  return `${x.toLocaleString('pt-BR', { maximumFractionDigits: x < 10 ? 1 : 0 })} ${u}`
+}
+
 function Bloco({ titulo, sub, acao, children }: { titulo: string; sub?: string; acao?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5">
@@ -101,19 +115,26 @@ export function ObraAbertaTab({ obra_id }: Props) {
   const [diarios, setDiarios] = useState<DiarioLinha[]>([])
   const [docs, setDocs] = useState<DocLinha[]>([])
   const [aditivos, setAditivos] = useState<Aditivo[]>([])
+  const [usoFotos, setUsoFotos] = useState<UsoFotos | 'sem-migracao' | null>(null)
+  const [avisos, setAvisos] = useState<Avisos | 'sem-migracao' | null>(null)
+  const [avisando, setAvisando] = useState(false)
+  const [limpando, setLimpando] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [modalAcesso, setModalAcesso] = useState(false)
   const [modalDecisao, setModalDecisao] = useState(false)
   const [enviando, setEnviando] = useState<string | null>(null)
 
   const carregar = useCallback(async () => {
-    const [c, a, d, di, dc, ad] = await Promise.all([
+    const [c, a, d, di, dc, ad, fu, av, ae] = await Promise.all([
       supabase.from('obra_painel').select('ativo, capa_url, capa_posicao, apresentacao').eq('obra_id', obra_id).maybeSingle(),
       supabase.from('obra_acessos').select('id, email, nome, papel, pode_aprovar, ativo, convite_enviado_em, ultimo_acesso_em').eq('obra_id', obra_id).order('criado_em'),
       supabase.from('obra_decisoes').select('id, titulo, descricao, valor, prazo_dias, responder_ate, status, aditivo_planilha_id, criada_em, decidida_em, decidida_por_nome, comentario_cliente').eq('obra_id', obra_id).order('criada_em', { ascending: false }),
       supabase.from('diarios_obra').select('id, data, numero, visivel_cliente, fotos').eq('obra_id', obra_id).order('data', { ascending: false }),
       supabase.from('documentos_obras').select('id, nome, tipo, visivel_cliente, url').eq('obra_id', obra_id).order('created_at', { ascending: false }),
       supabase.from('planilhas').select('id, aditivo_numero, status').eq('obra_id', obra_id).eq('tipo', 'aditivo').order('aditivo_numero'),
+      supabase.rpc('obra_fotos_uso', { p_obra_id: obra_id }),
+      supabase.from('obra_avisos').select('tipo, criado_em, enviado_em').eq('obra_id', obra_id).order('criado_em', { ascending: false }).limit(300),
+      supabase.from('obra_acessos').select('id, avisos_email').eq('obra_id', obra_id),
     ])
     // Só conta como "migration faltando" o que as migrations do painel criam:
     // as 3 tabelas (0048) e a coluna visivel_cliente (0048 no diário, 0051 nos
@@ -135,6 +156,18 @@ export function ObraAbertaTab({ obra_id }: Props) {
     setDiarios((di.data as DiarioLinha[]) ?? [])
     setDocs((dc.data as DocLinha[]) ?? [])
     setAditivos((ad.data as Aditivo[]) ?? [])
+    // Espaço das fotos (0054). Sem a função: aviso só neste bloco.
+    setUsoFotos(fu.error ? (fu.error.code === 'PGRST202' || fu.error.code === '42883' ? 'sem-migracao' : null) : (fu.data as UsoFotos))
+    // Avisos por e-mail (0055). Sem a tabela: aviso só neste bloco.
+    if (av.error || ae.error) setAvisos(av.error?.code === 'PGRST205' || av.error?.code === '42P01' || ae.error?.code === '42703' ? 'sem-migracao' : null)
+    else {
+      const linhas = (av.data ?? []) as { tipo: string; criado_em: string; enviado_em: string | null }[]
+      setAvisos({
+        pendentes: linhas.filter(x => !x.enviado_em),
+        ultimoEnvio: linhas.map(x => x.enviado_em).filter((x): x is string => !!x).sort().at(-1) ?? null,
+        desligados: new Set(((ae.data ?? []) as { id: string; avisos_email: boolean }[]).filter(x => !x.avisos_email).map(x => x.id)),
+      })
+    }
     setCarregando(false)
   }, [obra_id])
 
@@ -208,6 +241,34 @@ export function ObraAbertaTab({ obra_id }: Props) {
     const { error } = await supabase.from('obra_decisoes').update({ status: 'cancelada' }).eq('id', d.id)
     if (error) return toast.error(error.message)
     setDecisoes(l => l.map(x => (x.id === d.id ? { ...x, status: 'cancelada' } : x)))
+  }
+
+  async function enviarAvisos() {
+    setAvisando(true)
+    const resp = await fetch('/api/painel/avisos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ obra_id }),
+    }).catch(() => null)
+    setAvisando(false)
+    const r = (await resp?.json().catch(() => null)) as { erro?: string; enviados?: number; falhas?: number; sem_destinatario?: number } | null
+    if (!resp?.ok || !r) return toast.error(r?.erro ?? 'Não foi possível enviar os avisos')
+    if (r.enviados) toast.success(`${r.enviados} e-mail(s) enviado(s)`)
+    else if (r.sem_destinatario) toast('Nada enviado: ninguém com avisos ligados que já tenha sido convidado ou entrado')
+    else if (r.falhas) toast.error('O serviço de e-mail recusou. Confira o remetente verificado no Resend.')
+    else toast('Nada pendente para enviar')
+    carregar()
+  }
+
+  async function limparSoltas() {
+    if (!usoFotos || usoFotos === 'sem-migracao' || !usoFotos.soltas.length) return
+    if (!confirm(`Apagar ${usoFotos.soltas.length} arquivo(s) de foto que nenhum diário usa (${tamanho(usoFotos.soltas_bytes)})? Não dá para desfazer.`)) return
+    setLimpando(true)
+    const { error } = await supabase.storage.from('obra-fotos').remove(usoFotos.soltas)
+    setLimpando(false)
+    if (error) return toast.error('Não foi possível apagar')
+    toast.success('Espaço liberado')
+    carregar()
   }
 
   async function alternarDiario(id: string, v: boolean) {
@@ -381,6 +442,65 @@ export function ObraAbertaTab({ obra_id }: Props) {
           )}
         </Bloco>
       </div>
+
+      <Bloco
+        titulo="Avisos por e-mail"
+        sub="Decisão nova sai na hora seguinte; diário, medição aprovada e pagamento vão num resumo às 19h. Recebe quem já foi convidado ou entrou e não desligou os avisos."
+        acao={
+          avisos && avisos !== 'sem-migracao' && avisos.pendentes.length > 0 ? (
+            <Btn onClick={enviarAvisos} disabled={avisando}>{avisando ? 'Enviando…' : 'Enviar agora'}</Btn>
+          ) : undefined
+        }
+      >
+        {avisos === 'sem-migracao' ? (
+          <p className="text-sm text-amber-200/80">
+            Para avisar o cliente por e-mail, aplique <code className="rounded bg-black/30 px-1.5 py-0.5">supabase/migrations/0055_obra_avisos.sql</code> no SQL Editor.
+          </p>
+        ) : avisos ? (
+          <div className="space-y-2 text-sm text-white/60">
+            <p>
+              {avisos.pendentes.length
+                ? <>Na fila: <strong className="font-semibold text-white">{avisos.pendentes.length}</strong> ({Object.entries(avisos.pendentes.reduce<Record<string, number>>((m, x) => ({ ...m, [x.tipo]: (m[x.tipo] ?? 0) + 1 }), {})).map(([t, n]) => `${n} ${ROTULO_AVISO[t] ?? t}`).join(', ')})</>
+                : 'Nada na fila.'}
+              <span className="text-white/35"> · Último envio: {avisos.ultimoEnvio ? quando(avisos.ultimoEnvio) : 'nenhum'}</span>
+            </p>
+            <p className="text-white/45">
+              Recebem:{' '}
+              {acessos.filter(a => a.ativo && !avisos.desligados.has(a.id) && (a.convite_enviado_em || a.ultimo_acesso_em)).map(a => a.nome).join(', ') || 'ninguém ainda (convide alguém em Quem acompanha)'}
+              {acessos.some(a => avisos.desligados.has(a.id)) && (
+                <span className="text-white/30"> · Desligaram: {acessos.filter(a => avisos.desligados.has(a.id)).map(a => a.nome).join(', ')}</span>
+              )}
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-white/35">Não foi possível ler os avisos agora.</p>
+        )}
+      </Bloco>
+
+      <Bloco titulo="Fotos guardadas" sub="Fotos enviadas pelo diário, no armazenamento privado. Só existem as que a equipe enviou.">
+        {usoFotos === 'sem-migracao' ? (
+          <p className="text-sm text-amber-200/80">
+            Para enviar fotos pelo diário, aplique <code className="rounded bg-black/30 px-1.5 py-0.5">supabase/migrations/0054_obra_fotos.sql</code> no SQL Editor.
+          </p>
+        ) : usoFotos ? (
+          <div className="flex flex-wrap items-center justify-between gap-4 text-sm">
+            <div className="flex flex-wrap gap-x-8 gap-y-2 text-white/60">
+              <span>Esta obra: <strong className="font-semibold text-white">{tamanho(usoFotos.bytes)}</strong> <span className="text-white/35">· {Math.ceil(usoFotos.arquivos / 2)} foto(s)</span></span>
+              <span>Fotos de todas as obras: {tamanho(usoFotos.total_bucket)}</span>
+              <span>Projeto inteiro: {tamanho(usoFotos.total_projeto)} <span className="text-white/35">(plano gratuito do Supabase: 1 GB; Pro: 100 GB)</span></span>
+            </div>
+            {usoFotos.soltas.length > 0 ? (
+              <Btn onClick={limparSoltas} disabled={limpando}>
+                {limpando ? 'Apagando…' : `Liberar ${tamanho(usoFotos.soltas_bytes)} · ${usoFotos.soltas.length} arquivo(s) sem diário`}
+              </Btn>
+            ) : (
+              <span className="text-xs text-white/35">Nada para limpar</span>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-white/35">Não foi possível ler o espaço agora.</p>
+        )}
+      </Bloco>
 
       <p className="px-1 text-xs leading-relaxed text-white/30">
         O cliente nunca vê custo planejado, custo real, BDI, margem, preços de fornecedor, lista de compras, contas, empréstimos ou riscos. Ele vê: cronograma
