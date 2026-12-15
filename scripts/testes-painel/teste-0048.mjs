@@ -1,12 +1,12 @@
-// Teste das migrations 0048, 0051, 0054, 0055, 0056 e 0057 (Obra Aberta: painel do cliente) num Postgres embutido,
+// Teste das migrations 0048, 0051, 0054, 0055, 0056, 0057 e 0060 (Obra Aberta: painel do cliente) num Postgres embutido,
 // com esquema simulado das tabelas da obra. Não toca no banco real.
 // Rodar na raiz do projeto:
 //   npm i --no-save @electric-sql/pglite@0.3
-//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql supabase/migrations/0051_obra_aberta_documentos.sql supabase/migrations/0051_obra_aberta_documentos.down.sql supabase/migrations/0054_obra_fotos.sql supabase/migrations/0054_obra_fotos.down.sql supabase/migrations/0055_obra_avisos.sql supabase/migrations/0055_obra_avisos.down.sql supabase/migrations/0056_obra_entrega.sql supabase/migrations/0056_obra_entrega.down.sql supabase/migrations/0057_obra_pessoas.sql supabase/migrations/0057_obra_pessoas.down.sql
+//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql supabase/migrations/0051_obra_aberta_documentos.sql supabase/migrations/0051_obra_aberta_documentos.down.sql supabase/migrations/0054_obra_fotos.sql supabase/migrations/0054_obra_fotos.down.sql supabase/migrations/0055_obra_avisos.sql supabase/migrations/0055_obra_avisos.down.sql supabase/migrations/0056_obra_entrega.sql supabase/migrations/0056_obra_entrega.down.sql supabase/migrations/0057_obra_pessoas.sql supabase/migrations/0057_obra_pessoas.down.sql supabase/migrations/0060_obra_push.sql supabase/migrations/0060_obra_push.down.sql
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 
-const [, , up, down, up51, down51, up54, down54, up55, down55, up56, down56, up57, down57] = process.argv
+const [, , up, down, up51, down51, up54, down54, up55, down55, up56, down56, up57, down57, up60, down60] = process.argv
 const db = new PGlite()
 let falhas = 0
 const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FALHA'} ${msg}`); if (!cond) falhas++ }
@@ -124,6 +124,8 @@ const sqlUp56 = readFileSync(up56, 'utf8')
 const sqlDown56 = readFileSync(down56, 'utf8')
 const sqlUp57 = readFileSync(up57, 'utf8')
 const sqlDown57 = readFileSync(down57, 'utf8')
+const sqlUp60 = readFileSync(up60, 'utf8')
+const sqlDown60 = readFileSync(down60, 'utf8')
 await db.exec(sqlUp)
 ok(true, 'migration 0048 aplicada')
 await db.exec(sqlUp)
@@ -145,6 +147,9 @@ ok(true, 'migration 0056 aplicada duas vezes (idempotente)')
 await db.exec(sqlUp57)
 await db.exec(sqlUp57)
 ok(true, 'migration 0057 aplicada duas vezes (idempotente)')
+await db.exec(sqlUp60)
+await db.exec(sqlUp60)
+ok(true, 'migration 0060 aplicada duas vezes (idempotente)')
 ok((await q(`select table_name from information_schema.columns where table_schema='public' and column_name='visivel_cliente' and table_name like 'documentos%'`)).map(r => r.table_name).join() === 'documentos_obras', '0051: visibilidade só em documentos_obras')
 
 // 1.5.02b
@@ -423,6 +428,97 @@ ok(p2.decisoes.length === 1 && p2.decisoes[0].aditivo_numero === 2, 'cancelada s
   await q(`delete from bastidores.painel_convites`)
 }
 
+// Avisos no celular (0060)
+{
+  const servico = { role: 'service_role' }
+  const filho = { ...cliente, sub: '66666666-6666-6666-6666-666666666666', email: 'filho@x.com' }
+  const P = 'B' + 'A'.repeat(86) // 65 bytes em base64url
+  const A = 'k'.repeat(22) // 16 bytes
+  const ep = n => `https://fcm.googleapis.com/fcm/send/aparelho-${n}`
+  const insc = (quem, endpoint, p = P, a = A) => como(quem.role === 'anon' ? 'anon' : 'authenticated', quem, () => erro(db.query(`select painel_push_inscrever($1, $2, $3, 'Android')`, [endpoint, p, a])))
+  const val = async (quem, sql, params) => (await como(quem.role === 'service_role' ? 'service_role' : 'authenticated', quem, () => q(sql, params)))[0].r
+  const pend = () => val(servico, `select painel_push_pendentes() r`)
+
+  ok((await insc(intruso, ep(1))) === '42501', 'push: quem não acompanha obra não inscreve aparelho')
+  ok((await insc({ role: 'anon' }, ep(1))) === '42501', 'push: anon barrado')
+  ok((await insc(cliente, 'https://evil.example.com/push/1')) === '22023', 'push: endpoint fora dos serviços de push recusado')
+  ok((await insc(cliente, 'http://fcm.googleapis.com/fcm/send/x')) === '22023', 'push: endpoint sem https recusado')
+  ok((await insc(cliente, ep(1), 'curta')) === '22023', 'push: chave inválida recusada')
+  ok((await insc(cliente, ep(1))) === null, 'push: cliente inscreve aparelho (Google)')
+  ok((await insc(cliente, 'https://web.push.apple.com/QGx1')) === null && (await insc(cliente, 'https://updates.push.services.mozilla.com/wpush/v2/x')) === null
+    && (await insc(cliente, 'https://wns2-bn3p.notify.windows.com/w/?token=x')) === null, 'push: Apple, Mozilla e Microsoft aceitos')
+  const r1 = (await q(`select email, user_id from painel_push where endpoint=$1`, [ep(1)]))[0]
+  ok(r1.email === 'cliente@x.com' && r1.user_id === CLI, 'push: linha guarda e-mail e usuário de quem inscreveu')
+  ok((await insc(cliente, ep(1))) === null && (await q(`select count(*)::int n from painel_push where endpoint=$1`, [ep(1)]))[0].n === 1, 'push: inscrever de novo não duplica')
+  ok((await val(cliente, `select painel_push_ativo($1) r`, [ep(1)])) === true && (await val(intruso, `select painel_push_ativo($1) r`, [ep(1)])) === false, 'push: "ativo" só para o dono do aparelho')
+  ok((await como('authenticated', cliente, () => q(`select * from painel_push`))).length === 0, 'push: cliente não lê a tabela (RLS)')
+  ok((await como('authenticated', cliente, () => erro(db.query(`update painel_push set email='x@x.com'`)))) === null && (await q(`select count(*)::int n from painel_push where email='x@x.com'`))[0].n === 0, 'push: cliente não altera a tabela direto')
+
+  // Limite de 10 aparelhos por e-mail: sai o mais antigo
+  for (let i = 2; i <= 7; i++) await insc(cliente, ep(i))
+  await q(`update painel_push set criado_em = now() - (row_number_ * interval '1 minute') from (select id i, row_number() over (order by endpoint) row_number_ from painel_push) x where x.i = painel_push.id`)
+  const maisAntigo = (await q(`select endpoint from painel_push where email='cliente@x.com' order by criado_em limit 1`))[0].endpoint
+  await insc(cliente, ep(8))
+  const n10 = await q(`select endpoint from painel_push where email='cliente@x.com'`)
+  ok(n10.length === 10 && !n10.some(r => r.endpoint === maisAntigo), 'push: até 10 aparelhos; o mais antigo sai')
+
+  // Aparelho que troca de dono
+  await q(`insert into obra_acessos (obra_id, email, nome, papel, pode_aprovar, convite_enviado_em) values ('${OBRA}', 'filho@x.com', 'Filho', 'familia', false, now())`)
+  ok((await insc(filho, ep(8))) === null && (await q(`select email from painel_push where endpoint=$1`, [ep(8)]))[0].email === 'filho@x.com', 'push: mesmo aparelho inscrito por outra pessoa passa para ela')
+  ok((await insc(filho, ep(9))) === null, 'push: segundo aparelho do filho')
+
+  // Teste e cancelamento
+  const t1 = await val(cliente, `select painel_push_teste($1) r`, [ep(1)])
+  ok(t1.endpoint === ep(1) && t1.p256dh === P && t1.auth === A, 'push teste: devolve as chaves do próprio aparelho')
+  ok((await como('authenticated', cliente, () => erro(db.query(`select painel_push_teste($1)`, [ep(1)])))) === '22023', 'push teste: no máximo um a cada 30 s')
+  ok((await como('authenticated', intruso, () => erro(db.query(`select painel_push_teste($1)`, [ep(2)])))) === '22023', 'push teste: aparelho de outra pessoa não')
+  ok((await val(intruso, `select painel_push_cancelar($1) r`, [ep(2)])) === 0 && (await val(cliente, `select painel_push_cancelar($1) r`, [ep(2)])) === 1, 'push: só o dono desliga o aparelho')
+
+  // Fila: o push é independente do e-mail
+  ok((await pend()).length === 1, 'push: avisos criados depois da 0060 entram na fila do push')
+  await db.exec(sqlUp60) // como aplicar a 0060 com a fila do e-mail já cheia
+  ok((await pend()).length === 0, 'push: aplicar a 0060 não dispara o passado')
+  await como('authenticated', staff, async () => {
+    await db.query(`insert into obra_decisoes (obra_id, titulo) values ('${OBRA}', 'Cor da fachada')`)
+    await db.query(`insert into diarios_obra (obra_id,data,numero,fotos) values ('${OBRA}','2026-12-16',30,'[{"url":"a"},{"url":"b"}]')`)
+    await db.query(`insert into diarios_obra (obra_id,data,numero,fotos) values ('${OBRA}','2026-12-10',31,'[{"url":"c"}]')`)
+  })
+  await q(`update obra_avisos set criado_em = now() - interval '4 days' where ref_id = (select id from diarios_obra where numero=31)`)
+  ok((await como('authenticated', cliente, () => erro(db.query(`select painel_push_pendentes()`)))) === '42501', 'push: cliente não lê a fila')
+  const f1 = await pend()
+  ok(f1.length === 1 && f1[0].obra_nome === 'Casa Joá' && f1[0].decisoes.join() === 'Cor da fachada' && f1[0].diarios === 1 && f1[0].fotos === 2 && f1[0].avisos.length === 3,
+    'push: decisão e diário novos; aviso de mais de 3 dias sai do texto mas é marcado')
+  const emails = f1[0].aparelhos.map(a => a.endpoint)
+  ok(f1[0].aparelhos.length === 10 && emails.includes(ep(8)) && !emails.includes(ep(2)), 'push: aparelhos de quem acompanha a obra')
+  await q(`update obra_acessos set ativo=false where email='filho@x.com'`)
+  ok((await pend())[0].aparelhos.length === 8, 'push: quem perdeu o acesso não recebe')
+  ok((await como('authenticated', filho, () => erro(db.query(`select painel_push_inscrever($1, $2, $3)`, [ep(10), P, A])))) === '42501', 'push: sem acesso ativo não inscreve')
+  const fachada = (await q(`select id from obra_decisoes where titulo='Cor da fachada'`))[0].id
+  await como('authenticated', cliente, () => q(`select painel_decidir('${fachada}', true, null)`))
+  ok((await pend())[0].decisoes.length === 0, 'push: decisão já respondida sai do texto')
+  ok((await val(servico, `select painel_push_marcar($1::uuid[]) r`, [f1[0].avisos])) === 3 && (await pend()).length === 0, 'push: marcar esvazia a fila do push')
+  ok((await q(`select count(*)::int n from obra_avisos where enviado_em is null`))[0].n === 3, 'push: a fila do e-mail continua pendente')
+  ok((await como('authenticated', cliente, () => erro(db.query(`select painel_push_marcar('{}'::uuid[])`)))) === '42501', 'push: cliente não marca a fila')
+
+  // Resultado do envio
+  const [ok1, falha1, sumiu] = [ep(1), ep(3), ep(4)]
+  const idEp = async e => (await q(`select id from painel_push where endpoint=$1`, [e]))[0]?.id
+  const ids = [await idEp(ok1), await idEp(falha1), await idEp(sumiu)]
+  await val(servico, `select painel_push_resultado($1::uuid[], $2::uuid[], $3::uuid[]) r`, [[ids[0]], [ids[1]], [ids[2]]])
+  const r2 = (await q(`select ultimo_envio_em is not null enviado, falhas from painel_push where id=$1`, [ids[0]]))[0]
+  ok(r2.enviado && r2.falhas === 0 && (await idEp(sumiu)) === undefined && (await q(`select falhas from painel_push where id=$1`, [ids[1]]))[0].falhas === 1, 'push: entregue registra, aparelho inexistente sai, falha conta')
+  for (let i = 0; i < 4; i++) await val(servico, `select painel_push_resultado('{}'::uuid[], $1::uuid[], '{}'::uuid[]) r`, [[ids[1]]])
+  ok((await idEp(falha1)) === undefined, 'push: 5 falhas seguidas apagam o aparelho')
+  ok((await como('authenticated', cliente, () => erro(db.query(`select painel_push_resultado('{}', '{}', '{}')`)))) === '42501', 'push: cliente não registra resultado')
+
+  // Reaplicar a migration marca o que estiver pendente (não dispara o passado)
+  await como('authenticated', staff, () => db.query(`insert into obra_decisoes (obra_id, titulo) values ('${OBRA}', 'Cor do portão')`))
+  ok((await pend()).length === 1, 'push: decisão nova entra na fila')
+  await db.exec(sqlUp60)
+  ok((await pend()).length === 0 && (await q(`select count(*)::int n from painel_push`))[0].n > 0, 'push: reaplicar a 0060 não reenvia nem apaga aparelhos')
+  await q(`update obra_avisos set enviado_em = now() where enviado_em is null`)
+}
+
 // Painel desligado
 await como('authenticated', staff, () => db.query(`update obra_painel set ativo=false where obra_id='${OBRA}'`))
 ok((await como('authenticated', cliente, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === '42501', 'painel desligado: cliente não abre')
@@ -433,8 +529,11 @@ await como('authenticated', staff, () => db.query(`insert into diarios_obra (obr
 ok((await q(`select count(*)::int n from obra_avisos where enviado_em is null`))[0].n === 0, 'painel desligado: nada entra na fila de avisos')
 
 ok((await como('authenticated', cliente, () => erro(db.query(`select painel_entrega('${OBRA}')`)))) === '42501', 'painel desligado: cliente não abre a entrega')
+ok((await como('authenticated', cliente, () => erro(db.query(`select painel_push_inscrever('https://fcm.googleapis.com/fcm/send/z', $1, $2)`, ['B' + 'A'.repeat(86), 'k'.repeat(22)])))) === '42501', 'painel desligado: cliente não inscreve aparelho')
 
 // Reverter e reaplicar
+await db.exec(sqlDown60)
+ok((await q(`select to_regclass('public.painel_push') r`))[0].r === null && (await q(`select count(*)::int n from information_schema.columns where table_name='obra_avisos' and column_name='push_enviado_em'`))[0].n === 0, 'down 0060: aparelhos e coluna removidos')
 await db.exec(sqlDown57)
 ok((await q(`select count(*)::int n from information_schema.columns where table_name='obra_acessos' and column_name in ('convidado_por','removido_em','removido_por')`))[0].n === 0, 'down 0057: colunas removidas')
 await db.exec(sqlDown56)
@@ -454,6 +553,8 @@ await db.exec(sqlUp54)
 await db.exec(sqlUp55)
 await db.exec(sqlUp56)
 await db.exec(sqlUp57)
+await db.exec(sqlUp60)
+ok((await como('service_role', { role: 'service_role' }, () => erro(db.query(`select painel_push_pendentes()`)))) === null, 'up 0060 de novo depois do down: painel_push_pendentes funciona')
 ok((await como('authenticated', staff, () => erro(db.query(`select painel_pessoas('${OBRA}')`)))) === null, 'up 0057 de novo depois do down: painel_pessoas funciona')
 ok((await como('authenticated', staff, () => erro(db.query(`select painel_entrega('${OBRA}')`)))) === null, 'up 0056 de novo depois do down: painel_entrega funciona')
 ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === null, 'up 0048 + 0051 + 0054 + 0055 de novo depois do down: painel_obra funciona')

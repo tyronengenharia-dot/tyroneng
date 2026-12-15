@@ -12,6 +12,8 @@ export interface TarefaLinha {
   concluida_por: string | null
   criada_por: string
   criada_em: string
+  /** 2.072 · Prazo interno padrão (0059); ausente antes dela. */
+  marco?: Marco | null
 }
 export interface MembroEquipe { usuario: string; nome: string; papel: string }
 
@@ -67,6 +69,8 @@ export function mensagemErroTarefas(erro: { code?: string; message?: string } | 
   if (erro.code === '42P01' || erro.code === 'PGRST205' || erro.code === 'PGRST202' || erro.code === '42883')
     return 'Falta aplicar a migração 0054 no banco para guardar tarefas.'
   if (erro.code === '23514' && /responsável/i.test(erro.message ?? '')) return 'O responsável precisa ser alguém da equipe.'
+  if (erro.code === '23505' && /marco/.test(erro.message ?? '')) return 'Esse prazo interno já existe nesta licitação.'
+  if (erro.code === 'PGRST204' && /marco/.test(erro.message ?? '')) return 'Falta aplicar a migração 0059 no banco para criar prazos internos.'
   if (erro.code === '23514') return 'A tarefa precisa ter de 1 a 300 caracteres.'
   if (erro.code === '42501') return 'Sem permissão: apagar, só quem criou a tarefa ou um admin.'
   return 'Não foi possível salvar. Tente de novo.'
@@ -108,4 +112,41 @@ export function painelTarefas(abertas: TarefaAberta[], hoje: string, meuId: stri
     lista: comPrazo.slice(0, limite),
     restantes: Math.max(0, comPrazo.length - limite),
   }
+}
+
+// 2.072 · Prazos internos: tarefas com marca (0059), sugeridas a partir das datas da licitação, em dias úteis
+// (sábado e domingo; feriados não entram, por isso a tela pede para conferir).
+export type Marco = 'esclarecimento' | 'decisao' | 'documentacao' | 'orcamento' | 'revisao'
+export const MARCOS: { id: Marco; titulo: string; base: 'abertura' | 'entrega'; diasUteis: number; explica: string }[] = [
+  { id: 'esclarecimento', titulo: 'Pedir esclarecimento ou impugnar o edital', base: 'abertura', diasUteis: 3,
+    explica: 'Até 3 dias úteis antes da abertura (Lei 14.133, art. 164). Confira o prazo do edital.' },
+  { id: 'decisao', titulo: 'Decidir se participa', base: 'entrega', diasUteis: 7, explica: '7 dias úteis antes da entrega da proposta.' },
+  { id: 'documentacao', titulo: 'Documentação de habilitação pronta', base: 'entrega', diasUteis: 3, explica: '3 dias úteis antes da entrega.' },
+  { id: 'orcamento', titulo: 'Orçamento pronto', base: 'entrega', diasUteis: 3, explica: '3 dias úteis antes da entrega.' },
+  { id: 'revisao', titulo: 'Proposta revisada e aprovada', base: 'entrega', diasUteis: 1, explica: '1 dia útil antes da entrega.' },
+]
+
+/** Volta `n` dias úteis a partir de uma data (AAAA-MM-DD), pulando sábado e domingo. */
+export function voltarDiasUteis(dia: string, n: number): string {
+  const d = new Date(`${dia.slice(0, 10)}T12:00:00Z`)
+  for (let faltam = n; faltam > 0;) {
+    d.setUTCDate(d.getUTCDate() - 1)
+    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) faltam--
+  }
+  return d.toISOString().slice(0, 10)
+}
+
+export interface PrazoSugerido { marco: Marco; titulo: string; venceEm: string | null; ajustadoParaHoje: boolean; explica: string }
+/** Datas sugeridas: esclarecimento pela abertura (sessão; sem ela, a entrega), os demais pela entrega (sem ela,
+ *  a sessão). Data já passada vira hoje, avisando; sem data base, fica sem prazo. Marcos já criados não voltam. */
+export function sugerirPrazos(l: { data_entrega: string | null; data_disputa: string | null }, hoje: string, existentes: (Marco | null | undefined)[] = []): PrazoSugerido[] {
+  const dia = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null)
+  const entrega = dia(l.data_entrega) ?? dia(l.data_disputa)
+  const abertura = dia(l.data_disputa) ?? dia(l.data_entrega)
+  return MARCOS.filter(m => !existentes.includes(m.id)).map(m => {
+    const base = m.base === 'abertura' ? abertura : entrega
+    const calculado = base ? voltarDiasUteis(base, m.diasUteis) : null
+    const ajustadoParaHoje = !!calculado && calculado < hoje
+    return { marco: m.id, titulo: m.titulo, venceEm: ajustadoParaHoje ? hoje : calculado, ajustadoParaHoje, explica: m.explica }
+  })
 }
