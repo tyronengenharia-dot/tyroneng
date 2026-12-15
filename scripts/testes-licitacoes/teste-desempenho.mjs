@@ -93,4 +93,19 @@ for (const p of ['src/app/admin/licitacao/page.tsx', 'src/app/admin/licitacao/mo
 }
 console.log('Painel, Calendário e Armazenamento usam usuarioDoServidor')
 
+// Idas e voltas em sequência: cada uma soma a distância até o Supabase (0,15 a 0,2 s medidos daqui) ao tempo da tela.
+// Painel: as favoritas abertas vêm do filtro comum (favoritos: true, só as de quem consulta; teste-0035) no mesmo
+// Promise.all. Oportunidades: a comprovação do local vem junto com o município de execução.
+const painel = readFileSync(`${repo}/src/app/admin/licitacao/page.tsx`, 'utf8')
+const blocoPainel = painel.slice(painel.indexOf('await Promise.all(['), painel.indexOf('\n  ])', painel.indexOf('await Promise.all([')))
+assert.match(blocoPainel, /abertas\(\{ favoritos: true \}\)\.order\('encerramento_em'\)\.order\('chave'\)\.limit\(6\)/)
+assert.doesNotMatch(painel, /await abertas\(/, 'nenhuma leitura filtrada depois do Promise.all')
+assert.equal((painel.match(/await Promise\.all\(/g) ?? []).length, 1, 'o Painel lê tudo numa rodada só')
+const oport = readFileSync(`${repo}/src/app/admin/licitacao/monitoramento/page.tsx`, 'utf8')
+assert.doesNotMatch(oport, /await db\.from\('licitacao_evidencias_execucao'\)/, 'comprovação do local sem rodada própria')
+const rodada2 = oport.slice(oport.indexOf('const [favoritos, consulta, vinculos, evidenciasLidas]'), oport.indexOf('const minhas = new Map'))
+assert.match(rodada2, /licitacao_consulta/); assert.match(rodada2, /licitacao_evidencias_execucao/)
+assert.match(oport, /filter\(e => execucao\.get\(e\.chave\)\?\.length\)/, 'só as que têm município de execução, como antes')
+console.log('Painel numa rodada só; Oportunidades sem a rodada da comprovação do local')
+
 console.log('OK — todos os testes passaram')

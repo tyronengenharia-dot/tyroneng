@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { CASES } from '@/content/cases'
 import { EMPRESA } from '@/content/empresa'
+import { OFERTA, ofertaAberta } from '@/content/oferta'
 import { SERVICOS } from '@/content/servicos'
 
 // Só páginas públicas do site (brief 6.1). Sem `lastModified`: não temos a
@@ -19,6 +20,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { caminho: '/sobre', prioridade: 0.6 },
     { caminho: '/contato', prioridade: 0.7 },
     { caminho: '/privacidade', prioridade: 0.2 },
+    // 7.04: só com oferta aberta e se o advogado liberou a indexação
+    ...(ofertaAberta(OFERTA, new Date()) && OFERTA.indexar ? [{ caminho: '/investimento', prioridade: 0.3 }] : []),
   ]
   return paginas.map(p => ({ url: url(p.caminho), priority: p.prioridade }))
 }

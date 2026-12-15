@@ -40,7 +40,21 @@ O dinheiro vem da margem das obras para clientes. Sem sócio, não há oferta de
 ## O que o site pode ter
 
 - **Já no ar** (código pronto, entra com o próximo deploy): `/construcao-para-investidores`. Vende o **serviço** de construção a quem investe em imóvel, sem cota, rentabilidade nem captação, e diz isso na própria página.
-- **`/investimento`:** continua em 404 até existir uma oferta numa plataforma autorizada. Nesse dia, a página só leva o que o advogado e a plataforma aprovarem: o link para a oferta e os avisos de risco.
+- **`/investimento` (7.04, pronto e trancado):** responde 404 até existir uma oferta numa plataforma autorizada.
+  - A página está pronta em `src/app/(site)/investimento/page.tsx` e abre sozinha quando `OFERTA`, em `src/content/oferta.ts`, for preenchida com todos os dados:
+    - empreendimento, local, emissora com CNPJ;
+    - plataforma, com o link da oferta e o link da autorização no gov.br/CVM;
+    - resumo, avisos copiados da plataforma;
+    - data de encerramento;
+    - advogado com OAB e data de aprovação.
+  - **Trava:**
+    - faltando qualquer dado, continua 404;
+    - no dia seguinte ao encerramento, volta a 404 sozinha;
+    - se o nome ou o resumo tiverem "rentabilidade", "retorno", "rendimento", "lucro", "garantido", "sem risco", "invista", "% ao mês/ano" ou qualquer percentual, continua 404.
+    - Testes: `scripts/testes-empreendimentos/teste-oferta.ts`.
+  - **O que a página mostra:** só o nome e o local do empreendimento, o resumo neutro, o botão para a oferta na plataforma, o link da autorização na CVM, os avisos da plataforma, um alerta contra golpe ("a Tyron não recebe aporte por WhatsApp nem transferência") e quem constrói.
+  - **O que fica de fora:** formulário, lista de interesse, números de retorno e menu. A página só aparece por link direto e no sitemap, se o advogado liberar a indexação (`indexar`).
+  - **Para ligar:** advogado aprova o texto → oferta publicada na plataforma → preencher `OFERTA` → deploy. Nunca antes da oferta existir na plataforma.
 
 ## Próximos passos
 

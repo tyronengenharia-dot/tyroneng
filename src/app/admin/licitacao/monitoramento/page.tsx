@@ -269,20 +269,21 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
   if (lista.error) console.error('Falha ao consultar as oportunidades', lista.error)
   const itens = (lista.data ?? []) as unknown as Oportunidade[]
   const chaves = itens.map(i => i.chave)
-  const [favoritos, consulta, vinculos] = chaves.length ? await Promise.all([
+  // A comprovação do local só aparece nos cards; 2.088: lida junto com o município (antes, uma leitura a mais depois dele).
+  const [favoritos, consulta, vinculos, evidenciasLidas] = chaves.length ? await Promise.all([
     db.from('licitacao_favoritos').select('chave').in('chave', chaves),
     db.from('licitacao_consulta').select('chave,municipios_execucao').in('chave', chaves),
     // 2.068; antes da 0044 a coluna não existe e nada aparece como vinculado.
     db.from('licitacoes').select('id,oportunidade_chave').in('oportunidade_chave', chaves),
-  ]) : [{ data: [] }, { data: [] }, { data: [] }]
+    vista.vista === 'cards' ? db.from('licitacao_evidencias_execucao')
+      .select('chave,fonte,identificador,codigo_ibge,municipio,documento,url_documento,trecho,pagina,item_documento,verificado_em')
+      .in('chave', chaves).order('municipio').order('fonte') : { data: [] },
+  ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }]
   const minhas = new Map(((vinculos.data ?? []) as { id: string; oportunidade_chave: string }[]).map(v => [v.oportunidade_chave, String(v.id)]))
   const execucao = new Map(((consulta.data ?? []) as { chave: string; municipios_execucao: string[] | null }[])
     .map(c => [c.chave, c.municipios_execucao ?? []]))
-  // A comprovação do local só aparece nos cards.
-  const comLocal = vista.vista === 'cards' ? chaves.filter(c => execucao.get(c)?.length) : []
-  const evidencias = comLocal.length ? await db.from('licitacao_evidencias_execucao')
-    .select('chave,fonte,identificador,codigo_ibge,municipio,documento,url_documento,trecho,pagina,item_documento,verificado_em')
-    .in('chave', comLocal).order('municipio').order('fonte') : { data: [] }
+  // Só das que têm município de execução confirmado, como antes.
+  const evidencias = { ...evidenciasLidas, data: ((evidenciasLidas.data ?? []) as { chave: string }[]).filter(e => execucao.get(e.chave)?.length) }
   const marcados = new Set(((favoritos.data ?? []) as { chave: string }[]).map(f => f.chave))
   const ultimos = new Map<string, Ultimo>()
   for (const e of (eventos.data ?? []) as EventoLicitacao[]) {

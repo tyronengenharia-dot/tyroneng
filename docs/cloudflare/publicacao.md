@@ -125,6 +125,24 @@ Depois de mudar variáveis, faça um novo deploy: `SITE_PUBLICO` e as
 - **No painel da Cloudflare (Rodrigo):** SSL/TLS → **Edge Certificates** → ligar **Always Use HTTPS**. Hoje `http://tyronengenharia.com` abre sem levar para `https`.
 - Rodar o script de novo depois do deploy e desse ajuste: deve dar 0 falha.
 
-**8. Desligar o sistema antigo**
-- Só depois de tudo conferido na Cloudflare.
-- Apagar o `vercel.json` e a pasta `.vercel/` do projeto.
+**8. Desligar a Vercel antiga (3.06)**
+
+Conferido em 15/12/2026:
+- Site, admin e painel no ar pela Cloudflare em `tyronengenharia.com`.
+- As coletas da Central gravaram sem erro em 14/12 e 15/12: PNCP às 10h UTC, Compras.gov.br e TCE-RJ às 11h UTC.
+- **Falta saber quem rodou as coletas:** a Vercel ainda tem as mesmas duas coletas no mesmo horário (`vercel.json`). Rodar duas vezes não duplica nada (uma execução por fonte e por dia), mas só depois de ver a Cloudflare rodando é seguro desligar a Vercel.
+
+Na ordem:
+1. **Cloudflare:** Workers & Pages → `tyron` → **Logs** (ou Observability). Filtrar por "Cron" ou "scheduled" em um dia depois das 11h UTC (8h de Brasília).
+   - Deve haver `Coleta /api/monitoramento-pncp concluída` às 10h UTC e `Coleta /api/coletas-complementares concluída` às 11h UTC, além do `/api/painel/avisos` de hora em hora.
+   - Se aparecer `CRON_SECRET ausente`, criar o segredo no Worker (passo 3) antes de seguir.
+2. **Teste rápido logado em `tyronengenharia.com`:** abrir uma obra, gerar a proposta em PDF e o cronograma em PDF, e abrir `/admin/leads`.
+3. **Vercel** (painel da conta da Tyron, não pelo Claude):
+   - Project → Settings → **Git** → *Disconnect*. Isso para os deploys automáticos.
+   - Settings → **Cron Jobs** → *Disable*. Ou apagar o projeto inteiro: Settings → *Delete Project*, o que também apaga as variáveis guardadas lá, inclusive a `SUPABASE_SERVICE_ROLE_KEY`.
+   - Se houver domínio `tyronengenharia.com` listado em Settings → Domains, remover. O DNS já aponta para a Cloudflare.
+4. **Supabase:** Authentication → URL Configuration → remover o endereço `*.vercel.app` de **Redirect URLs** e conferir que o **Site URL** é `https://tyronengenharia.com`.
+5. **Cloudflare DNS:** conferir que não sobrou registro apontando para `vercel` (`cname.vercel-dns.com` ou `76.76.21.21`).
+6. **No código (Claude, depois do OK dos passos 1 a 3):** apagar o `vercel.json` (os crons antigos) e a pasta `.vercel/`.
+
+Opcional: trocar o `CRON_SECRET` por um valor novo só na Cloudflare, para que a cópia antiga deixe de valer.

@@ -6,7 +6,7 @@ import { AvisoLeitura } from '@/components/licitacoes/AvisoLeitura'
 import { falhasDaTela } from '@/lib/licitacaoLeituras'
 import { AvisoColetas, COLUNAS_SITUACAO, type SituacaoColeta } from '@/components/licitacoes/SituacaoColetas'
 import { PainelAlteracoes, type EventoLicitacao } from '@/components/licitacoes/EventosLicitacao'
-import { TERMOS_ENGENHARIA, filtroParaBanco } from '@/lib/licitacaoFiltros'
+import { TERMOS_ENGENHARIA, filtroParaBanco, type FiltroLicitacoes } from '@/lib/licitacaoFiltros'
 import { FILTRO_INICIAL, linkOportunidades, paginaOportunidade } from '@/lib/licitacaoOportunidades'
 import {
   STATUS, diasEntre, hojeBrasilia, reais, reaisCurto, resumirLicitacoes, rotuloDia,
@@ -46,18 +46,21 @@ export default async function PainelCentral() {
   const inicioSemana = new Date(Date.parse(inicioHoje) - 6 * 86_400_000).toISOString()
   const daqui7 = new Date(momento.getTime() + 7 * 86_400_000).toISOString()
   // Mesma regra de filtro das outras telas (2.006): prazo aberto e objeto com os termos de engenharia.
-  const abertas = (termos: boolean) => db.rpc('licitacao_oportunidades_filtradas',
-    { p_filtro: filtroParaBanco({ abertas: true, ...(termos ? { termos: TERMOS_ENGENHARIA } : {}) }) }, { count: 'exact' })
+  const abertas = (filtro: FiltroLicitacoes) => db.rpc('licitacao_oportunidades_filtradas',
+    { p_filtro: filtroParaBanco({ abertas: true, ...filtro }) }, { count: 'exact' })
     .select(COLUNAS_OPORTUNIDADE)
+  const engenharia = { termos: TERMOS_ENGENHARIA }
 
-  const [licitacoes, checklist, novasHoje, novasSemana, vencendo, favoritos, eventos, situacao, tarefas, equipe, meuId, movimentacoes, custos] = await Promise.all([
+  const [licitacoes, checklist, novasHoje, novasSemana, vencendo, favoritos, favoritasLidas, eventos, situacao, tarefas, equipe, meuId, movimentacoes, custos] = await Promise.all([
     // Todas as colunas: o Painel funciona antes e depois da migração 0043 (valores do resultado).
     db.from('licitacoes').select('*'),
     db.from('licitacao_checklist').select('licitacao_id,status'),
-    abertas(true).gte('primeira_observacao', inicioHoje).limit(1),
-    abertas(true).gte('primeira_observacao', inicioSemana).order('primeira_observacao', { ascending: false }).limit(6),
-    abertas(true).lte('encerramento_em', daqui7).limit(1),
+    abertas(engenharia).gte('primeira_observacao', inicioHoje).limit(1),
+    abertas(engenharia).gte('primeira_observacao', inicioSemana).order('primeira_observacao', { ascending: false }).limit(6),
+    abertas(engenharia).lte('encerramento_em', daqui7).limit(1),
     db.from('licitacao_favoritos').select('chave'),
+    // 2.088 · Favoritas com prazo aberto pelo filtro comum, junto com o resto (antes, uma leitura a mais depois das favoritas).
+    abertas({ favoritos: true }).order('encerramento_em').order('chave').limit(6),
     // Alterações (suspensão, revogação, prorrogação…) só das favoritas.
     db.rpc('licitacao_eventos_recentes', { p_filtro: filtroParaBanco({ favoritos: true }), p_dias: 30, p_limite: 10 }),
     db.from('licitacao_coletas_situacao').select(COLUNAS_SITUACAO),
@@ -72,8 +75,7 @@ export default async function PainelCentral() {
     db.from('licitacao_custos').select('categoria,valor,data,devolvida_em').limit(20000),
   ])
   const chavesFavoritas = (favoritos.data ?? []).map(f => f.chave as string)
-  const favoritasLidas = chavesFavoritas.length ? await abertas(false).in('chave', chavesFavoritas).order('encerramento_em').limit(6) : null
-  const favoritasAbertas = (favoritasLidas?.data ?? []) as Oportunidade[]
+  const favoritasAbertas = (favoritasLidas.data ?? []) as Oportunidade[]
   // 2.087 · Partes que não carregaram (Minhas licitações tem aviso próprio abaixo).
   const falhas = falhasDaTela('o Painel', [
     ['as novas de hoje', novasHoje], ['as novas da semana', novasSemana], ['os prazos da semana', vencendo],

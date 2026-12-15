@@ -47,7 +47,7 @@ for (const { source, destination } of REDIRECIONAMENTOS_WIX) {
   ok(r.status === 308 && caminhoDe(destino(r)) === destination, `wix ${decodeURI(source)} → ${destination} (${r.status} ${caminhoDe(destino(r)) || '-'})`)
 }
 for (const p of ['/chacaramacacu', '/tyronbuffet', '/investimento']) {
-  ok((await pede(`${BASE}${p}`)).status === 404, `${p} 404 (decisão de 12/12)`)
+  ok((await pede(`${BASE}${p}`)).status === 404, `${p} 404 (decisão de 12/12; /investimento só abre com oferta autorizada, 7.04)`)
 }
 ok((await pede(`${BASE}/pagina-que-nao-existe-${Date.now()}`)).status === 404, 'página inexistente 404')
 

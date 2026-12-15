@@ -124,7 +124,7 @@ Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão
   - **Decidido (Rodrigo, 12/12/2026, revisto no mesmo dia): domínio e DNS na Cloudflare** (preço de custo); ~~site na Vercel~~ → **revisto em 13/12: tudo na Cloudflare, Vercel abandonada** (ver 3.06). Transferência **já pedida no Wix** (aguarda o e-mail com o código EPP). Passo a passo em `docs/migracao-wix/transferencia-dominio.md`; registros a preservar (e-mail Zoho, Google, site do Wix provisório) em `docs/migracao-wix/tyronengenharia.com.zone`, para importar na Cloudflare.
   - Ordem (a Cloudflare só aceita o código com o DNS dela já Active): conta Cloudflare + importar zone file (tudo "DNS only") → trocar servidores de nome no Wix → Active + testar e-mail → Transfer Domains com o código EPP → conferir → site do Wix por apontamento até o lançamento → no lançamento, ligar raiz + `www` (→ raiz) ao projeto na Vercel e trocar A/CNAME na Cloudflare → só então cancelar o Wix.
 - [x] **3.03** *No ar (feito pelo Rodrigo; conferido em 15/12 com `scripts/conferir-producao.mjs`: sitemap, robots, 15 redirecionamentos do Wix, 404 decididos, áreas fechadas e e-mail OK). 2ª conferência em 15/12: **0 falhas** (www → raiz, http → https e HSTS ok após o deploy). PageSpeed (Lighthouse 12 local, 15/12): computador 93/100/100/100, celular 75/100/100/100 (desempenho/acessibilidade/práticas/SEO). Correções do celular (logo pequeno com prioridade, cache dos estáticos em `public/_headers`) **no ar e conferidas em 15/12**. **PageSpeed oficial (pagespeed.web.dev, 15/12 16:53): celular 97/100/100/100** (FCP 1,7 s, LCP 1,8 s, TBT 20 ms, CLS 0, Speed Index 3,8 s). **3.03 concluída.*** Ligar `SITE_PUBLICO=1` no Worker da Cloudflare (só com OK do Rodrigo e 0 pendências), ligar o domínio ao Worker, conferir robots/sitemap/redirecionamentos em produção, PageSpeed Insights. Depende do 3.06.
-- [ ] **3.06** (parcial: Worker `tyron` publicado em `tyron.tyronengenharia.workers.dev` pela branch `obra-aberta/fase-1`; falta o Rodrigo acrescentar a URL no login do Supabase e testar o admin logado, PDFs e coletas, ver `docs/cloudflare/publicacao.md`) Migrar a hospedagem da Vercel para a Cloudflare (decisão do Rodrigo, 13/12/2026: "Agora tudo é Cloudflare"). Site, painel, admin e as duas coletas agendadas. Proposta:
+- [ ] **3.06** (parcial: Worker `tyron` publicado em `tyron.tyronengenharia.workers.dev` pela branch `obra-aberta/fase-1`; falta o Rodrigo acrescentar a URL no login do Supabase e testar o admin logado, PDFs e coletas, ver `docs/cloudflare/publicacao.md`) Migrar a hospedagem da Vercel para a Cloudflare (decisão do Rodrigo, 13/12/2026: "Agora tudo é Cloudflare"). Site, painel, admin e as duas coletas agendadas. Proposta: **15/12:** coletas gravadas sem erro em 14 e 15/12; o Worker dispara as coletas, mas 3 de 4 terminaram em exceção (14 e 15/12); **não desligar a Vercel** até a Central corrigir isso; depois desligar a Vercel pelo roteiro do passo 8 de `docs/cloudflare/publicacao.md`; depois apagar `vercel.json` e `.vercel/`.
   - Adaptador **OpenNext** (`@opennextjs/cloudflare`): roda o build do próprio Next; suporta Next 16; o `proxy.ts` (Node) tem suporte experimental desde a 1.20.3 (a página da Cloudflare ainda diz "não suportado": testar primeiro). Alternativa: **vinext** (recomendado pela Cloudflare para apps novos, mas reimplementa o Next e está em beta: risco maior para o admin).
   - Plano **Workers Paid** (US$ 5/mês): o gratuito limita a 10 ms de CPU e 3 MB de código, insuficiente para o admin.
   - Crons do `vercel.json` → *Cron Triggers* do Worker chamando as mesmas rotas, com `CRON_SECRET` (15 min por execução diária).
@@ -174,7 +174,7 @@ Conforme seção 13 do brief (admin + portfólio, depois).
 - [x] **7.01** Página `/construcao-para-investidores` (serviço de construção para quem investe em imóvel; sem cota, rentabilidade nem captação). *Pronta em 15/12; entra com o próximo deploy.*
 - [x] **7.02** Estudo do caminho legal para captar capital e incorporar com caixa próprio: `docs/investimento/caminho-captacao.md`. *15/12; não é parecer: passos com advogado e contador.*
 - [x] **7.03** Módulo "Empreendimentos próprios" no sistema: estudo de viabilidade (terreno, custo pelo orçamento, prazo, VGV, impostos, margem), curva e pico de caixa, caixa por empreendimento. *Feito em 15/12 (`/admin/empreendimentos`, só admin). Falta o Rodrigo aplicar `0065_empreendimentos.sql`.*
-- [ ] **7.04** `/investimento` com oferta por plataforma autorizada pela CVM. *Só depois do advogado e da plataforma (Rodrigo decidiu em 15/12: quer captar capital).*
+- [ ] **7.04** `/investimento` com oferta por plataforma autorizada pela CVM. *Só depois do advogado e da plataforma (Rodrigo decidiu em 15/12: quer captar capital).* **15/12: página pronta e trancada** (`src/content/oferta.ts`: 404 enquanto `OFERTA` for null, faltar dado, vencer o prazo ou houver termo proibido; 19 testes). Ligar = advogado aprova o texto → oferta publicada na plataforma → preencher `OFERTA` → deploy.
 - [ ] **7.x (original)** Página de investidores em `/investimento` (pedido do Rodrigo, 12/12/2026): trazer a oferta do Wix (cotas em empreendimentos) numa fórmula melhor para atrair investidores. Antes de escrever: regras da CVM para oferta pública de investimento (captação coletiva / sociedade em conta de participação) e o que pode ser anunciado; sem promessa de rentabilidade sem base.
 
 ## Diário
@@ -749,3 +749,40 @@ Conforme seção 13 do brief (admin + portfólio, depois).
 - **Outra sessão** está criando o "briefing" do painel (`0066_obra_briefing.sql`, `src/app/painel/obra/[id]/briefing/`, `src/lib/briefing.ts`). Não mexi. **Próxima migration livre: 0067.**
 - **Testes:** `tsc`, ESLint e build OK (o erro de tipo do briefing já tinha sido corrigido pela outra sessão).
 - **Próximo:** Rodrigo aplica a 0061 e a 0062 (nessa ordem) e testa um envio de documento. O plano Obra Aberta fica sem itens abertos além do 3.06 (desligar a Vercel antiga) e do 7.04 (advogado e plataforma).
+
+### 2026-12-15 — 3.06 (desligar a Vercel) e 7.04 (página de investimento trancada)
+
+- **Rodrigo:** "feito" (0061 e 0062 aplicadas; o teste de documento fica para depois). Pediu 3.06 e 7.04.
+- **3.06:**
+  - **Conferido:** as coletas gravaram sem erro em 14/12 e 15/12 (PNCP 10h UTC; Compras.gov.br e TCE-RJ 11h UTC), lendo `licitacao_coletas` com a sessão da equipe.
+  - **Em aberto:** a Vercel ainda tem os mesmos crons (`vercel.json`), então os dados não provam quem rodou.
+    - Tentei ler o histórico de agendamentos do Worker pela API da Cloudflare, com o login do `wrangler`. Ficou bloqueado pela checagem de permissão e aguarda o OK do Rodrigo.
+    - Alternativa manual: Worker → Logs.
+  - **Roteiro escrito** (`docs/cloudflare/publicacao.md`, passo 8): Logs do Worker → teste logado → Vercel (desconectar o Git, desligar os crons ou apagar o projeto, tirar o domínio) → Supabase (tirar o `*.vercel.app` das Redirect URLs) → DNS sem resto da Vercel → apagar `vercel.json` e `.vercel/`.
+- **7.04:**
+  - **`src/content/oferta.ts`:** tipo `Oferta`, `OFERTA = null` e a trava `problemasDaOferta`/`ofertaAberta`.
+    - Exige todos os dados: CNPJ no formato certo, links https, autorização num endereço gov.br, avisos, advogado com OAB e data.
+    - Fecha no dia seguinte ao `encerraEm`.
+    - Barra no texto da Tyron: rentabilidade, retorno, rendimento, lucro, garantido, sem risco, invista, "% ao mês/ano" e qualquer percentual.
+  - **`src/app/(site)/investimento/page.tsx`:**
+    - dinâmica (`connection()`), dá `notFound()` sem oferta aberta;
+    - mostra o nome, o local, o resumo, o botão para a plataforma, o link da autorização na CVM, os avisos da plataforma, o alerta contra golpe e quem constrói;
+    - sem formulário, sem número e fora do menu;
+    - `noindex`, salvo `indexar: true`.
+  - **Sitemap:** inclui `/investimento` só com oferta aberta e `indexar`.
+  - **Documentação:** `docs/investimento/caminho-captacao.md` atualizado.
+- **Testes:**
+  - `teste-oferta.ts`: 19/19;
+  - `tsc`, ESLint e build OK;
+  - **navegador:** com uma oferta de exemplo temporária (build local, desfeito em seguida), a página renderizou com `noindex` e sem formulário; de volta ao `null`, `/investimento` = 404 e sem o exemplo no HTML;
+  - `conferir-producao.mjs` continua exigindo 404.
+- **Consulta liberada pelo Rodrigo** (histórico de agendamentos do Worker `tyron`, 13 a 15/12, API GraphQL da Cloudflare, só leitura):
+  - avisos do painel (`0 * * * *`): 18 de 18 com sucesso;
+  - **coletas: 3 de 4 terminaram em exceção** (`scriptThrewException`): 14/12 às 11h, 15/12 às 10h e 15/12 às 11h UTC. Só a de 14/12 às 10h deu certo.
+  - **Hipótese, não confirmada:** a rota devolveu 502, porque alguma fonte falhou, e o `worker.ts` lança erro quando a resposta não é OK; ou a coleta passou do tempo de um agendamento. Os dados do dia terminaram certos, provavelmente graças às retomadas, inclusive as da Vercel, que ainda roda os mesmos crons.
+  - **Decisão: NÃO desligar a Vercel** até as coletas rodarem limpas na Cloudflare. A causa está nas rotas e no executor da Central de Licitações, que é da outra frente (`PLANO.central-licitacoes.md`). Não mexi.
+  - Mensagem exata: Worker `tyron` → Logs, em 15/12 às 10h00 e 11h00 UTC.
+- **Próximo:**
+  - corrigir as coletas na Cloudflare, na frente da Central;
+  - depois, desligar a Vercel pelo roteiro e apagar `vercel.json` e `.vercel/`.
+  - 7.04 aguarda o advogado e a plataforma.
