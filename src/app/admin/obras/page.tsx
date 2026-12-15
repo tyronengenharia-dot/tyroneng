@@ -54,7 +54,8 @@ export default function ObrasPage() {
     : obras.filter(o => o.status === filter)
 
   const total    = obras.length
-  const andamento = obras.filter(o => o.status === 'andamento').length
+  const orcamento = obras.filter(o => o.status === 'orcamento').length
+  const andamento = obras.filter(o => o.status === 'andamento' || o.status === 'a_iniciar').length
   const concluida = obras.filter(o => o.status === 'concluida').length
   const atrasada  = obras.filter(o => o.status === 'atrasada').length
 
@@ -83,9 +84,10 @@ export default function ObrasPage() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-5 gap-3">
         <KpiCard label="Total de Obras"  value={total}     variant="neutral" />
-        <KpiCard label="Em Andamento"    value={andamento} variant="blue"    sub="ativas agora" />
+        <KpiCard label="Em Orçamento"    value={orcamento} variant="amber"   sub="ainda não fecharam" />
+        <KpiCard label="Em Andamento"    value={andamento} variant="blue"    sub="ativas ou a iniciar" />
         <KpiCard label="Concluídas"      value={concluida} variant="green"   />
         <KpiCard label="Atrasadas"       value={atrasada}  variant="red"     sub="requer atenção" />
       </div>
@@ -97,9 +99,13 @@ export default function ObrasPage() {
           <p className="text-sm font-medium text-white/60">Todas as Obras</p>
           <div className="flex gap-1">
             <FilterBtn label="Todas"      active={filter === 'todas'}     onClick={() => setFilter('todas')} />
+            <FilterBtn label="Orçamento"  active={filter === 'orcamento'} onClick={() => setFilter('orcamento')} />
+            <FilterBtn label="A iniciar"  active={filter === 'a_iniciar'} onClick={() => setFilter('a_iniciar')} />
             <FilterBtn label="Andamento"  active={filter === 'andamento'} onClick={() => setFilter('andamento')} />
+            <FilterBtn label="Paralisadas" active={filter === 'pausada'}  onClick={() => setFilter('pausada')} />
             <FilterBtn label="Atrasadas"  active={filter === 'atrasada'}  onClick={() => setFilter('atrasada')} />
             <FilterBtn label="Concluídas" active={filter === 'concluida'} onClick={() => setFilter('concluida')} />
+            <FilterBtn label="Canceladas" active={filter === 'cancelada'} onClick={() => setFilter('cancelada')} />
           </div>
         </div>
 
@@ -135,14 +141,14 @@ export default function ObrasPage() {
                         {obra.name}
                       </p>
                       <p className="text-xs text-white/30 mt-0.5">
-                        Início {fmtDateShort(obra.start_date)}
+                        {obra.start_date ? `Início ${fmtDateShort(obra.start_date)}` : 'Sem data de início'}
                       </p>
                     </Link>
                   </td>
                   <td className="px-5 py-4 text-white/50">{obra.client}</td>
                   <td className="px-5 py-4 text-white/50">{obra.location}</td>
                   <td className="px-5 py-4 text-right font-mono text-white/70">
-                    {fmtCurrency(obra.budget)}
+                    {obra.budget == null ? <span className="text-white/25">—</span> : fmtCurrency(obra.budget)}
                   </td>
                   <td className="px-5 py-4 text-white/40 text-xs">
                     {obra.end_date ? fmtDateShort(obra.end_date) : '—'}

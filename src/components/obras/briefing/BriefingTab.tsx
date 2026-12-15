@@ -137,7 +137,7 @@ export function BriefingTab({ obra_id }: Props) {
     return (
       <Bloco
         titulo="Briefing do cliente"
-        sub="Questionário padrão da Tyron para o primeiro atendimento: a obra, prioridades, investimento, terreno e documentos, projetos (em que pé está cada um e se há interesse em fazer), o que a obra vai ter e como a Tyron pode ajudar."
+        sub="Questionário padrão da Tyron para o primeiro atendimento, focado em construir: a obra e o local, prazos, aviso de custo médio, documentos, projetos (em que pé está cada um e se há interesse em fazer), o que fica com o cliente em materiais e mão de obra, e o que mais a Tyron cuida."
       >
         {avisoAcesso}
         <p className="mb-4 max-w-2xl text-sm text-white/50">

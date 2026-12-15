@@ -150,7 +150,7 @@ export default async function Inicio({ params }: Props) {
                       ? `${dataCurta(new Date(briefing.enviado_em).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }))} · ver ou ajustar respostas`
                       : progBriefing.feitas
                         ? `${progBriefing.feitas} de ${progBriefing.total} respondidas · salvo automaticamente`
-                        : 'cerca de 15 minutos · é o primeiro passo do orçamento'}
+                        : 'cerca de 10 minutos · é o primeiro passo do orçamento'}
                   </p>
                 </div>
               </div>

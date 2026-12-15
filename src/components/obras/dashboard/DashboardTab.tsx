@@ -8,7 +8,7 @@ import { Etapa } from '@/types'
 import { KpiCard, LoadingSpinner, ProgressBar } from '@/components/ui'
 import { fmtCurrency } from '@/lib/utils'
 
-type Props = { obra_id: string; budget: number }
+type Props = { obra_id: string; budget: number | null }
 
 export function DashboardTab({ obra_id, budget }: Props) {
   const [resumo, setResumo] = useState<ResumoFinanceiroObra | null>(null)
@@ -99,7 +99,7 @@ export function DashboardTab({ obra_id, budget }: Props) {
           <div className="space-y-3">
             <div className="flex justify-between items-center py-2.5 border-b border-white/[0.06]">
               <span className="text-sm text-white/50">Orçamento contratado</span>
-              <span className="font-mono text-sm text-white">{fmtCurrency(budget)}</span>
+              <span className="font-mono text-sm text-white">{budget == null ? "—" : fmtCurrency(budget)}</span>
             </div>
             <div className="flex justify-between items-center py-2.5 border-b border-white/[0.06]">
               <span className="text-sm text-white/50">Total medido</span>

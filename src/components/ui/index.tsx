@@ -4,9 +4,13 @@ import { cn } from '@/lib/utils'
 
 // ── Badge ────────────────────────────────────────────────────────────────────
 
-type BadgeVariant = 'andamento' | 'concluida' | 'atrasada' | 'pago' | 'pendente' | 'atrasado' | 'aprovado' | 'em_analise' | 'neutro'
+type BadgeVariant = 'orcamento' | 'a_iniciar' | 'pausada' | 'cancelada' | 'andamento' | 'concluida' | 'atrasada' | 'pago' | 'pendente' | 'atrasado' | 'aprovado' | 'em_analise' | 'neutro'
 
 const badgeStyles: Record<BadgeVariant, string> = {
+  orcamento:  'bg-violet-500/10 text-violet-300 border border-violet-500/20',
+  a_iniciar:  'bg-amber-500/10 text-amber-300 border border-amber-500/20',
+  pausada:    'bg-white/5 text-white/60 border border-white/15',
+  cancelada:  'bg-white/[0.03] text-white/35 border border-white/10',
   andamento:  'bg-blue-500/10 text-blue-400 border border-blue-500/20',
   concluida:  'bg-green-500/10 text-green-400 border border-green-500/20',
   atrasada:   'bg-red-500/10 text-red-400 border border-red-500/20',
@@ -19,6 +23,10 @@ const badgeStyles: Record<BadgeVariant, string> = {
 }
 
 const badgeLabels: Record<string, string> = {
+  orcamento:  'Em orçamento',
+  a_iniciar:  'A iniciar',
+  pausada:    'Paralisada',
+  cancelada:  'Cancelada',
   andamento:  'Em andamento',
   concluida:  'Concluída',
   atrasada:   'Atrasada',

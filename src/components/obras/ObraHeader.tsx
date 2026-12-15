@@ -28,7 +28,7 @@ export function ObraHeader({ obra, custoReal = 0, custoPlano = 0, progressoFisic
             <span className="text-white/10">·</span>
             <span>{obra.location}</span>
             <span className="text-white/10">·</span>
-            <span>Início {fmtDateShort(obra.start_date)}</span>
+            <span>{obra.start_date ? `Início ${fmtDateShort(obra.start_date)}` : 'Sem data de início'}</span>
             {obra.end_date && (
               <>
                 <span className="text-white/10">·</span>
@@ -55,7 +55,7 @@ export function ObraHeader({ obra, custoReal = 0, custoPlano = 0, progressoFisic
       <div className="grid grid-cols-4 gap-3 pt-5 border-t border-white/[0.06]">
         <div>
           <p className="text-[11px] text-white/30 font-medium mb-1">Orçamento Venda</p>
-          <p className="text-base font-semibold font-mono text-white">{fmtCurrency(obra.budget)}</p>
+          <p className="text-base font-semibold font-mono text-white">{obra.budget == null ? '—' : fmtCurrency(obra.budget)}</p>
         </div>
         <div>
           <p className="text-[11px] text-white/30 font-medium mb-1">Custo Planejado</p>

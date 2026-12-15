@@ -15,6 +15,7 @@ import {
   type Respostas,
 } from '@/lib/briefing'
 import { cn } from '@/lib/utils'
+import { CUSTO_REFERENCIA } from '@/content/custosReferencia'
 
 // Briefing do cliente (item 5.07): uma etapa por seção, revisão e envio.
 // Grava sozinho ao trocar de etapa e alguns segundos depois da última alteração;
@@ -29,6 +30,8 @@ type Props = {
 }
 
 const ESPERA_AUTOSALVAR = 2500
+
+type Novo = Resposta | undefined | ((anterior: Resposta | undefined) => Resposta | undefined)
 const REVISAO = SECOES.length
 
 function hora(iso: string) {
@@ -53,17 +56,22 @@ export function FormBriefing({ obraId, inicial, enviadoEm: enviadoInicial, atual
   const [acabouDeEnviar, setAcabouDeEnviar] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const topo = useRef<HTMLDivElement>(null)
+  // Respostas mais recentes e contador de alterações, atualizados no próprio clique:
+  // a gravação sempre leva a última versão e só marca "salvo" se nada mudou durante ela.
+  const ultima = useRef<Respostas>(inicial)
+  const alteracoes = useRef(0)
 
   async function gravar(enviar = false) {
+    const marca = alteracoes.current
     setSalvando(true)
     setErro(null)
-    const r = await salvarBriefing(obraId, respostas, enviar)
+    const r = await salvarBriefing(obraId, ultima.current, enviar)
     setSalvando(false)
     if (!r.ok) {
       setErro(r.erro)
       return false
     }
-    setSujo(false)
+    if (alteracoes.current === marca) setSujo(false)
     setSalvoEm(r.atualizadoEm)
     setEnviadoEm(r.enviadoEm)
     return true
@@ -74,7 +82,7 @@ export function FormBriefing({ obraId, inicial, enviadoEm: enviadoInicial, atual
     if (!sujo || salvando) return
     const t = setTimeout(() => void gravar(false), ESPERA_AUTOSALVAR)
     return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- gravar é recriada a cada render com as respostas atuais
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- gravar lê as respostas atuais pela ref
   }, [respostas, sujo, salvando])
 
   // Avisa ao sair da página com alteração ainda não gravada.
@@ -85,13 +93,16 @@ export function FormBriefing({ obraId, inicial, enviadoEm: enviadoInicial, atual
     return () => window.removeEventListener('beforeunload', f)
   }, [sujo])
 
-  function responder(id: string, v: Resposta | undefined) {
-    setRespostas(r => {
-      const novo = { ...r }
-      if (v === undefined) delete novo[id]
-      else novo[id] = v
-      return novo
-    })
+  // Aceita o valor ou uma função do valor atual (cliques seguidos numa múltipla escolha).
+  function responder(id: string, v: Novo) {
+    const r = ultima.current
+    const novo = { ...r }
+    const valor = typeof v === 'function' ? v(r[id]) : v
+    if (valor === undefined) delete novo[id]
+    else novo[id] = valor
+    ultima.current = novo
+    alteracoes.current++
+    setRespostas(novo)
     setSujo(true)
     setAcabouDeEnviar(false)
   }
@@ -287,8 +298,9 @@ export function FormBriefing({ obraId, inicial, enviadoEm: enviadoInicial, atual
 
 // ── Campos ─────────────────────────────────────────────────────────────────────────
 
-function Campo({ p, v, onChange }: { p: Pergunta; v: Resposta | undefined; onChange: (v: Resposta | undefined) => void }) {
+function Campo({ p, v, onChange }: { p: Pergunta; v: Resposta | undefined; onChange: (v: Novo) => void }) {
   const id = `q-${p.id}`
+  if (p.tipo === 'aviso') return <AvisoCusto botao={p.botao} ciente={v === 'ciente'} onChange={onChange} />
   const grupo = p.tipo === 'opcao' || p.tipo === 'multipla' || p.tipo === 'situacao'
   const Rotulo = grupo ? 'p' : 'label'
   return (
@@ -336,11 +348,13 @@ function Campo({ p, v, onChange }: { p: Pergunta; v: Resposta | undefined; onCha
             rotuloId={`${id}-r`}
             opcoes={p.opcoes}
             marcadas={Array.isArray(v) ? v : []}
-            onToggle={x => {
-              const atual = Array.isArray(v) ? v : []
-              const nova = atual.includes(x) ? atual.filter(y => y !== x) : [...atual, x]
-              onChange(nova.length ? nova : undefined)
-            }}
+            onToggle={x =>
+              onChange(ant => {
+                const atual = Array.isArray(ant) ? ant : []
+                const nova = atual.includes(x) ? atual.filter(y => y !== x) : [...atual, x]
+                return nova.length ? nova : undefined
+              })
+            }
           />
         )}
         {p.tipo === 'situacao' && <Situacao id={id} p={p} v={v as RespostaSituacao | undefined} onChange={onChange} />}
@@ -349,7 +363,62 @@ function Campo({ p, v, onChange }: { p: Pergunta; v: Resposta | undefined; onCha
   )
 }
 
-function Situacao({ id, p, v, onChange }: { id: string; p: Extract<Pergunta, { tipo: 'situacao' }>; v: RespostaSituacao | undefined; onChange: (v: Resposta | undefined) => void }) {
+const reais = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+
+/** Investimento (5.07 v2): só informação, com confirmação de leitura. Valores em src/content/custosReferencia.ts. */
+function AvisoCusto({ botao, ciente, onChange }: { botao: string; ciente: boolean; onChange: (v: Novo) => void }) {
+  const { construcao, reforma, referencia } = CUSTO_REFERENCIA
+  return (
+    <div className="py-8">
+      <div className="bg-grafite p-6 text-papel md:p-10">
+        <p className="sobrelinha text-areia">Você sabia?</p>
+        <dl className="mt-6 grid gap-8 sm:grid-cols-2">
+          {construcao != null && (
+            <div>
+              <dt className="font-mono text-[11px] uppercase tracking-[0.1em] text-texto-escuro-2">Construção</dt>
+              <dd className="m-0 mt-2 text-[clamp(30px,4vw,44px)] font-extralight leading-none tracking-[-0.03em]">
+                {reais(construcao)}
+                <span className="ml-1 text-[15px] tracking-normal text-texto-escuro-3">/m²</span>
+              </dd>
+              <dd className="m-0 mt-2 text-[13px] text-texto-escuro-2">custo médio por m² construído</dd>
+            </div>
+          )}
+          {reforma != null && (
+            <div>
+              <dt className="font-mono text-[11px] uppercase tracking-[0.1em] text-texto-escuro-2">Reforma</dt>
+              <dd className="m-0 mt-2 text-[clamp(30px,4vw,44px)] font-extralight leading-none tracking-[-0.03em]">
+                {reais(reforma)}
+                <span className="ml-1 text-[15px] tracking-normal text-texto-escuro-3">/m²</span>
+              </dd>
+              <dd className="m-0 mt-2 text-[13px] text-texto-escuro-2">custo médio por m² reformado</dd>
+            </div>
+          )}
+        </dl>
+        <p className="mt-8 max-w-2xl text-[14px] leading-relaxed text-texto-escuro-3">
+          É uma média de referência ({referencia}). O valor da sua obra sai do orçamento detalhado, feito etapa por etapa a
+          partir dos projetos.
+        </p>
+      </div>
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={ciente}
+        onClick={() => onChange(ciente ? undefined : 'ciente')}
+        className={cn(
+          'mt-4 inline-flex min-h-12 items-center gap-3 border px-5 text-[12px] font-medium uppercase tracking-[0.16em] transition-colors',
+          ciente ? 'border-grafite bg-grafite text-papel' : 'border-grafite/40 text-grafite hover:border-grafite',
+        )}
+      >
+        <span aria-hidden="true" className={cn('flex size-4 items-center justify-center border', ciente ? 'border-papel' : 'border-grafite/50')}>
+          {ciente && <Check className="size-3" strokeWidth={2.2} />}
+        </span>
+        {botao}
+      </button>
+    </div>
+  )
+}
+
+function Situacao({ id, p, v, onChange }: { id: string; p: Extract<Pergunta, { tipo: 'situacao' }>; v: RespostaSituacao | undefined; onChange: (v: Novo) => void }) {
   const comNota = p.nota && v?.s && ['tenho', 'andamento'].includes(v.s)
   return (
     <>

@@ -6,12 +6,7 @@ import { getObraById, updateObra, deleteObra } from '@/services/obraService'
 import { Obra, ObraStatus } from '@/types'
 import { LoadingSpinner } from '@/components/ui'
 import { toast } from 'sonner'
-
-const STATUS_OPTIONS: { value: ObraStatus; label: string }[] = [
-  { value: 'andamento', label: 'Em andamento' },
-  { value: 'concluida', label: 'Concluída' },
-  { value: 'atrasada',  label: 'Atrasada' },
-]
+import { OBRA_STATUS } from '@/lib/obraStatus'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -51,7 +46,7 @@ export default function EditarObraPage() {
       setName(data.name)
       setClient(data.client)
       setLocation(data.location)
-      setBudget(String(data.budget))
+      setBudget(data.budget == null ? '' : String(data.budget))
       setStatus(data.status)
       setStartDate(data.start_date?.slice(0, 10) ?? '')
       setEndDate(data.end_date?.slice(0, 10) ?? '')
@@ -62,16 +57,21 @@ export default function EditarObraPage() {
 
   async function handleSave() {
     if (!name.trim()) { toast.error('Nome da obra é obrigatório'); return }
+    // Valor vazio = ainda sem orçamento (null, mig 0067); "650.000,00" ou "650000.00"
+    const txt = budget.trim()
+    const valor = !txt ? null : Number(txt.includes(',') ? txt.replace(/\./g, '').replace(',', '.') : txt)
+    if (valor !== null && (!Number.isFinite(valor) || valor < 0)) { toast.error('Valor inválido'); return }
+    if (startDate && endDate && endDate < startDate) { toast.error('A entrega deve ser depois do início'); return }
 
     setSaving(true)
     const updated = await updateObra(id, {
       name: name.trim(),
       client: client.trim(),
       location: location.trim(),
-      budget: parseFloat(budget.replace(',', '.')) || 0,
+      budget: valor,
       status,
-      start_date: startDate || undefined,
-      end_date: endDate || undefined,
+      start_date: startDate || null,
+      end_date: endDate || null,
       description: description.trim() || undefined,
     })
 
@@ -161,15 +161,13 @@ export default function EditarObraPage() {
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Orçamento (R$)">
+          <Field label="Valor contratado (R$)">
             <input
               className={inputCls}
-              type="number"
+              inputMode="decimal"
               value={budget}
               onChange={e => setBudget(e.target.value)}
-              placeholder="0,00"
-              min={0}
-              step={0.01}
+              placeholder="Vazio enquanto não há orçamento"
             />
           </Field>
 
@@ -179,9 +177,9 @@ export default function EditarObraPage() {
               value={status}
               onChange={e => setStatus(e.target.value as ObraStatus)}
             >
-              {STATUS_OPTIONS.map(o => (
+              {OBRA_STATUS.map(o => (
                 <option key={o.value} value={o.value} className="bg-[#111]">
-                  {o.label}
+                  {o.label} — {o.descricao}
                 </option>
               ))}
             </select>
@@ -189,7 +187,7 @@ export default function EditarObraPage() {
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Data de Início">
+          <Field label="Início previsto (opcional)">
             <input
               className={inputCls}
               type="date"
@@ -198,7 +196,7 @@ export default function EditarObraPage() {
             />
           </Field>
 
-          <Field label="Prazo / Data de Término">
+          <Field label="Entrega prevista (opcional)">
             <input
               className={inputCls}
               type="date"

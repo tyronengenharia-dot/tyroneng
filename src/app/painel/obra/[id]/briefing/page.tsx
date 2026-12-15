@@ -20,13 +20,13 @@ export default async function Briefing({ params }: Props) {
         rotulo="Briefing"
         titulo={
           <>
-            Antes do orçamento, <span className="italic">entender você.</span>
+            Antes do orçamento, <span className="italic">entender a obra.</span>
           </>
         }
       >
-        {primeiroNome ? `${primeiroNome}, estas` : 'Estas'} perguntas guiam o orçamento, o cronograma e a escolha dos projetos
-        que a obra precisa. Leva uns 15 minutos, dá para parar e continuar depois (tudo é salvo sozinho) e nenhuma resposta é
-        obrigatória. Só a equipe da Tyron e quem tem acesso a esta obra veem as respostas.
+        {primeiroNome ? `${primeiroNome}, com` : 'Com'} estas respostas a Tyron prepara o orçamento detalhado e o cronograma da
+        sua obra: o local, os prazos, os projetos que já existem e o que fica com cada um. Leva uns 10 minutos, dá para parar e
+        continuar depois (tudo é salvo sozinho) e nenhuma resposta é obrigatória.
       </Cabecalho>
 
       {b ? (

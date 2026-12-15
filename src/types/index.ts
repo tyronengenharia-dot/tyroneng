@@ -1,6 +1,7 @@
 // ─── OBRA ────────────────────────────────────────────────────────────────────
 
-export type ObraStatus = 'andamento' | 'concluida' | 'atrasada'
+/** Situação da obra (mig 0067). Rótulos e cores em src/lib/obraStatus.ts. */
+export type ObraStatus = 'orcamento' | 'a_iniciar' | 'andamento' | 'pausada' | 'atrasada' | 'concluida' | 'cancelada'
 
 /** Dados do contrato da obra (persistidos em obras.contrato jsonb — mig 0014). Usados na capa do PDF de cronograma. */
 export type ObraContrato = {
@@ -18,10 +19,12 @@ export type Obra = {
   name: string
   client: string
   location: string
-  budget: number
+  /** Valor de venda. Opcional enquanto a obra está em orçamento (mig 0067). */
+  budget: number | null
   status: ObraStatus
-  start_date: string
-  end_date?: string
+  /** Opcional enquanto a obra está em orçamento (mig 0067). */
+  start_date: string | null
+  end_date?: string | null
   description?: string
   contrato?: ObraContrato
   /** Antecedência de compra em dias (lead time). Usado pela Lista de Compras. (mig 0015) */

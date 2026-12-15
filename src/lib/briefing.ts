@@ -9,8 +9,13 @@
 //
 // Projetos e documentos não são "tem / não tem": cada um diz em que pé está e se
 // há interesse em fazer (pedido do Rodrigo, 15/12/2026).
+//
+// Versão 2 (15/12/2026): briefing de CONSTRUTORA, não de arquitetura. Sem
+// perguntas de projeto/estilo/padrão (são do arquiteto e do memorial), sem origem
+// do dinheiro nem limite de desembolso, sem "quem vai executar" (é a Tyron).
+// Investimento vira só um aviso de custo médio com "Estou ciente".
 
-export const BRIEFING_VERSAO = 1
+export const BRIEFING_VERSAO = 2
 
 export type Opcao = { v: string; r: string }
 
@@ -25,6 +30,8 @@ export type Pergunta =
   | (Base & { tipo: 'opcao'; opcoes: Opcao[] })
   | (Base & { tipo: 'multipla'; opcoes: Opcao[] })
   | (Base & { tipo: 'situacao'; opcoes: Opcao[]; nota?: string })
+  /** Informação para o cliente ler; a resposta é só a confirmação ("ciente"). */
+  | (Base & { tipo: 'aviso'; botao: string })
 
 export type Secao = { id: string; titulo: string; intro?: string; perguntas: Pergunta[] }
 
@@ -70,9 +77,9 @@ const PROJ = 'Quem fez ou está fazendo? (opcional)'
 
 export const SECOES: Secao[] = [
   {
-    id: 'voce',
-    titulo: 'Você e a obra',
-    intro: 'Para começarmos a conversa do jeito certo: quem são vocês e o que vamos construir.',
+    id: 'obra',
+    titulo: 'A obra',
+    intro: 'O básico para entendermos o que vamos construir e onde.',
     perguntas: [
       {
         id: 'tipo_obra',
@@ -84,29 +91,23 @@ export const SECOES: Secao[] = [
           { v: 'reforma_casa', r: 'Reforma de casa' },
           { v: 'reforma_apartamento', r: 'Reforma de apartamento' },
           { v: 'comercial', r: 'Obra comercial' },
+          { v: 'outro', r: 'Outro' },
         ],
       },
-      { id: 'responsavel', tipo: 'texto', rotulo: 'Quem está respondendo?', placeholder: 'Seu nome', max: 120 },
-      {
-        id: 'decisores',
-        tipo: 'texto',
-        rotulo: 'Quem participa das decisões da obra?',
-        ajuda: 'Cônjuge, família, arquiteto(a). Cada um pode ganhar acesso próprio a este painel.',
-        max: 300,
-      },
+      { id: 'tipo_obra_outro', tipo: 'texto', rotulo: 'Conte qual é a obra', se: { id: 'tipo_obra', em: ['outro'] }, max: 200 },
       { id: 'endereco', tipo: 'texto', rotulo: 'Endereço da obra', placeholder: 'Rua, número, bairro e cidade', max: 300 },
       {
         id: 'condominio',
         tipo: 'opcao',
         rotulo: 'A obra fica em condomínio?',
-        ajuda: 'Condomínios costumam ter regras de horário, acesso de material e aprovação de projeto.',
+        ajuda: 'Condomínios costumam ter regras de horário, entrada de material e aprovação de projeto.',
         opcoes: [
           { v: 'sim', r: 'Sim' },
           { v: 'nao', r: 'Não' },
         ],
       },
       { id: 'condominio_nome', tipo: 'texto', rotulo: 'Qual condomínio?', se: { id: 'condominio', em: ['sim'] }, max: 160 },
-      { id: 'area', tipo: 'texto', rotulo: 'Área construída aproximada', placeholder: 'Ex.: 146,51 m²', max: 60 },
+      { id: 'area', tipo: 'texto', rotulo: 'Área a construir ou reformar', placeholder: 'Ex.: 146,51 m²', max: 60 },
       {
         id: 'pavimentos',
         tipo: 'opcao',
@@ -120,61 +121,31 @@ export const SECOES: Secao[] = [
         ],
       },
       {
-        id: 'uso',
+        id: 'ocupacao',
         tipo: 'opcao',
-        rotulo: 'Qual será o uso do imóvel?',
+        rotulo: 'Vai ter alguém no imóvel durante a obra?',
+        ajuda: 'Muda a organização do canteiro, os horários, a proteção dos ambientes e a limpeza.',
         opcoes: [
-          { v: 'moradia', r: 'Moradia da família' },
-          { v: 'veraneio', r: 'Casa de veraneio' },
-          { v: 'venda', r: 'Investimento para venda' },
-          { v: 'aluguel', r: 'Investimento para aluguel' },
-          { v: 'outro', r: 'Outro' },
+          { v: 'vazio', r: 'Não, o imóvel fica vazio' },
+          { v: 'morando', r: 'Sim, alguém vai morar' },
+          { v: 'trabalhando', r: 'Sim, vai funcionar como trabalho ou comércio' },
+          { v: 'parcial', r: 'Só em parte do imóvel' },
         ],
       },
       {
-        id: 'moradores',
-        tipo: 'textoLongo',
-        rotulo: 'Quem vai usar o imóvel no dia a dia?',
-        ajuda: 'Adultos, crianças, idosos, pets, necessidades de acessibilidade, rotina de trabalho em casa.',
-        max: 1000,
+        id: 'decisores',
+        tipo: 'texto',
+        rotulo: 'Quem mais participa das decisões da obra?',
+        ajuda: 'Cônjuge, família, arquiteto(a). Cada um pode ganhar acesso próprio a este painel.',
+        max: 300,
       },
     ],
   },
   {
-    id: 'expectativas',
-    titulo: 'O que é importante para você',
-    intro: 'Toda obra equilibra prazo, custo e acabamento. Saber o seu peso para cada um guia as escolhas.',
+    id: 'prazos',
+    titulo: 'Prazos',
+    intro: 'Com as datas que você tem em mente, montamos o cronograma da obra.',
     perguntas: [
-      {
-        id: 'prioridade',
-        tipo: 'opcao',
-        rotulo: 'Se precisar escolher uma prioridade, qual seria?',
-        opcoes: [
-          { v: 'prazo', r: 'Cumprir o prazo' },
-          { v: 'custo', r: 'Controlar o custo' },
-          { v: 'acabamento', r: 'Qualidade e acabamento' },
-          { v: 'equilibrio', r: 'Equilíbrio entre os três' },
-        ],
-      },
-      {
-        id: 'padrao',
-        tipo: 'opcao',
-        rotulo: 'Que padrão de acabamento você imagina?',
-        opcoes: [
-          { v: 'bom', r: 'Bom padrão, com custo controlado' },
-          { v: 'alto', r: 'Alto padrão, marcas nacionais de primeira linha' },
-          { v: 'altissimo', r: 'Altíssimo padrão, com itens importados e sob medida' },
-          { v: 'definir', r: 'Quero definir com a ajuda da Tyron' },
-        ],
-      },
-      {
-        id: 'referencias',
-        tipo: 'texto',
-        rotulo: 'Referências de estilo',
-        ajuda: 'Link de uma pasta do Pinterest, Instagram ou fotos de projetos que você gosta.',
-        placeholder: 'https://',
-        max: 500,
-      },
       {
         id: 'inicio',
         tipo: 'opcao',
@@ -187,7 +158,7 @@ export const SECOES: Secao[] = [
           { v: 'nao_sei', r: 'Ainda não sei' },
         ],
       },
-      { id: 'conclusao', tipo: 'texto', rotulo: 'Há uma data em que a obra precisa estar pronta?', placeholder: 'Ex.: dezembro de 2027, ou "sem data fixa"', max: 160 },
+      { id: 'conclusao', tipo: 'texto', rotulo: 'Quando pretende ver a obra pronta?', placeholder: 'Ex.: dezembro de 2027, ou "sem data fixa"', max: 160 },
       {
         id: 'preocupacoes',
         tipo: 'textoLongo',
@@ -200,55 +171,13 @@ export const SECOES: Secao[] = [
   {
     id: 'investimento',
     titulo: 'Investimento',
-    intro: 'Ajuda a dimensionar o orçamento e o cronograma físico-financeiro ao que você planeja.',
-    perguntas: [
-      {
-        id: 'faixa',
-        tipo: 'opcao',
-        rotulo: 'Quanto pretende investir na obra?',
-        opcoes: [
-          { v: 'ate_300k', r: 'Até R$ 300 mil' },
-          { v: '300k_600k', r: 'R$ 300 mil a R$ 600 mil' },
-          { v: '600k_1mi', r: 'R$ 600 mil a R$ 1 milhão' },
-          { v: '1mi_2mi', r: 'R$ 1 milhão a R$ 2 milhões' },
-          { v: 'acima_2mi', r: 'Acima de R$ 2 milhões' },
-          { v: 'nao_sei', r: 'Ainda não sei' },
-        ],
-      },
-      {
-        id: 'origem',
-        tipo: 'multipla',
-        rotulo: 'De onde virão os recursos?',
-        ajuda: 'Pode marcar mais de uma.',
-        opcoes: [
-          { v: 'proprio', r: 'Recursos próprios' },
-          { v: 'financiamento', r: 'Financiamento bancário' },
-          { v: 'venda_imovel', r: 'Venda de outro imóvel' },
-          { v: 'consorcio', r: 'Consórcio' },
-          { v: 'outro', r: 'Outro' },
-        ],
-      },
-      {
-        id: 'banco',
-        tipo: 'texto',
-        rotulo: 'Qual banco? O crédito já foi aprovado?',
-        ajuda: 'Bancos pedem cronograma físico-financeiro em formato próprio; a gente prepara.',
-        se: { id: 'origem', em: ['financiamento'] },
-        max: 200,
-      },
-      {
-        id: 'ritmo',
-        tipo: 'texto',
-        rotulo: 'Existe um limite de desembolso por mês?',
-        placeholder: 'Ex.: até R$ 40 mil por mês (opcional)',
-        max: 200,
-      },
-    ],
+    intro: 'Uma referência para você chegar ao orçamento sabendo a ordem de grandeza de uma obra.',
+    perguntas: [{ id: 'custo_ciente', tipo: 'aviso', rotulo: 'Custo médio de referência', botao: 'Estou ciente' }],
   },
   {
-    id: 'terreno',
-    titulo: 'Terreno e documentos',
-    intro: 'Diga em que pé está cada item. Se ainda não tem, conte se pretende providenciar ou se quer nossa ajuda.',
+    id: 'local',
+    titulo: 'Local e documentos',
+    intro: 'Diga em que pé está cada documento. Se ainda não tem, conte se pretende providenciar ou se quer nossa ajuda.',
     perguntas: [
       { id: 'doc_matricula', tipo: 'situacao', rotulo: 'Matrícula atualizada do imóvel', ajuda: 'Confirma a propriedade e eventuais restrições.', opcoes: SITUACOES_DOCUMENTO },
       {
@@ -261,7 +190,7 @@ export const SECOES: Secao[] = [
       {
         id: 'doc_condominio',
         tipo: 'situacao',
-        rotulo: 'Regras do condomínio e aprovação do projeto nele',
+        rotulo: 'Regras de obra do condomínio e aprovação do projeto nele',
         se: { id: 'condominio', em: ['sim'] },
         opcoes: SITUACOES_DOCUMENTO,
       },
@@ -303,6 +232,40 @@ export const SECOES: Secao[] = [
           { v: 'esgoto', r: 'Rede de esgoto' },
           { v: 'energia', r: 'Energia' },
           { v: 'gas', r: 'Gás encanado' },
+          { v: 'nao_sei', r: 'Não sei' },
+        ],
+      },
+      {
+        id: 'acesso',
+        tipo: 'opcao',
+        rotulo: 'Como é o acesso de caminhão até a obra?',
+        ajuda: 'Define frete, descarga de material e retirada de entulho.',
+        opcoes: [
+          { v: 'livre', r: 'Rua larga, o caminhão para na porta' },
+          { v: 'restrito', r: 'Rua estreita, ladeira ou horário restrito' },
+          { v: 'dificil', r: 'Só a pé ou por escadaria' },
+          { v: 'nao_sei', r: 'Não sei' },
+        ],
+      },
+      {
+        id: 'canteiro',
+        tipo: 'opcao',
+        rotulo: 'Há espaço no local para guardar material e uma caçamba?',
+        opcoes: [
+          { v: 'sim', r: 'Sim, com folga' },
+          { v: 'pouco', r: 'Pouco espaço' },
+          { v: 'nao', r: 'Não há espaço' },
+        ],
+      },
+      {
+        id: 'vizinhos',
+        tipo: 'opcao',
+        rotulo: 'Há construções encostadas nas divisas?',
+        ajuda: 'Pede cuidado na fundação e uma vistoria dos vizinhos antes de começar.',
+        se: NOVA,
+        opcoes: [
+          { v: 'sim', r: 'Sim' },
+          { v: 'nao', r: 'Não' },
           { v: 'nao_sei', r: 'Não sei' },
         ],
       },
@@ -396,83 +359,80 @@ export const SECOES: Secao[] = [
     ],
   },
   {
-    id: 'casa',
-    titulo: 'O que a obra vai ter',
-    intro: 'Cada item abaixo muda projetos, infraestrutura e orçamento. Marque o que deseja, mesmo que ainda seja uma ideia.',
+    id: 'materiais',
+    titulo: 'Materiais e mão de obra',
+    intro: 'Como você imagina a divisão das compras entre você e a Tyron. Isso define o escopo do orçamento.',
     perguntas: [
       {
-        id: 'sistemas',
-        tipo: 'multipla',
-        rotulo: 'O que você deseja?',
-        opcoes: [
-          { v: 'piscina', r: 'Piscina' },
-          { v: 'gourmet', r: 'Espaço gourmet e churrasqueira' },
-          { v: 'fotovoltaica', r: 'Energia solar' },
-          { v: 'aquec_solar', r: 'Aquecimento solar de água' },
-          { v: 'aquec_gas', r: 'Aquecimento a gás' },
-          { v: 'bomba_calor', r: 'Bomba de calor' },
-          { v: 'ar', r: 'Ar-condicionado nos ambientes' },
-          { v: 'automacao', r: 'Automação' },
-          { v: 'seguranca', r: 'Câmeras e alarme' },
-          { v: 'gerador', r: 'Gerador' },
-          { v: 'reuso', r: 'Aproveitamento de água de chuva' },
-          { v: 'carregador', r: 'Carregador de carro elétrico' },
-          { v: 'elevador', r: 'Elevador ou plataforma' },
-          { v: 'sauna', r: 'Sauna' },
-          { v: 'adega', r: 'Adega' },
-          { v: 'cinema', r: 'Home theater' },
-        ],
-      },
-      { id: 'sistemas_outros', tipo: 'texto', rotulo: 'Algo mais que não está na lista?', max: 400 },
-      {
-        id: 'escolhas',
-        tipo: 'textoLongo',
-        rotulo: 'Já escolheu algum acabamento, marca ou fornecedor?',
-        placeholder: 'Ex.: porcelanato 120×120 da marca X, metais Y, esquadrias de alumínio linha Z',
-        max: 1500,
-      },
-      {
-        id: 'compra_propria',
+        id: 'fornecimento',
         tipo: 'opcao',
-        rotulo: 'Pretende comprar algum material por conta própria?',
+        rotulo: 'O que a Tyron deve fornecer?',
         opcoes: [
-          { v: 'nao', r: 'Não, prefiro que a Tyron compre' },
-          { v: 'alguns', r: 'Alguns itens' },
-          { v: 'sim', r: 'Sim, a maior parte' },
-          { v: 'nao_sei', r: 'Ainda não sei' },
+          { v: 'completo', r: 'Tudo: mão de obra e materiais' },
+          { v: 'sem_acabamento', r: 'Mão de obra e material básico; os acabamentos eu compro' },
+          { v: 'mao_obra', r: 'Só a mão de obra; os materiais eu compro' },
+          { v: 'conversar', r: 'Quero conversar sobre a melhor opção' },
         ],
       },
+      {
+        id: 'compra_cliente',
+        tipo: 'multipla',
+        rotulo: 'O que você pretende comprar?',
+        ajuda: 'Pode marcar mais de um. A Tyron passa as quantidades e confere tudo na entrega.',
+        se: { id: 'fornecimento', em: ['sem_acabamento', 'mao_obra'] },
+        opcoes: [
+          { v: 'pisos', r: 'Pisos e revestimentos' },
+          { v: 'loucas', r: 'Louças e metais' },
+          { v: 'esquadrias', r: 'Portas e janelas' },
+          { v: 'bancadas', r: 'Bancadas e pedras' },
+          { v: 'iluminacao', r: 'Luminárias' },
+          { v: 'marcenaria', r: 'Marcenaria' },
+          { v: 'ar', r: 'Aparelhos de ar-condicionado' },
+          { v: 'basico', r: 'Material básico (cimento, aço, blocos…)' },
+        ],
+      },
+      {
+        id: 'ja_comprado',
+        tipo: 'opcao',
+        rotulo: 'Já comprou algum material para a obra?',
+        ajuda: 'Precisamos prever onde guardar e conferir antes de usar.',
+        opcoes: [
+          { v: 'sim', r: 'Sim' },
+          { v: 'nao', r: 'Não' },
+        ],
+      },
+      { id: 'ja_comprado_quais', tipo: 'texto', rotulo: 'O que já foi comprado?', se: { id: 'ja_comprado', em: ['sim'] }, max: 500 },
     ],
   },
   {
     id: 'tyron',
-    titulo: 'Como a Tyron pode ajudar',
-    intro: 'Por último: o que você espera de nós.',
+    titulo: 'Com a Tyron',
+    intro: 'A Tyron constrói a sua obra. Aqui você diz no que mais quer a gente cuidando junto com você.',
     perguntas: [
       {
         id: 'servicos',
         tipo: 'multipla',
-        rotulo: 'Em que você quer a Tyron ao seu lado?',
-        ajuda: 'Pode marcar mais de uma.',
+        rotulo: 'Além da construção, em que mais a Tyron pode ajudar?',
+        ajuda: 'Pode marcar mais de um.',
         opcoes: [
           { v: 'orcamento', r: 'Orçamento detalhado por etapa' },
-          { v: 'cronograma', r: 'Cronograma de obra e físico-financeiro' },
+          { v: 'cronograma', r: 'Cronograma físico-financeiro' },
+          { v: 'banco', r: 'Cronograma e medições no padrão do banco (financiamento)' },
           { v: 'indicacao', r: 'Indicação de projetistas parceiros' },
           { v: 'compatibilizacao', r: 'Coordenação e compatibilização dos projetos' },
-          { v: 'gerenciamento', r: 'Gerenciamento da obra' },
-          { v: 'execucao', r: 'Construção (execução da obra)' },
-          { v: 'painel', r: 'Acompanhar tudo por este painel' },
+          { v: 'legalizacao', r: 'Alvará, habite-se e averbação' },
+          { v: 'compras', r: 'Cotação e compra dos acabamentos' },
         ],
       },
       {
-        id: 'executor',
+        id: 'visita',
         tipo: 'opcao',
-        rotulo: 'Quem vai executar a obra?',
+        rotulo: 'Qual o melhor período para a nossa visita técnica ao local?',
         opcoes: [
-          { v: 'tyron', r: 'Quero que a Tyron construa' },
-          { v: 'tenho', r: 'Já tenho construtora ou empreiteiro' },
-          { v: 'comparar', r: 'Quero comparar propostas' },
-          { v: 'indefinido', r: 'Ainda não defini' },
+          { v: 'manha', r: 'Manhã' },
+          { v: 'tarde', r: 'Tarde' },
+          { v: 'sabado', r: 'Sábado' },
+          { v: 'combinar', r: 'Vamos combinar' },
         ],
       },
       {
@@ -498,7 +458,7 @@ export const SECOES: Secao[] = [
         ],
       },
       { id: 'horario', tipo: 'texto', rotulo: 'Melhor dia e horário para conversar', placeholder: 'Ex.: dias úteis depois das 18h', max: 200 },
-      { id: 'observacoes', tipo: 'textoLongo', rotulo: 'Mais alguma coisa que devemos saber?', max: 3000 },
+      { id: 'observacoes', tipo: 'textoLongo', rotulo: 'Mais alguma coisa que devemos saber sobre a obra?', max: 3000 },
     ],
   },
 ]
@@ -549,6 +509,7 @@ export function respostaTexto(p: Pergunta, v: Resposta | undefined): string | nu
     const x = v as RespostaSituacao
     return rotuloOpcao(p.opcoes, x.s) + (x.nota ? ` · ${x.nota}` : '')
   }
+  if (p.tipo === 'aviso') return 'Ciente'
   if (p.tipo === 'opcao') return rotuloOpcao(p.opcoes, v as string)
   if (p.tipo === 'multipla') return (v as string[]).map(x => rotuloOpcao(p.opcoes, x)).join(', ')
   return (v as string).trim()
@@ -571,6 +532,8 @@ export function limparRespostas(entrada: unknown, anteriores: Respostas = {}): R
       if (typeof bruto !== 'string') continue
       const t = bruto.trim().slice(0, p.max ?? 500)
       if (t) saida[id] = t
+    } else if (p.tipo === 'aviso') {
+      if (bruto === 'ciente') saida[id] = 'ciente'
     } else if (p.tipo === 'opcao') {
       if (typeof bruto === 'string' && p.opcoes.some(o => o.v === bruto)) saida[id] = bruto
     } else if (p.tipo === 'multipla') {
