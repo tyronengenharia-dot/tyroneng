@@ -240,3 +240,29 @@ export const lerEntrega = cache(async (obraId: string): Promise<EntregaPainel | 
   }
   return (data as EntregaPainel | null) ?? null
 })
+
+// Quem acompanha a obra, com e-mail e situação (item 5.04, migration 0057).
+// Só o titular (e a equipe, em prévia) recebe; os demais: null.
+export type PessoaPainel = {
+  id: string
+  nome: string
+  email: string
+  papel: PapelAcesso
+  pode_aprovar: boolean
+  convite_enviado_em: string | null
+  ultimo_acesso_em: string | null
+  convidado_por: string | null
+  eu: boolean | null
+  pode_remover: boolean
+}
+
+export const lerPessoas = cache(async (obraId: string): Promise<PessoaPainel[] | null> => {
+  const db = await createSupabaseServer()
+  const { data, error } = await db.rpc('painel_pessoas', { p_obra_id: obraId })
+  if (error) {
+    if (error.code !== 'PGRST202' && error.code !== '42501') console.error('[painel] painel_pessoas', error.code, error.message)
+    return null
+  }
+  return (data as PessoaPainel[]) ?? []
+})
+

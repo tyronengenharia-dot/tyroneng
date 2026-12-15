@@ -2,9 +2,9 @@
 
 Fonte: brief “Obra Aberta” v1 (09/12/2026), entregue pelo Rodrigo na sessão de 11/12/2026. Este plano é separado do `PLANO.central-licitacoes.md`; não misturar os dois.
 
-## Ponto de retomada — 14/12/2026 (Fase 5: 5.01, 5.02 e 5.03 prontas)
+## Ponto de retomada — 14/12/2026 (Fase 5: 5.01 a 5.04 prontas)
 
-**Fase 4 pronta** (0048 e 0051 aplicadas; Rodrigo entrou como cliente). 4.08 (ligar "Área do cliente" no site, `PAINEL_NO_AR`) só com o OK do Rodrigo. **5.01 fotos do diário:** 0054 aplicada; falta testar um envio real pelo celular. **5.02 avisos por e-mail:** código pronto. **5.03 entrega:** código pronto. **Falta o Rodrigo:** (1) aplicar `0055_obra_avisos.sql` e `0056_obra_entrega.sql` no SQL Editor; (2) e-mail próprio no Resend e no Supabase (guia `docs/painel/email-de-acesso.md`, passos 1 a 7), incluindo `PAINEL_URL` no Worker enquanto o domínio não aponta para ele; (3) publicar o Worker (o cron novo `0 * * * *` só vale depois do deploy); (4) testar os avisos ("Enviar agora" na aba Obra Aberta) e a entrega (aba Entrega da obra: "Usar modelo Tyron", revisar prazos, publicar, marcar vistoria e entrega, e confirmar o recebimento entrando como cliente). **Próximo ID: 5.04** (o titular convida e remove pessoas sozinho).
+**Fase 4 pronta** (0048 e 0051 aplicadas; Rodrigo entrou como cliente). 4.08 (ligar "Área do cliente" no site, `PAINEL_NO_AR`) só com o OK do Rodrigo. **5.01 fotos do diário:** 0054 aplicada; falta testar um envio real pelo celular. **5.02 avisos por e-mail:** código pronto. **5.03 entrega:** código pronto. **5.04 pessoas pelo titular:** código pronto. **Falta o Rodrigo:** (1) aplicar `0055_obra_avisos.sql`, `0056_obra_entrega.sql` e `0057_obra_pessoas.sql` no SQL Editor, nessa ordem; (2) e-mail próprio no Resend e no Supabase (guia `docs/painel/email-de-acesso.md`, passos 1 a 7), incluindo `PAINEL_URL` no Worker enquanto o domínio não aponta para ele; (3) publicar o Worker (o cron novo `0 * * * *` só vale depois do deploy); (4) testar os avisos ("Enviar agora" na aba Obra Aberta) e a entrega (aba Entrega da obra: "Usar modelo Tyron", revisar prazos, publicar, marcar vistoria e entrega, e confirmar o recebimento entrando como cliente) e o convite pelo titular (entrar como titular, abrir **Conta**, convidar um e-mail de teste e removê-lo). **Atenção:** o `npm run build` hoje para num erro de tipo em `src/app/admin/licitacao/monitoramento/dashboard/page.tsx`, arquivo da sessão da Central de Licitações; precisa ser corrigido lá antes do deploy. **Próximo ID: 5.05** (documentos em bucket privado com URL assinada; depende de 1.5.03), ou 5.06 (push no celular).
 
 ## Ponto de retomada anterior — 11/12/2026
 
@@ -163,7 +163,7 @@ Pedido do Rodrigo (14/12/2026): "aplicativo para o cliente ver a sua obra; plane
 - [x] **5.02** Avisos ao cliente: e-mail quando entra diário novo, medição ou decisão pendente. *Código pronto; falta aplicar a `0055_obra_avisos.sql` e o e-mail próprio (guia, passo 7).* Push do PWA fica para depois (5.06).
 - [ ] **5.06** Notificação no celular (push do PWA), depois do uso real dos e-mails.
 - [x] **5.03** Entrega: termo de entrega, garantias por item e manual de uso e manutenção dentro do painel. *Código pronto; falta aplicar a `0056_obra_entrega.sql`. Prazos do modelo são sugestões: revisar com o contrato e a ABNT NBR 17170:2022 antes de publicar.*
-- [ ] **5.04** O titular convida e remove pessoas sozinho.
+- [x] **5.04** O titular convida e remove pessoas sozinho. *Código pronto; falta aplicar a `0057_obra_pessoas.sql` (depois da 0055 e da 0056).*
 - [ ] **5.05** Documentos e comprovantes em bucket privado com URL assinada (depende de 1.5.03).
 
 ### Fases 6 e 7
@@ -432,3 +432,16 @@ Conforme seção 13 do brief (admin + portfólio, depois).
 - **Ideias para depois:** aviso por e-mail quando a obra for entregue e lembrete de manutenção e de garantia perto do vencimento (reaproveitando a fila da 0055).
 - Próximo ID: **5.04**.
 
+### 14/12/2026 — Fase 5 (5.04): o titular convida e remove pessoas
+- **Antes:** só a equipe incluía pessoas (aba Obra Aberta). Agora o titular faz isso sozinho pelo painel, em **Conta** (a página Avisos virou "Sua conta": avisos por e-mail e "Quem acompanha a obra"). O link no topo do painel passou de "Avisos" para "Conta"; na tela inicial o titular vê "Convidar" ao lado de "Quem acompanha esta obra".
+- **Decisões:**
+  - **Quem convida:** só o titular com acesso ativo e painel ligado (`painel_titular`, interna). A equipe vê a lista em prévia, sem botões, e continua gerenciando pela aba Obra Aberta.
+  - **Quem o titular convida não decide.** Entra como Família, Arquitetura ou Convidado, sempre com `pode_aprovar = false`. Só a equipe dá o poder de decidir. Por isso o titular não pode remover outro titular nem quem decide (só a equipe).
+  - **Remover não apaga:** marca `ativo = false`, `removido_em` e `removido_por`. Convidar de novo o mesmo e-mail reativa a linha (sem poder de decidir, com o titular como quem convidou).
+  - **Limites contra abuso** (tabela `bastidores.painel_convites`, fora do alcance do cliente): até 12 pessoas além do titular; até 3 convites por pessoa e 15 por obra por dia.
+  - **E-mail:** modelo único em `src/lib/painel/emailConvite.ts`, usado pela equipe (`/api/painel/convite`) e pelo titular. Quando o titular convida, o assunto é "Ana Souza convidou você para acompanhar Casa Joá". Se o e-mail não sai (Resend sem chave ou recusado), a pessoa já tem acesso e o titular vê como orientá-la a entrar.
+  - **Sistema:** na aba Obra Aberta, cada pessoa mostra "convidado por …" e, se saiu, "removido pelo titular em …". A leitura desses campos é separada e tolera a falta da 0057.
+- **Testes:** PGlite **166/166 OK** (38 novos da 0057): só o titular lista, convida, reenvia e remove; arquiteta, intruso e anon barrados; equipe só lista; e-mail normalizado; nome curto, papel inválido e e-mail repetido recusados; limite de 12; convidado entra sem decidir; remover titular ou quem decide recusado; remover duas vezes recusado; removido perde o painel na hora; reconvidar reativa; limite de envios por pessoa e por obra; dados do convite com o nome da obra e de quem convidou; down e up. E-mail de convite **5/5 OK** (assunto, nomes com `<` e aspas escapados no HTML, texto conforme quem convida, convite da equipe igual ao de antes, link). `tsc` e ESLint OK nos arquivos do painel.
+- **Navegador** (servidor de desenvolvimento, porque o build de produção hoje para no erro de tipo do arquivo de licitações citado no ponto de retomada): sem a 0057, a equipe vê "depois da migration 0057, o titular convida…". Com dados de exemplo (troca temporária, já desfeita): lista com situação de cada pessoa (último acesso, convite enviado, ainda não enviado), "convidado por Ana", botões Reenviar ou Enviar e Remover só onde cabe; formulário de convite; o erro do banco aparece na linha ou no formulário, sem perder o que foi digitado (ajuste feito no teste); celular 375 px sem rolagem lateral.
+- **Não testado:** convite e remoção de ponta a ponta no banco real e o e-mail chegando (dependem da 0057 e do Resend).
+- Próximo ID: **5.05** (depende de 1.5.03) ou **5.06**.

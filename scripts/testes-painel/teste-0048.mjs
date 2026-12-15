@@ -1,12 +1,12 @@
-// Teste das migrations 0048, 0051, 0054, 0055 e 0056 (Obra Aberta: painel do cliente) num Postgres embutido,
+// Teste das migrations 0048, 0051, 0054, 0055, 0056 e 0057 (Obra Aberta: painel do cliente) num Postgres embutido,
 // com esquema simulado das tabelas da obra. Não toca no banco real.
 // Rodar na raiz do projeto:
 //   npm i --no-save @electric-sql/pglite@0.3
-//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql supabase/migrations/0051_obra_aberta_documentos.sql supabase/migrations/0051_obra_aberta_documentos.down.sql supabase/migrations/0054_obra_fotos.sql supabase/migrations/0054_obra_fotos.down.sql supabase/migrations/0055_obra_avisos.sql supabase/migrations/0055_obra_avisos.down.sql supabase/migrations/0056_obra_entrega.sql supabase/migrations/0056_obra_entrega.down.sql
+//   node scripts/testes-painel/teste-0048.mjs supabase/migrations/0048_obra_aberta_painel.sql supabase/migrations/0048_obra_aberta_painel.down.sql supabase/migrations/0051_obra_aberta_documentos.sql supabase/migrations/0051_obra_aberta_documentos.down.sql supabase/migrations/0054_obra_fotos.sql supabase/migrations/0054_obra_fotos.down.sql supabase/migrations/0055_obra_avisos.sql supabase/migrations/0055_obra_avisos.down.sql supabase/migrations/0056_obra_entrega.sql supabase/migrations/0056_obra_entrega.down.sql supabase/migrations/0057_obra_pessoas.sql supabase/migrations/0057_obra_pessoas.down.sql
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 
-const [, , up, down, up51, down51, up54, down54, up55, down55, up56, down56] = process.argv
+const [, , up, down, up51, down51, up54, down54, up55, down55, up56, down56, up57, down57] = process.argv
 const db = new PGlite()
 let falhas = 0
 const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FALHA'} ${msg}`); if (!cond) falhas++ }
@@ -122,6 +122,8 @@ const sqlUp55 = readFileSync(up55, 'utf8')
 const sqlDown55 = readFileSync(down55, 'utf8')
 const sqlUp56 = readFileSync(up56, 'utf8')
 const sqlDown56 = readFileSync(down56, 'utf8')
+const sqlUp57 = readFileSync(up57, 'utf8')
+const sqlDown57 = readFileSync(down57, 'utf8')
 await db.exec(sqlUp)
 ok(true, 'migration 0048 aplicada')
 await db.exec(sqlUp)
@@ -140,6 +142,9 @@ ok(true, 'migration 0055 aplicada duas vezes (idempotente)')
 await db.exec(sqlUp56)
 await db.exec(sqlUp56)
 ok(true, 'migration 0056 aplicada duas vezes (idempotente)')
+await db.exec(sqlUp57)
+await db.exec(sqlUp57)
+ok(true, 'migration 0057 aplicada duas vezes (idempotente)')
 ok((await q(`select table_name from information_schema.columns where table_schema='public' and column_name='visivel_cliente' and table_name like 'documentos%'`)).map(r => r.table_name).join() === 'documentos_obras', '0051: visibilidade só em documentos_obras')
 
 // 1.5.02b
@@ -358,6 +363,66 @@ ok(p2.decisoes.length === 1 && p2.decisoes[0].aditivo_numero === 2, 'cancelada s
   ok(e.recebido.ressalvas.length === 1 && e.pendencias.every(p => p.resolvida_em), 'ressalvas guardadas não mudam quando a pendência é resolvida')
 }
 
+// Pessoas: o titular convida e remove (0057)
+{
+  const arq = { ...cliente, email: 'arq@x.com' }
+  const mae = { ...cliente, sub: '55555555-5555-5555-5555-555555555555', email: 'mae@x.com' }
+  const cli = (quem, sql) => como('authenticated', quem, () => erro(db.query(sql)))
+  const idDe = async (email) => (await q(`select id from obra_acessos where email='${email}' and obra_id='${OBRA}'`))[0]?.id
+  const val = async (quem, sql) => (await como('authenticated', quem, () => q(sql)))[0].r
+  ok((await cli(arq, `select painel_pessoas('${OBRA}')`)) === '42501', 'pessoas: quem não é titular não vê a lista com e-mails')
+  ok((await cli(intruso, `select painel_pessoas('${OBRA}')`)) === '42501', 'pessoas: e-mail sem acesso é barrado')
+  ok((await como('anon', {}, () => erro(db.query(`select painel_pessoas('${OBRA}')`)))) === '42501', 'pessoas: anon é barrado')
+  let lista = await val(cliente, `select painel_pessoas('${OBRA}') r`)
+  ok(lista[0].papel === 'titular' && lista[0].eu === true && lista[0].pode_remover === false && lista.some(p => p.email === 'arq@x.com' && p.pode_remover), 'pessoas: titular vê a lista, ele primeiro, e quem pode remover')
+  ok((await val(staff, `select painel_pessoas('${OBRA}') r`)).length === lista.length, 'pessoas: equipe vê a mesma lista (prévia)')
+  ok((await cli(cliente, `select painel_convidar('${OBRA}', 'novo@x.com', 'Novo', 'titular')`)) === '22023', 'convidar: não cria outro titular')
+  ok((await cli(cliente, `select painel_convidar('${OBRA}', 'sem-arroba', 'Fulano', 'familia')`)) === '22023', 'convidar: e-mail inválido')
+  ok((await cli(cliente, `select painel_convidar('${OBRA}', 'x@x.com', 'F', 'familia')`)) === '22023', 'convidar: nome curto')
+  ok((await cli(cliente, `select painel_convidar('${OBRA}', 'arq@x.com', 'Bia', 'arquiteto')`)) === '22023', 'convidar: e-mail que já acompanha')
+  ok((await cli(arq, `select painel_convidar('${OBRA}', 'x@x.com', 'Fulano', 'familia')`)) === '42501', 'convidar: só o titular convida')
+  ok((await cli(cliente, `select painel_convidar('${OBRA2}', 'x@x.com', 'Fulano', 'familia')`)) === '42501', 'convidar: titular não convida em obra que não é dele')
+  const idMae = await val(cliente, `select painel_convidar('${OBRA}', '  Mae@X.com ', '  Maria   Souza ', 'familia') r`)
+  const m1 = (await q(`select email, nome, papel, pode_aprovar, ativo, convidado_por = (select id from obra_acessos where email='cliente@x.com' and obra_id='${OBRA}') por_titular from obra_acessos where id='${idMae}'`))[0]
+  ok(m1.email === 'mae@x.com' && m1.nome === 'Maria Souza' && m1.papel === 'familia' && m1.pode_aprovar === false && m1.ativo && m1.por_titular, 'convidar: e-mail e nome normalizados, sem poder decidir, com quem convidou')
+  ok((await como('anon', {}, () => q(`select painel_email_autorizado('mae@x.com') r`)))[0].r === true, 'convidada já pode pedir o código de acesso')
+  ok((await cli(mae, `select painel_obra('${OBRA}')`)) === null, 'convidada abre o painel')
+  ok((await cli(mae, `select painel_convidar('${OBRA}', 'y@x.com', 'Fulano', 'familia')`)) === '42501', 'convidada (família) não convida')
+  const prep = await val(cliente, `select painel_convite_preparar('${idMae}') r`)
+  ok(prep.email === 'mae@x.com' && prep.convidado_por === 'Ana Souza' && prep.obra_nome === 'Casa Joá', 'convite: dados para o e-mail (quem convidou e a obra)')
+  await val(cliente, `select painel_convite_preparar('${idMae}') r`)
+  await val(cliente, `select painel_convite_preparar('${idMae}') r`)
+  ok((await cli(cliente, `select painel_convite_preparar('${idMae}')`)) === '22023', 'convite: no máximo 3 por pessoa por dia')
+  ok((await cli(arq, `select painel_convite_preparar('${idMae}')`)) === '42501', 'convite: só o titular dispara')
+  ok((await cli(cliente, `select painel_convite_preparar('${await idDe('cliente@x.com')}')`)) === '22023', 'convite: não para o próprio titular')
+  await cli(cliente, `select painel_convite_enviado('${idMae}')`)
+  ok((await q(`select convite_enviado_em from obra_acessos where id='${idMae}'`))[0].convite_enviado_em !== null, 'convite: envio registrado')
+  ok((await cli(cliente, `update obra_acessos set pode_aprovar=true where id='${idMae}'`)) === null && (await q(`select pode_aprovar from obra_acessos where id='${idMae}'`))[0].pode_aprovar === false, 'titular não muda permissões direto na tabela (RLS)')
+  await cli(staff, `insert into obra_acessos (obra_id, email, nome, papel, pode_aprovar) values ('${OBRA}', 'socio@x.com', 'Sócio', 'familia', true)`)
+  ok((await cli(cliente, `select painel_remover_pessoa('${await idDe('socio@x.com')}')`)) === '42501', 'remover: quem decide só sai pela equipe')
+  ok((await cli(cliente, `select painel_remover_pessoa('${await idDe('cliente@x.com')}')`)) === '42501', 'remover: titular não remove a si mesmo')
+  ok((await cli(mae, `select painel_remover_pessoa('${await idDe('arq@x.com')}')`)) === '42501', 'remover: só o titular remove')
+  const idArq = (await q(`select id from obra_acessos where email='arq@x.com' and obra_id='${OBRA}'`))[0].id
+  ok((await cli(cliente, `select painel_remover_pessoa('${idArq}')`)) === null, 'remover: titular remove a arquiteta')
+  const a1 = (await q(`select ativo, removido_em, removido_por from obra_acessos where id='${idArq}'`))[0]
+  ok(a1.ativo === false && a1.removido_em !== null && a1.removido_por === CLI, 'remover: desativa e registra quem e quando')
+  ok((await cli(arq, `select painel_obra('${OBRA}')`)) === '42501', 'removida não abre mais o painel')
+  ok((await como('anon', {}, () => q(`select painel_email_autorizado('arq@x.com') r`)))[0].r === false, 'removida não recebe código de acesso')
+  ok((await cli(cliente, `select painel_remover_pessoa('${idArq}')`)) === '22023', 'remover: duas vezes, avisa')
+  ok(!(await val(cliente, `select painel_pessoas('${OBRA}') r`)).some(p => p.email === 'arq@x.com'), 'removida sai da lista')
+  ok((await val(cliente, `select painel_convidar('${OBRA}', 'arq@x.com', 'Bia Arquiteta', 'arquiteto') r`)) === idArq, 'convidar de novo reativa o mesmo acesso')
+  ok((await q(`select ativo and removido_em is null and not pode_aprovar ok from obra_acessos where id='${idArq}'`))[0].ok, 'reativada sem marca de remoção e sem poder decidir')
+  const antes = (await q(`select count(*)::int n from obra_acessos where obra_id='${OBRA}' and ativo and papel<>'titular'`))[0].n
+  for (let i = antes; i < 12; i++) await val(cliente, `select painel_convidar('${OBRA}', 'p${i}@x.com', 'Pessoa ${i}', 'outro') r`)
+  ok((await cli(cliente, `select painel_convidar('${OBRA}', 'p99@x.com', 'Pessoa 99', 'outro')`)) === '22023', 'convidar: limite de 12 pessoas')
+  const ps = (await q(`select id from obra_acessos where email ~ '^p[0-9]+@x.com$' order by email`)).map(r => r.id)
+  for (const id of [...ps, ...ps]) await como('authenticated', cliente, () => erro(db.query(`select painel_convite_preparar('${id}')`)))
+  ok((await q(`select count(*)::int n from bastidores.painel_convites where obra_id='${OBRA}'`))[0].n === 15, 'convite: até 15 por obra por dia (os demais recusados)')
+  ok((await como('authenticated', cliente, () => erro(db.query(`select * from bastidores.painel_convites`)))) === '42501', 'cliente não lê o registro de convites')
+  await q(`delete from obra_acessos where email ~ '^p[0-9]+@x.com$' or email = 'socio@x.com'`)
+  await q(`delete from bastidores.painel_convites`)
+}
+
 // Painel desligado
 await como('authenticated', staff, () => db.query(`update obra_painel set ativo=false where obra_id='${OBRA}'`))
 ok((await como('authenticated', cliente, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === '42501', 'painel desligado: cliente não abre')
@@ -370,6 +435,8 @@ ok((await q(`select count(*)::int n from obra_avisos where enviado_em is null`))
 ok((await como('authenticated', cliente, () => erro(db.query(`select painel_entrega('${OBRA}')`)))) === '42501', 'painel desligado: cliente não abre a entrega')
 
 // Reverter e reaplicar
+await db.exec(sqlDown57)
+ok((await q(`select count(*)::int n from information_schema.columns where table_name='obra_acessos' and column_name in ('convidado_por','removido_em','removido_por')`))[0].n === 0, 'down 0057: colunas removidas')
 await db.exec(sqlDown56)
 ok((await q(`select to_regclass('public.obra_entrega') r`))[0].r === null, 'down 0056: entrega removida')
 await db.exec(sqlDown55)
@@ -386,6 +453,8 @@ await db.exec(sqlUp51)
 await db.exec(sqlUp54)
 await db.exec(sqlUp55)
 await db.exec(sqlUp56)
+await db.exec(sqlUp57)
+ok((await como('authenticated', staff, () => erro(db.query(`select painel_pessoas('${OBRA}')`)))) === null, 'up 0057 de novo depois do down: painel_pessoas funciona')
 ok((await como('authenticated', staff, () => erro(db.query(`select painel_entrega('${OBRA}')`)))) === null, 'up 0056 de novo depois do down: painel_entrega funciona')
 ok((await como('authenticated', staff, () => erro(db.query(`select painel_obra('${OBRA}')`)))) === null, 'up 0048 + 0051 + 0054 + 0055 de novo depois do down: painel_obra funciona')
 

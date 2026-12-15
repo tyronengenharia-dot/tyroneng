@@ -302,7 +302,9 @@ export default async function Inicio({ params }: Props) {
             </a>
           </div>
           <div>
-            <TituloSecao>Quem acompanha esta obra</TituloSecao>
+            <TituloSecao acao={d.usuario.papel === 'titular' ? { href: `${base}/conta#pessoas`, rotulo: 'Convidar' } : undefined}>
+              Quem acompanha esta obra
+            </TituloSecao>
             <ul className="flex flex-wrap gap-3">
               {d.pessoas.map((p, i) => (
                 <li key={i} className="flex items-center gap-3 bg-branco py-2 pl-2 pr-4 ring-1 ring-concreto/70">

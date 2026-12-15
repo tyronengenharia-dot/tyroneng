@@ -118,6 +118,8 @@ export function ObraAbertaTab({ obra_id }: Props) {
   const [usoFotos, setUsoFotos] = useState<UsoFotos | 'sem-migracao' | null>(null)
   const [avisos, setAvisos] = useState<Avisos | 'sem-migracao' | null>(null)
   const [avisando, setAvisando] = useState(false)
+  // 5.04 (0057): quem o titular convidou e quem ele removeu. Sem a 0057, fica vazio.
+  const [origem, setOrigem] = useState<Map<string, { convidado_por: string | null; removido_em: string | null }>>(new Map())
   const [limpando, setLimpando] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [modalAcesso, setModalAcesso] = useState(false)
@@ -125,7 +127,7 @@ export function ObraAbertaTab({ obra_id }: Props) {
   const [enviando, setEnviando] = useState<string | null>(null)
 
   const carregar = useCallback(async () => {
-    const [c, a, d, di, dc, ad, fu, av, ae] = await Promise.all([
+    const [c, a, d, di, dc, ad, fu, av, ae, og] = await Promise.all([
       supabase.from('obra_painel').select('ativo, capa_url, capa_posicao, apresentacao').eq('obra_id', obra_id).maybeSingle(),
       supabase.from('obra_acessos').select('id, email, nome, papel, pode_aprovar, ativo, convite_enviado_em, ultimo_acesso_em').eq('obra_id', obra_id).order('criado_em'),
       supabase.from('obra_decisoes').select('id, titulo, descricao, valor, prazo_dias, responder_ate, status, aditivo_planilha_id, criada_em, decidida_em, decidida_por_nome, comentario_cliente').eq('obra_id', obra_id).order('criada_em', { ascending: false }),
@@ -135,7 +137,9 @@ export function ObraAbertaTab({ obra_id }: Props) {
       supabase.rpc('obra_fotos_uso', { p_obra_id: obra_id }),
       supabase.from('obra_avisos').select('tipo, criado_em, enviado_em').eq('obra_id', obra_id).order('criado_em', { ascending: false }).limit(300),
       supabase.from('obra_acessos').select('id, avisos_email').eq('obra_id', obra_id),
+      supabase.from('obra_acessos').select('id, convidado_por, removido_em').eq('obra_id', obra_id),
     ])
+    setOrigem(og.error ? new Map() : new Map(((og.data ?? []) as { id: string; convidado_por: string | null; removido_em: string | null }[]).map(x => [x.id, x])))
     // Só conta como "migration faltando" o que as migrations do painel criam:
     // as 3 tabelas (0048) e a coluna visivel_cliente (0048 no diário, 0051 nos
     // documentos). Qualquer outro erro aparece como erro, para não esconder a causa.
@@ -344,6 +348,8 @@ export function ObraAbertaTab({ obra_id }: Props) {
                     <p className="truncate text-xs text-white/40">{a.email}</p>
                     <p className="mt-0.5 text-[11px] text-white/30">
                       Convite: {quando(a.convite_enviado_em)} · Último acesso: {quando(a.ultimo_acesso_em)}
+                      {origem.get(a.id)?.convidado_por && <> · convidado por {acessos.find(x => x.id === origem.get(a.id)?.convidado_por)?.nome ?? 'o titular'}</>}
+                      {!a.ativo && origem.get(a.id)?.removido_em && <> · removido pelo titular em {quando(origem.get(a.id)!.removido_em)}</>}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">

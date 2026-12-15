@@ -7,6 +7,8 @@ import {
 } from '@/lib/licitacaoFiltros'
 import { linkOportunidades } from '@/lib/licitacaoOportunidades'
 import { GraficosIndicadores, type GraficosLicitacoes } from '@/components/licitacoes/GraficosIndicadores'
+import { HistoricoObservacoes } from '@/components/licitacoes/HistoricoObservacoes'
+import type { HistoricoObservacoes as Historico } from '@/lib/licitacaoObservacoes'
 
 const grupos = [
   ['fonte','Registros por fonte'],
@@ -26,14 +28,17 @@ export default async function DashboardLicitacoes({ searchParams }: { searchPara
   const filtro = lerFiltro(await searchParams)
   const ativos = descreverFiltro(filtro)
   const db = await createSupabaseServer()
-  const [{data,error}, situacao, eventos, graficos] = await Promise.all([
+  const [{data,error}, situacao, eventos, graficos, observacoes] = await Promise.all([
     db.rpc('indicadores_licitacoes', { p_filtro: filtroParaBanco(filtro) }),
     db.from('licitacao_coletas_situacao').select(COLUNAS_SITUACAO),
     // 1.039: alterações recentes dos certames que passam no mesmo filtro.
     db.rpc('licitacao_eventos_recentes', { p_filtro: filtroParaBanco(filtro), p_dias: 30, p_limite: 40 }),
     // 2.009, 2.017, 2.024, 2.026, 2.027 (migração 0045).
     db.rpc('licitacao_indicadores_graficos', { p_filtro: filtroParaBanco(filtro) }),
+    // 2.030: vistas pela primeira vez por dia nos últimos 30 dias (migração 0058).
+    db.rpc('licitacao_primeiras_observacoes', { p_filtro: filtroParaBanco(filtro), p_dias: 30 }),
   ])
+  if (observacoes.error && observacoes.error.code !== 'PGRST202') console.error('Falha no histórico de primeira observação', observacoes.error)
   if (graficos.error) console.error('Falha nos gráficos de Indicadores', graficos.error)
   const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date())
   const indicadores: Indicador[] = data ?? []
@@ -49,6 +54,9 @@ export default async function DashboardLicitacoes({ searchParams }: { searchPara
       {graficos.error
         ? <p className="rounded-lg border border-amber-900 bg-amber-950 p-4 text-sm text-amber-200">Os gráficos de prazo, órgãos, valores e esfera não puderam ser lidos{graficos.error.code === 'PGRST202' ? ' (falta a migração 0045 no banco)' : ''}.</p>
         : <GraficosIndicadores g={graficos.data as GraficosLicitacoes} filtro={filtro} hoje={hoje} />}
+      {observacoes.error
+        ? <p className="rounded-lg border border-amber-900 bg-amber-950 p-4 text-sm text-amber-200">O histórico de oportunidades vistas por dia não pôde ser lido{observacoes.error.code === 'PGRST202' ? ' (falta a migração 0058 no banco)' : ''}.</p>
+        : <HistoricoObservacoes historico={observacoes.data as Historico} linkSemana={linkOportunidades({ ...filtro, novasDias: 7 })} />}
       {error ? <p role="alert">Falha ao consultar os indicadores.</p> : <>
         {graficos.error && <Link href={linkOportunidades(filtro)} className="block rounded-xl border border-zinc-700 bg-zinc-900 p-5 hover:border-blue-500">
           <span className="block text-sm text-zinc-300">Oportunidades{ativos.length ? ' com estes filtros' : ' no total'} · ver a lista →</span>
