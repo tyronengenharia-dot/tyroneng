@@ -15,7 +15,7 @@ function Aviso({ titulo, texto }: { titulo: string; texto: React.ReactNode }) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-noite px-6 text-papel">
       <div className="max-w-md">
-        <Image src="/brand/tyron-logo-branco.png" alt="Tyron Engenharia" width={67} height={56} className="h-10 w-auto" />
+        <Image src="/brand/tyron-logo-branco-240.png" unoptimized alt="Tyron Engenharia" width={67} height={56} className="h-10 w-auto" />
         <h1 className="mt-10 text-[34px] font-extralight leading-tight tracking-[-0.02em]">{titulo}</h1>
         <div className="mt-4 leading-relaxed text-texto-escuro-3">{texto}</div>
         <Link href="/painel" className="mt-8 inline-block text-[12px] uppercase tracking-[0.18em] text-papel underline underline-offset-8">
@@ -76,7 +76,7 @@ export default async function ObraLayout({ children, params }: Props) {
         <div className="mx-auto max-w-[1200px] px-[clamp(20px,4vw,48px)]">
           <div className="flex h-16 items-center justify-between gap-4">
             <Link href="/painel" className="flex min-w-0 items-center gap-4" aria-label="Suas obras">
-              <Image src="/brand/tyron-logo-branco.png" alt="" width={67} height={56} className="h-9 w-auto flex-none" />
+              <Image src="/brand/tyron-logo-branco-240.png" unoptimized alt="" width={67} height={56} className="h-9 w-auto flex-none" />
               <span aria-hidden="true" className="h-6 w-px flex-none bg-linha-escura" />
               <span className="min-w-0">
                 <span className="block truncate text-[15px] font-medium leading-tight">{d.obra.nome}</span>

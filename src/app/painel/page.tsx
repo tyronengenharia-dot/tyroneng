@@ -22,7 +22,7 @@ export default async function MinhasObras() {
     <main className="min-h-dvh bg-noite text-papel">
       <div className="mx-auto max-w-[1100px] px-[clamp(20px,4vw,48px)] pb-24 pt-[max(24px,env(safe-area-inset-top))]">
         <header className="flex items-center justify-between py-4">
-          <Image src="/brand/tyron-logo-branco.png" alt="Tyron Engenharia" width={67} height={56} className="h-10 w-auto" />
+          <Image src="/brand/tyron-logo-branco-240.png" unoptimized alt="Tyron Engenharia" width={67} height={56} className="h-10 w-auto" />
           <form action={sair}>
             <button className="min-h-11 text-[12px] uppercase tracking-[0.18em] text-texto-escuro-2 hover:text-papel">
               Sair

@@ -35,7 +35,7 @@ export default async function Entrar({ searchParams }: Props) {
         />
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-noite via-noite/50 to-noite/30" />
 
-        <Image src="/brand/tyron-logo-branco.png" alt="Tyron Engenharia" width={67} height={56} className="h-11 w-auto" />
+        <Image src="/brand/tyron-logo-branco-240.png" unoptimized alt="Tyron Engenharia" width={67} height={56} className="h-11 w-auto" />
 
         <div className="max-w-xl pt-16">
           <p className="sobrelinha text-texto-escuro-3">Obra Aberta</p>

@@ -110,11 +110,12 @@ export function SiteHeader() {
         <Container className="flex h-[84px] items-center justify-between gap-6">
           <Link href="/" className={cn('flex-none', foco)} aria-label="Tyron Engenharia: página inicial">
             <Image
-              src={escuro ? '/brand/tyron-logo-branco.png' : '/brand/tyron-logo-preto.png'}
+              src={escuro ? '/brand/tyron-logo-branco-240.png' : '/brand/tyron-logo-preto-240.png'} unoptimized
               alt=""
               width={67}
               height={56}
-              priority
+              loading="eager"
+              fetchPriority="high"
               className="h-12 w-auto md:h-14"
             />
           </Link>
@@ -163,7 +164,7 @@ export function SiteHeader() {
         <Container className="relative flex min-h-full flex-col">
           <div className="flex h-[84px] flex-none items-center justify-between">
             <Image
-              src="/brand/tyron-logo-branco.png"
+              src="/brand/tyron-logo-branco-240.png" unoptimized
               alt=""
               width={67}
               height={56}

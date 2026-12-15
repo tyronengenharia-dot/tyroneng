@@ -18,7 +18,7 @@ export function SiteFooter() {
       <Container>
         <div className="grid gap-12 md:grid-cols-[1.2fr_1fr_1fr] md:gap-16">
           <div>
-            <Image src="/brand/tyron-logo-branco.png" alt="Tyron" width={77} height={64} className="h-16 w-auto" />
+            <Image src="/brand/tyron-logo-branco-240.png" unoptimized alt="Tyron" width={77} height={64} className="h-16 w-auto" />
             <p className="mt-6 max-w-[22em] leading-[1.7]">
               Engenharia para obras particulares de alto padrão, com projetos de escritórios de arquitetura parceiros.
             </p>

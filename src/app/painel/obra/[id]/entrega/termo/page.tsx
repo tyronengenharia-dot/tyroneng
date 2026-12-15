@@ -61,7 +61,7 @@ export default async function TermoPage({ params }: Props) {
             <p className="sobrelinha text-aco">Obra Aberta · {EMPRESA.nome}</p>
             <h1 className="mt-3 text-[clamp(24px,3vw,34px)] font-light leading-tight tracking-[-0.01em]">Termo de entrega e recebimento de obra</h1>
           </div>
-          <Image src="/brand/tyron-logo-preto.png" alt="Tyron Engenharia" width={67} height={56} className="h-12 w-auto flex-none" />
+          <Image src="/brand/tyron-logo-preto-240.png" unoptimized alt="Tyron Engenharia" width={67} height={56} className="h-12 w-auto flex-none" />
         </header>
 
         <dl className="mt-6">
