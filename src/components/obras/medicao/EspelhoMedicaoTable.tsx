@@ -3,6 +3,7 @@
 import React from 'react'
 import { ContratoBloco, MedidoPorItem } from '@/services/medicaoService'
 import { fmt, fmtCurrency, cn } from '@/lib/utils'
+import { somaDasLinhas, somarReais, totalDaLinha } from '@/lib/totaisPlanilha'
 
 type Props = {
   blocos: ContratoBloco[]
@@ -18,16 +19,11 @@ const HEADERS = [
 export function EspelhoMedicaoTable({ blocos, medido }: Props) {
   const temItens = blocos.some(b => b.categorias.some(c => c.itens.length > 0))
 
-  // Totais gerais
-  let gContr = 0
-  let gMed = 0
-  for (const b of blocos)
-    for (const c of b.categorias)
-      for (const it of c.itens) {
-        gContr += it.quantidade * it.valor_unitario
-        gMed += medido[it.id]?.valor ?? 0
-      }
-  const gSaldo = gContr - gMed
+  // Totais gerais: soma das linhas como aparecem (D11)
+  const todos = blocos.flatMap(b => b.categorias.flatMap(c => c.itens))
+  const gContr = somaDasLinhas(todos)
+  const gMed = somarReais(todos.map(it => medido[it.id]?.valor ?? 0))
+  const gSaldo = somarReais([gContr, -gMed])
 
   return (
     <div className="bg-[#0d0d0d] border border-white/[0.08] rounded-2xl overflow-hidden">
@@ -95,9 +91,9 @@ export function EspelhoMedicaoTable({ blocos, medido }: Props) {
 
                           {/* Itens */}
                           {cat.itens.map((it, itemIdx) => {
-                            const contr = it.quantidade * it.valor_unitario
+                            const contr = totalDaLinha(it.quantidade, it.valor_unitario)
                             const med = medido[it.id] ?? { qtd: 0, valor: 0 }
-                            const saldo = contr - med.valor
+                            const saldo = somarReais([contr, -med.valor])
                             const pct = contr > 0 ? (med.valor / contr) * 100 : 0
                             const over = med.valor > contr + 0.005
                             const quitado = !over && saldo < 0.005

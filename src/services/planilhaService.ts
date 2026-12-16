@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabaseClient'
 import { lerTudo } from '@/lib/lerTudo'
+import { centavosDaLinha, somaDasLinhas } from '@/lib/totaisPlanilha'
 import { PlanilhaCategoria, PlanilhaItem, PlanilhaTipo } from '@/types'
 
 // As leituras de lista usam lerTudo: o banco devolve no máximo 1000 linhas por
@@ -136,13 +137,14 @@ export async function getTotaisCusto(obra_id: string): Promise<TotaisCusto | nul
     console.error('getTotaisCusto error:', error)
     return null
   }
-  const totais: TotaisCusto = { custoPlanejado: 0, custoReal: 0 }
+  // Soma das linhas como aparecem, em centavos inteiros (D11).
+  let planejado = 0, real = 0
   for (const it of data) {
-    const valor = Number(it.quantidade) * Number(it.valor_unitario)
-    if (it.tipo === 'custo_planejado') totais.custoPlanejado += valor
-    else totais.custoReal += valor
+    const centavos = centavosDaLinha(it.quantidade, it.valor_unitario)
+    if (it.tipo === 'custo_planejado') planejado += centavos
+    else real += centavos
   }
-  return totais
+  return { custoPlanejado: planejado / 100, custoReal: real / 100 }
 }
 
 export async function createItem(
@@ -191,6 +193,7 @@ export async function deleteItem(id: string): Promise<boolean> {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
+/** Total de uma lista de itens: soma das linhas como aparecem (D11). */
 export function calcTotalItens(itens: PlanilhaItem[]): number {
-  return itens.reduce((sum, i) => sum + i.quantidade * i.valor_unitario, 0)
+  return somaDasLinhas(itens)
 }

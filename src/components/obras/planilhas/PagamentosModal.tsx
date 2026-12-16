@@ -14,6 +14,7 @@ import {
 } from '@/services/custoRealPagamentoService'
 import { Modal, Btn, LoadingSpinner } from '@/components/ui'
 import { fmtCurrency, cn } from '@/lib/utils'
+import { somarReais, totalDaLinha } from '@/lib/totaisPlanilha'
 
 const STATUS_OPTS: { value: PagamentoStatus; label: string }[] = [
   { value: 'pago', label: 'Pago' },
@@ -40,7 +41,7 @@ export function PagamentosModal({ item, obra_id, editavel, contas, onClose, onCh
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
 
-  const itemTotal = (Number(item.quantidade) || 0) * (Number(item.valor_unitario) || 0)
+  const itemTotal = totalDaLinha(item.quantidade, item.valor_unitario)
 
   useEffect(() => {
     let active = true
@@ -138,7 +139,7 @@ export function PagamentosModal({ item, obra_id, editavel, contas, onClose, onCh
   }
 
   const resumo = resumoPagamentos(pagamentos)
-  const diff = resumo.total - itemTotal // >0 sobra, <0 falta
+  const diff = somarReais([resumo.total, -itemTotal]) // >0 sobra, <0 falta
   const bate = Math.abs(diff) < 0.005
 
   const titulo = `${item.codigo ? item.codigo + ' — ' : ''}${item.descricao || 'Item de Custo Real'}`

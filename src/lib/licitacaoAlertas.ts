@@ -44,7 +44,7 @@ export interface OportunidadeAlerta {
 
 export interface Aviso {
   usuarios: string[] | null
-  tipo: 'nova' | 'prazo' | 'alteracao' | 'resultado' | 'documento'
+  tipo: 'nova' | 'prazo' | 'alteracao' | 'resultado' | 'documento' | 'fonte'
   evento: string
   titulo: string
   texto: string | null
@@ -241,17 +241,18 @@ export function diasAte(dia: string, agora: Date): number {
 }
 
 /** Mudança de etapa registrada em `licitacao_movimentacoes` (0051), com quem moveu. */
-export interface MovimentacaoAlerta { id: number; licitacao_id: string; para: string; motivo: string | null; autor: string | null; em: string }
+export interface MovimentacaoAlerta { id: number; licitacao_id: string; de: string | null; para: string; motivo: string | null; autor: string | null; em: string }
 
 /** Resultado registrado em Minhas licitações (vencida ou perdida): avisa o resto da gestão, não quem marcou.
- *  Resultado desfeito (a licitação já não está nessa etapa) não é avisado. O resultado publicado pelo órgão
+ *  Resultado desfeito (a licitação já não está nessa etapa) não é avisado, nem a licitação cadastrada já com
+ *  resultado (`de` vazio: registro de histórico, não notícia). O resultado publicado pelo órgão
  *  (homologação no PNCP) é da Fase 4 (4.012). */
 export function avisosResultado(movimentacoes: MovimentacaoAlerta[], licitacoes: LicitacaoAlerta[], gestao: string[]): Aviso[] {
   const porId = new Map(licitacoes.map(l => [l.id, l]))
   const avisos: Aviso[] = []
   for (const m of movimentacoes) {
     const lic = porId.get(m.licitacao_id)
-    if (!lic || lic.etapa !== m.para || !['vencida', 'perdida'].includes(m.para)) continue
+    if (!m.de || !lic || lic.etapa !== m.para || !['vencida', 'perdida'].includes(m.para)) continue
     const usuarios = m.autor ? gestao.filter(u => u !== m.autor).sort() : null
     if (usuarios && !usuarios.length) continue
     const ganha = m.para === 'vencida'
@@ -317,6 +318,65 @@ export function avisosDocumento(documentos: DocumentoAlerta[], agora: Date): Avi
       texto: cortar([situacao, [limpo(d.categoria), limpo(d.orgao), limpo(d.numero) && `nº ${limpo(d.numero)}`].filter(Boolean).join(' · ')]
         .filter(Boolean).join('\n'), 2000),
       chave: null, licitacao: null, link: ENDERECO_ACERVO,
+    })
+  }
+  return avisos.sort((a, b) => a.evento.localeCompare(b.evento))
+}
+
+// ── 2.093 · Erro e recuperação de fonte ─────────────────────────────────────
+
+/** Linha de `licitacao_coletas_situacao` (0038), a mesma da tela de Fontes. */
+export interface SituacaoFonte {
+  fonte: string
+  estado: string
+  ultima_conclusao: string | null
+  pendente_desde: string | null
+  pendente_erro: string | null
+}
+export const ENDERECO_FONTES = `${BASE}/monitoramento/fontes`
+const PROBLEMA: Record<string, string> = { erro: 'com erro', parada: 'parada', atrasada: 'atrasada' }
+
+/** Um aviso por incidente: o incidente é a última coleta concluída antes dele ("nunca", se não houve), então
+ *  a fonte que segue falhando nos dias seguintes não repete o aviso. Quando a fonte volta a concluir, um aviso
+ *  de recuperação do incidente mais recente ainda sem ele. `avisados` são os eventos de fonte já gravados. */
+export function avisosFonte(situacoes: SituacaoFonte[], avisados: string[], agora: Date): Aviso[] {
+  const ja = new Set(avisados)
+  const avisos: Aviso[] = []
+  for (const s of situacoes) {
+    const fonte = limpo(s.fonte)
+    if (!fonte) continue
+    const marco = s.ultima_conclusao ?? 'nunca'
+    const ultima = s.ultima_conclusao
+      ? `Última coleta concluída em ${dataHora(s.ultima_conclusao)} (há ${Math.max(1, Math.round((agora.getTime() - Date.parse(s.ultima_conclusao)) / HORA))} h).`
+      : 'Ainda não houve coleta concluída.'
+    if (PROBLEMA[s.estado]) {
+      const erro = limpo(s.pendente_erro)
+      avisos.push({
+        usuarios: null, tipo: 'fonte', evento: `fonte:${fonte}:problema:${marco}`,
+        titulo: cortar(`Coleta do ${fonte} ${PROBLEMA[s.estado]}`, 200),
+        texto: cortar([ultima,
+          s.estado === 'erro' && erro ? `Erro: ${cortar(erro, 300)}` : null,
+          s.estado === 'parada' && s.pendente_desde ? `Começou em ${dataHora(s.pendente_desde)} e parou sem registrar erro.` : null,
+          s.estado === 'atrasada' ? 'A coleta diária não concluiu no prazo de 26 horas.' : null,
+          'Enquanto isso, oportunidades novas e alterações dessa fonte podem faltar na Central.',
+        ].filter(Boolean).join('\n'), 2000),
+        chave: null, licitacao: null, link: ENDERECO_FONTES,
+      })
+      continue
+    }
+    if (!s.ultima_conclusao || !['em_dia', 'em_andamento'].includes(s.estado)) continue
+    const prefixo = `fonte:${fonte}:problema:`
+    const incidentes = avisados.filter(e => e.startsWith(prefixo)).map(e => e.slice(prefixo.length))
+      .filter(m => m !== marco)
+      .sort((a, b) => (a === 'nunca' ? -1 : b === 'nunca' ? 1 : a.localeCompare(b)))
+    const ultimo = incidentes.at(-1)
+    if (!ultimo || ja.has(`fonte:${fonte}:recuperada:${ultimo}`)) continue
+    avisos.push({
+      usuarios: null, tipo: 'fonte', evento: `fonte:${fonte}:recuperada:${ultimo}`,
+      titulo: cortar(`Coleta do ${fonte} voltou a funcionar`, 200),
+      texto: cortar([`Concluída em ${dataHora(s.ultima_conclusao)}${ultimo === 'nunca' ? '' : `; a anterior tinha sido em ${dataHora(ultimo)}`}.`,
+        'Confira na tela de Fontes se algum dia ficou sem coleta.'].join('\n'), 2000),
+      chave: null, licitacao: null, link: ENDERECO_FONTES,
     })
   }
   return avisos.sort((a, b) => a.evento.localeCompare(b.evento))

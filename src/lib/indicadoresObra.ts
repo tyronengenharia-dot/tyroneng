@@ -4,9 +4,11 @@
 // Avanço físico: UMA regra para o topo da obra, o Dashboard, o PDF do
 // cronograma e o app do cliente (src/lib/painel/calculos.ts). É a média do %
 // físico das etapas ponderada pela duração de cada uma; se nenhuma etapa tem
-// duração nem datas, vira média simples. Pesar pelo valor da etapa é a
-// decisão D10 do PLANO.obras.md: mudar só aqui deixaria o app do cliente com
-// outro número.
+// duração nem datas, vira média simples. Decisão D10 do PLANO.obras.md: o
+// físico fica pela duração; o físico-financeiro (pelo valor das etapas) é outro
+// indicador, que entra no painel (OB2.01).
+
+import { somaDasLinhas } from '@/lib/totaisPlanilha'
 
 const DIA = 86_400_000
 
@@ -72,15 +74,14 @@ export const EXPLICA_CRITERIO: Record<CriterioAvanco, string> = {
 
 type ItemDeContrato = { quantidade: number; valor_unitario: number }
 
-/** Soma quantidade × preço de todos os itens do contrato (Venda + aditivos fechados). */
+/**
+ * Total do contrato (Venda + aditivos fechados): soma das linhas como aparecem,
+ * cada uma arredondada a 2 casas (D11, `src/lib/totaisPlanilha.ts`).
+ */
 export function totalDoContrato(
   blocos: readonly { categorias: readonly { itens: readonly ItemDeContrato[] }[] }[],
 ): number {
-  let total = 0
-  for (const b of blocos)
-    for (const c of b.categorias)
-      for (const it of c.itens) total += Number(it.quantidade) * Number(it.valor_unitario)
-  return total
+  return somaDasLinhas(blocos.flatMap(b => b.categorias.flatMap(c => c.itens)))
 }
 
 /**

@@ -4,9 +4,10 @@
 // os módulos já liberados (os próximos entram aqui quando forem entregues e testados). Fica no topo, e
 // não como um segundo menu lateral, porque o admin já tem o menu lateral geral à esquerda.
 // Grupos: gestão (o que a Tyron disputa), procura (oportunidades e dados) e configuração.
+import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BarChart3, Bell, Briefcase, CalendarDays, Columns3, DatabaseZap, HardDrive, LayoutDashboard, Map as Mapa, Radar, Tags, type LucideIcon } from 'lucide-react'
+import { BarChart3, Bell, Briefcase, CalendarDays, Columns3, DatabaseZap, FileText, HardDrive, LayoutDashboard, Map as Mapa, Radar, Tags, type LucideIcon } from 'lucide-react'
 import { ENDERECO_NOTIFICACOES, rotuloSino } from '@/lib/licitacaoNotificacoes'
 
 export interface ModuloCentral { nome: string; href: string; icone: LucideIcon; tambem?: string[]; exato?: boolean }
@@ -27,6 +28,8 @@ export const MODULOS_CENTRAL: ModuloCentral[][] = [
     // 1.058, 2.074–2.078: as mesmas oportunidades por município do RJ.
     { nome: 'Mapa', href: `${BASE}/monitoramento/mapa`, icone: Mapa },
     { nome: 'Indicadores', href: `${BASE}/monitoramento/dashboard`, icone: BarChart3 },
+    // 2.101: quantidade e valor por período, cidade, órgão e categoria, com exportação.
+    { nome: 'Relatórios', href: `${BASE}/monitoramento/relatorios`, icone: FileText },
   ],
   [
     { nome: 'Fontes e coletas', href: `${BASE}/monitoramento/fontes`, icone: DatabaseZap },
@@ -65,10 +68,19 @@ export function SinoLink({ naoLidas, atual }: { naoLidas: number | null; atual: 
 
 export function CentralNav({ sino }: { sino?: React.ReactNode } = {}) {
   const ativo = moduloAtivo(usePathname() ?? '')
+  // 2.102 · Em telas estreitas a barra rola de lado; o módulo atual fica sempre à vista (só a barra rola).
+  const barra = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = barra.current, link = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!nav || !link) return
+    const n = nav.getBoundingClientRect(), l = link.getBoundingClientRect()
+    if (l.right > n.right) nav.scrollLeft += l.right - n.right + 16
+    else if (l.left < n.left) nav.scrollLeft -= n.left - l.left + 16
+  }, [ativo])
   return <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0f0f0f]">
     <div className="flex items-center gap-4 px-4 sm:px-6">
       <span className="hidden shrink-0 text-sm font-semibold tracking-tight text-white 2xl:block">Central de Licitações</span>
-      <nav aria-label="Central de Licitações" className="flex w-0 min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+      <nav ref={barra} aria-label="Central de Licitações" className="relative flex w-0 min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
         {MODULOS_CENTRAL.map((grupo, i) => <div key={i} className={`flex shrink-0 items-center gap-0.5 ${i ? 'ml-1 border-l border-white/10 pl-2' : ''}`}>
           {grupo.map(({ nome, href, icone: Icone }) => {
             const atual = ativo === href

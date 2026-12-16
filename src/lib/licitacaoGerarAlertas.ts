@@ -1,4 +1,4 @@
-// 2.090 a 2.092 · Robô dos avisos de oportunidade nova, prazo próximo, alteração, resultado e documento a vencer, chamado ao fim de cada coleta diária
+// 2.090 a 2.093 · Robô dos avisos de oportunidade nova, prazo próximo, alteração, resultado, documento a vencer e fonte, chamado ao fim de cada coleta diária
 // (/api/monitoramento-pncp e /api/coletas-complementares) com o cliente de serviço. As regras estão em
 // licitacaoAlertas.ts; a entrega é `licitacao_notificar` (0068), que não repete o mesmo evento para a
 // mesma pessoa, então rodar duas vezes no dia não duplica nada.
@@ -6,8 +6,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { filtroParaBanco } from '@/lib/licitacaoFiltros'
 import { faltaEstrutura } from '@/lib/licitacaoLeituras'
 import {
-  DIAS_PROCURA_ALTERACOES, DIAS_PROCURA_NOVAS, FILTRO_NOVAS, avisosAlteracao, avisosDocumento, avisosPrazo, avisosResultado, resumoNovas,
-  type Aviso, type DocumentoAlerta, type EventoAlerta, type FavoritoAlerta, type LicitacaoAlerta, type MovimentacaoAlerta, type OportunidadeAlerta,
+  DIAS_PROCURA_ALTERACOES, DIAS_PROCURA_NOVAS, FILTRO_NOVAS, avisosAlteracao, avisosDocumento, avisosFonte, avisosPrazo, avisosResultado, resumoNovas,
+  type Aviso, type DocumentoAlerta, type EventoAlerta, type FavoritoAlerta, type LicitacaoAlerta, type MovimentacaoAlerta, type SituacaoFonte, type OportunidadeAlerta,
 } from '@/lib/licitacaoAlertas'
 
 const COLUNAS = 'chave,objeto,orgao,localidade,encerramento_em,primeira_observacao'
@@ -21,6 +21,7 @@ export interface ResultadoAlertas {
   alteracoes: number     // avisos de alteração montados
   resultados: number     // avisos de resultado montados
   documentos: number     // avisos de documento a vencer montados
+  fontes: number         // avisos de erro ou recuperação de fonte montados
   entregues: number      // notificações criadas (sem contar as que já existiam)
   falhas: string[]
 }
@@ -49,7 +50,7 @@ async function entregar(db: SupabaseClient, a: Aviso): Promise<number> {
 const descrever = (parte: string, e: Erro) => `${parte}: ${faltaEstrutura(e) ? 'falta migração no banco' : e?.message ?? 'erro'}`
 
 export async function gerarAlertas(db: SupabaseClient, agora = new Date()): Promise<ResultadoAlertas> {
-  const r: ResultadoAlertas = { novas: 0, registradas: 0, prazos: 0, alteracoes: 0, resultados: 0, documentos: 0, entregues: 0, falhas: [] }
+  const r: ResultadoAlertas = { novas: 0, registradas: 0, prazos: 0, alteracoes: 0, resultados: 0, documentos: 0, fontes: 0, entregues: 0, falhas: [] }
 
   // Oportunidades novas: as do recorte, vistas pela primeira vez nos últimos dias, ainda não avisadas.
   const candidatas = await db.rpc('licitacao_oportunidades_filtradas',
@@ -96,12 +97,25 @@ export async function gerarAlertas(db: SupabaseClient, agora = new Date()): Prom
     }
   }
 
+  // Fontes: a situação de cada coleta (0038), a mesma da tela de Fontes, e os avisos de fonte já gravados nos
+  // últimos 30 dias (para avisar um incidente uma vez e a recuperação dele uma vez).
+  const [situacao, deFontesJa] = await Promise.all([
+    db.from('licitacao_coletas_situacao').select('fonte,estado,ultima_conclusao,pendente_desde,pendente_erro'),
+    db.from('licitacao_notificacoes').select('evento').eq('tipo', 'fonte')
+      .gt('criada_em', new Date(agora.getTime() - 30 * 86_400_000).toISOString()).limit(5000),
+  ])
+  const deFonte = situacao.error || deFontesJa.error ? []
+    : avisosFonte((situacao.data ?? []) as SituacaoFonte[], [...new Set(((deFontesJa.data ?? []) as { evento: string }[]).map(x => x.evento))], agora)
+  if (situacao.error || deFontesJa.error) r.falhas.push(descrever('situação das fontes', situacao.error ?? deFontesJa.error))
+  r.fontes = deFonte.length
+
   // Documentos do Acervo técnico com validade: não dependem do resto, então não param com ele.
   const docs = await db.from('acervo_documentos').select('id,nome,categoria,orgao,numero,tem_validade,data_validade,dias_renovar')
     .lte('data_validade', new Date(agora.getTime() + 400 * 86_400_000).toISOString().slice(0, 10)).limit(5000)
-  const deDocumento = docs.error ? [] : avisosDocumento((docs.data ?? []) as DocumentoAlerta[], agora)
+  // Fontes e documentos não dependem do resto: entregues mesmo se a leitura das licitações falhar.
+  const independentes = [...deFonte, ...(docs.error ? [] : avisosDocumento((docs.data ?? []) as DocumentoAlerta[], agora))]
   if (docs.error) r.falhas.push(descrever('documentos a vencer', docs.error))
-  r.documentos = deDocumento.length
+  r.documentos = independentes.length - deFonte.length
 
   // O que a equipe acompanha: favoritas de cada pessoa e Minhas licitações (as regras escolhem as etapas).
   const [favoritos, licitacoes, eventos, movimentacoes, gestao] = await Promise.all([
@@ -110,13 +124,13 @@ export async function gerarAlertas(db: SupabaseClient, agora = new Date()): Prom
     db.rpc('licitacao_eventos_recentes', { p_filtro: {}, p_dias: DIAS_PROCURA_ALTERACOES, p_limite: 500 })
       .select('id,chave,tipo,mudancas,ocorrido_em,objeto,orgao,localidade'),
     // Resultados marcados nos últimos 14 dias (cobre coleta que falhou).
-    db.from('licitacao_movimentacoes').select('id,licitacao_id,para,motivo,autor,em').in('para', ['vencida', 'perdida'])
+    db.from('licitacao_movimentacoes').select('id,licitacao_id,de,para,motivo,autor,em').in('para', ['vencida', 'perdida'])
       .gt('em', new Date(agora.getTime() - DIAS_PROCURA_ALTERACOES * 86_400_000).toISOString()).limit(1000),
     db.rpc('licitacao_gestao'),   // 0072
   ])
   if (favoritos.error || licitacoes.error) {
     r.falhas.push(descrever('prazos, alterações e resultados', favoritos.error ?? licitacoes.error))
-    await entregarTodos(db, deDocumento, r)
+    await entregarTodos(db, independentes, r)
     return r
   }
   const favs = (favoritos.data ?? []) as FavoritoAlerta[]
@@ -124,7 +138,7 @@ export async function gerarAlertas(db: SupabaseClient, agora = new Date()): Prom
   const chaves = [...new Set([...favs.map(f => f.chave), ...lics.map(l => l.oportunidade_chave).filter((c): c is string => !!c)])]
   const ops = await emLotes<OportunidadeAlerta>(chaves, lote => db.from('licitacao_oportunidades').select(COLUNAS).in('chave', lote)
     .gt('encerramento_em', agora.toISOString()).lte('encerramento_em', new Date(agora.getTime() + 7 * 86_400_000).toISOString()))
-  const avisos = [...deDocumento]
+  const avisos = [...independentes]
   if (ops.error) r.falhas.push(descrever('prazos', ops.error))
   else { const dePrazo = avisosPrazo(ops.data, favs, lics, agora); r.prazos = dePrazo.length; avisos.push(...dePrazo) }
   // Alteração: suspensão, revogação, anulação, reabertura e retificação publicadas nos últimos 14 dias.

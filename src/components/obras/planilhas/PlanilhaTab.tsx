@@ -18,6 +18,7 @@ import { getObraById } from '@/services/obraService'
 import { PlanilhaCategoria, PlanilhaItem, PlanilhaTipo, PlanilhaHeader, PlanilhaStatus } from '@/types'
 import { Btn, EmptyState, LoadingSpinner } from '@/components/ui'
 import { fmtCurrency, cn } from '@/lib/utils'
+import { totalDaLinha } from '@/lib/totaisPlanilha'
 import { exportPlanilhaPdf, PlanilhaPdfMode } from '@/lib/exportPlanilhaPdf'
 import { PlanilhaEstadoBar } from './PlanilhaEstadoBar'
 import { SelecionarItemModal, SelecaoItem } from './SelecionarItemModal'
@@ -525,7 +526,7 @@ export function PlanilhaTab({
 
                       {/* ── Items ── */}
                       {!cat.collapsed && cat.itens.map((item, itemIdx) => {
-                        const total = item.quantidade * item.valor_unitario
+                        const total = totalDaLinha(item.quantidade, item.valor_unitario)
                         return (
                           <tr
                             key={item.id}

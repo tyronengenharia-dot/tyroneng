@@ -1,5 +1,6 @@
 import { InsumoTipo } from '@/types/insumo'
 import { Etapa } from '@/types'
+import { totalDaLinha } from '@/lib/totaisPlanilha'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Lista de Compras da obra — núcleo de cálculo (funções puras, sem I/O).
@@ -146,7 +147,7 @@ export function explodirServico(
   const mapa = new Map<string, LinhaInsumo>()
   for (const c of composicao) {
     const quantidade = round2((item.quantidade || 0) * (c.coeficiente || 0))
-    const total = round2(quantidade * (c.insumo.valor_unitario || 0))
+    const total = totalDaLinha(quantidade, c.insumo.valor_unitario || 0) // D11: como o banco arredonda
     const ex = mapa.get(c.insumo.id)
     if (ex) {
       ex.quantidade = round2(ex.quantidade + quantidade)

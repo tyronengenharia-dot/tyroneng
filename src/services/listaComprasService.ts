@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabaseClient'
 import { lerTudo } from '@/lib/lerTudo'
+import { totalDaLinha } from '@/lib/totaisPlanilha'
 import { PlanilhaTipo, Etapa } from '@/types'
 import { getEtapasByObra } from '@/services/etapaService'
 import { getPlanilhasStatus, planilhaEditavel } from '@/services/planilhaEstadoService'
@@ -134,7 +135,7 @@ export async function getListaCompras(
         unidade: r.unidade,
         quantidade,
         valor_unitario,
-        total: Math.round(quantidade * valor_unitario * 100) / 100,
+        total: totalDaLinha(quantidade, valor_unitario),
         origem: r.origem ?? 'livre',
       })
     }

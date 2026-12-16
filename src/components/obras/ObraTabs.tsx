@@ -43,6 +43,14 @@ const TABS: { id: ObraTab; label: string }[] = [
   { id: 'entrega',         label: 'Entrega' },
 ]
 
+// Para quem abre uma aba pelo id: o endereço (?aba=custo-real) e a busca rápida (OB1.04).
+export const ABAS_DA_OBRA: readonly { id: ObraTab; label: string }[] = TABS
+
+/** A aba pedida de fora (endereço, busca), se existir; senão, null. */
+export function abaDaObra(valor: string | null | undefined): ObraTab | null {
+  return TABS.find(t => t.id === valor)?.id ?? null
+}
+
 type Props = {
   tab: ObraTab
   setTab: (t: ObraTab) => void

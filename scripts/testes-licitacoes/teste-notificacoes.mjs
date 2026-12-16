@@ -28,9 +28,9 @@ const { CentralNav, SinoLink, moduloAtivo } = await jiti.import(`${repo}/src/com
 // Regras.
 assert.equal(N.lerVisao('todas'), 'todas'); assert.equal(N.lerVisao('arquivadas'), 'arquivadas')
 for (const v of [undefined, '', 'x', ['todas']]) assert.equal(N.lerVisao(v), 'nao-lidas')
-for (const ok of ['/admin/licitacao', '/admin/licitacao/notificacoes', '/admin/licitacao/monitoramento?abertas=1'])
+for (const ok of ['/admin/licitacao', '/admin/licitacao/notificacoes', '/admin/licitacao/monitoramento?abertas=1', '/admin/acervotecnico'])
   assert.equal(N.linkSeguro(ok), ok, ok)
-for (const ruim of [null, '', 'https://fora.com', '//fora.com', '/admin/licitacaox', '/admin/obras', '/admin/licitacao//fora.com',
+for (const ruim of [null, '', 'https://fora.com', '//fora.com', '/admin/licitacaox', '/admin/obras', '/admin/acervotecnicox', '/admin/acervotecnico//fora.com', '/admin/licitacao//fora.com',
   '/admin/licitacao/\\fora', '/admin/licitacao/ x', 'javascript:alert(1)', '/admin/licitacao/' + 'a'.repeat(1000)])
   assert.equal(N.linkSeguro(ruim), null, String(ruim))
 const AGORA = new Date('2026-12-15T18:00:00-03:00')

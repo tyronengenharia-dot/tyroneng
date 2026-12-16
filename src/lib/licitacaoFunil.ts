@@ -35,35 +35,64 @@ export interface Funil {
   semHistorico: number
 }
 
-export function montarFunil(licitacoes: LicitacaoFunil[], movimentacoes: MovimentacaoFunil[]): Funil {
+/** 2.102 · Situação de uma licitação no funil: a etapa atual, até onde chegou e, se descartada, onde parou. */
+export interface AlcanceLicitacao {
+  etapa: Etapa
+  /** Chegou à preparação da proposta (decidiu participar). */
+  preparacao: boolean
+  /** Chegou à disputa (proposta enviada). */
+  disputa: boolean
+  /** Descartada: fase de onde saiu para o descarte. */
+  parada: Exclude<Fase, 'resultado'> | null
+  emAndamento: boolean
+  semHistorico: boolean
+}
+
+/** Movimentações agrupadas por licitação, na ordem recebida (a mais antiga primeiro). */
+export function movimentacoesPorLicitacao(movimentacoes: MovimentacaoFunil[]) {
   const porLicitacao = new Map<string, MovimentacaoFunil[]>()
   for (const m of movimentacoes) porLicitacao.set(String(m.licitacao_id), [...(porLicitacao.get(String(m.licitacao_id)) ?? []), m])
+  return porLicitacao
+}
+
+export function alcanceDaLicitacao(l: LicitacaoFunil, movs: MovimentacaoFunil[]): AlcanceLicitacao {
+  const etapa: Etapa = ehEtapa(l.etapa) ? l.etapa : DO_STATUS[l.status ?? ''] ?? 'em_analise'
+  const visitadas = [etapa, ...movs.flatMap(m => [m.de, m.para])].filter(ehEtapa)
+  // Fase mais adiantada antes do resultado.
+  let maior = Math.max(...visitadas.map(e => FASE.get(e)!).filter(f => f !== 'resultado').map(f => ORDEM[f]), -1)
+  // Vencida e perdida pressupõem proposta enviada; descartada não.
+  if (visitadas.some(e => e === 'vencida' || e === 'perdida')) maior = Math.max(maior, ORDEM.disputa)
+  if (maior < 0) maior = ORDEM.analise
+  let parada: AlcanceLicitacao['parada'] = null
+  if (etapa === 'descartada') {
+    // Onde parou: a etapa de onde saiu para o descarte (a última movimentação para "descartada").
+    const saida = [...movs].reverse().find(m => m.para === 'descartada')?.de
+    const fase = ehEtapa(saida) ? FASE.get(saida)! : null
+    parada = fase && fase !== 'resultado' ? fase : 'analise'
+  }
+  return {
+    etapa, preparacao: maior >= ORDEM.preparacao, disputa: maior >= ORDEM.disputa, parada,
+    emAndamento: etapa !== 'perdida' && etapa !== 'descartada' && FASE.get(etapa) !== 'resultado',
+    semHistorico: !movs.length,
+  }
+}
+
+export function montarFunil(licitacoes: LicitacaoFunil[], movimentacoes: MovimentacaoFunil[]): Funil {
+  const porLicitacao = movimentacoesPorLicitacao(movimentacoes)
   const alcance = { cadastradas: 0, preparacao: 0, disputa: 0, vencida: 0 }
   const paradas = { entrada: 0, analise: 0, preparacao: 0, disputa: 0 }
   let emAndamento = 0, perdidas = 0, descartadas = 0, semHistorico = 0
 
   for (const l of licitacoes) {
-    const etapa: Etapa = ehEtapa(l.etapa) ? l.etapa : DO_STATUS[l.status ?? ''] ?? 'em_analise'
-    const movs = porLicitacao.get(String(l.id)) ?? []
-    if (!movs.length) semHistorico++
-    const visitadas = [etapa, ...movs.flatMap(m => [m.de, m.para])].filter(ehEtapa)
-    // Fase mais adiantada antes do resultado.
-    let maior = Math.max(...visitadas.map(e => FASE.get(e)!).filter(f => f !== 'resultado').map(f => ORDEM[f]), -1)
-    // Vencida e perdida pressupõem proposta enviada; descartada não.
-    if (visitadas.some(e => e === 'vencida' || e === 'perdida')) maior = Math.max(maior, ORDEM.disputa)
-    if (maior < 0) maior = ORDEM.analise
+    const a = alcanceDaLicitacao(l, porLicitacao.get(String(l.id)) ?? [])
+    if (a.semHistorico) semHistorico++
     alcance.cadastradas++
-    if (maior >= ORDEM.preparacao) alcance.preparacao++
-    if (maior >= ORDEM.disputa) alcance.disputa++
-    if (etapa === 'vencida') alcance.vencida++
-    if (etapa === 'perdida') perdidas++
-    else if (etapa === 'descartada') {
-      descartadas++
-      // Onde parou: a etapa de onde saiu para o descarte (a última movimentação para "descartada").
-      const saida = [...movs].reverse().find(m => m.para === 'descartada')?.de
-      const fase = ehEtapa(saida) ? FASE.get(saida)! : null
-      paradas[fase && fase !== 'resultado' ? fase : 'analise']++
-    } else if (FASE.get(etapa) !== 'resultado') emAndamento++
+    if (a.preparacao) alcance.preparacao++
+    if (a.disputa) alcance.disputa++
+    if (a.etapa === 'vencida') alcance.vencida++
+    if (a.etapa === 'perdida') perdidas++
+    else if (a.etapa === 'descartada') { descartadas++; paradas[a.parada!]++ }
+    else if (a.emAndamento) emAndamento++
   }
 
   let anterior: number | null = null

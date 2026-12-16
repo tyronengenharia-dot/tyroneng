@@ -13,6 +13,7 @@ import {
 import { MedicaoBoletim } from '@/types'
 import { Badge, Btn, EmptyState, LoadingSpinner, ProgressBar } from '@/components/ui'
 import { fmtCurrency, fmtDate, cn } from '@/lib/utils'
+import { somaDasLinhas, somarReais } from '@/lib/totaisPlanilha'
 import { EspelhoMedicaoTable } from './EspelhoMedicaoTable'
 import { BoletimMedicaoModal } from './BoletimMedicaoModal'
 
@@ -63,9 +64,10 @@ export function MedicoesTab({ obra_id }: Props) {
 
   // ── Totais ──────────────────────────────────────────────────────────────
   const itens = blocos.flatMap(b => b.categorias.flatMap(c => c.itens))
-  const totalContratado = itens.reduce((s, it) => s + it.quantidade * it.valor_unitario, 0)
-  const totalMedido     = itens.reduce((s, it) => s + (medido[it.id]?.valor ?? 0), 0)
-  const saldo           = totalContratado - totalMedido
+  // Soma das linhas como aparecem (D11), em centavos exatos
+  const totalContratado = somaDasLinhas(itens)
+  const totalMedido     = somarReais(itens.map(it => medido[it.id]?.valor ?? 0))
+  const saldo           = somarReais([totalContratado, -totalMedido])
   const pct             = totalContratado > 0 ? (totalMedido / totalContratado) * 100 : 0
 
   function handleNovo() {

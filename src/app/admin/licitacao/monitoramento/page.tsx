@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { CalendarDays, Columns3, Download, LayoutGrid, List, Map as Mapa, Rows3, SlidersHorizontal } from 'lucide-react'
+import { CalendarDays, Columns3, Download, FileSpreadsheet, LayoutGrid, List, Map as Mapa, Rows3, SlidersHorizontal } from 'lucide-react'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 import { AvisoLeitura } from '@/components/licitacoes/AvisoLeitura'
 import { falhasDaTela } from '@/lib/licitacaoLeituras'
@@ -19,6 +19,8 @@ import { linkCalendario } from '@/lib/licitacaoCalendario'
 import { linkMapa } from '@/lib/licitacaoMapa'
 import { linkKanban } from '@/lib/licitacaoKanban'
 import { MAX_LINHAS_CSV } from '@/lib/licitacaoCsv'
+import { MAX_LINHAS_PDF } from '@/lib/licitacaoPdf'
+import { ExportarPdf } from '@/components/licitacoes/ExportarPdf'
 
 // 2.037 · Uma só tela de procura: tudo o que as três fontes trouxeram, com o filtro comum (2.006)
 // aplicado no banco, em cards, tabela (2.035) ou lista compacta (2.036). Substitui "Oportunidades abertas" e "Catálogo".
@@ -317,7 +319,8 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
       <div>
         <h1 className="text-2xl font-semibold">Oportunidades</h1>
         <p className="mt-1 text-sm text-zinc-400">Tudo o que PNCP, Compras.gov.br e TCE-RJ trouxeram do Rio de Janeiro, com os filtros abaixo.
-          {' '}<Link className={link} href={linkComFiltro('/admin/licitacao/monitoramento/dashboard', filtro)}>Indicadores {ativos.length ? 'com estes filtros' : ''} →</Link></p>
+          {' '}<Link className={link} href={linkComFiltro('/admin/licitacao/monitoramento/dashboard', filtro)}>Indicadores {ativos.length ? 'com estes filtros' : ''} →</Link>
+          {' '}<Link className={link} href={linkComFiltro('/admin/licitacao/monitoramento/relatorios', filtro)}>Relatórios →</Link></p>
       </div>
       <nav aria-label="Atalhos" className="flex flex-wrap gap-2">
         <Link className={`${botao} ${ehInicial ? ativo : inativo}`} href={linkOportunidades(FILTRO_INICIAL, manter)}>Abertas de engenharia</Link>
@@ -483,6 +486,13 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
           {total > 0 && <a className={`${botao} ${inativo}`} href={`/api/licitacoes/exportar?${semPagina}`} download
             title={total > MAX_LINHAS_CSV ? `Exporta as primeiras ${MAX_LINHAS_CSV.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}, na ordem da tela` : `Exporta as ${total.toLocaleString('pt-BR')} da lista para planilha`}>
             <Download className="h-3.5 w-3.5" /> CSV{total > MAX_LINHAS_CSV ? ` (${MAX_LINHAS_CSV.toLocaleString('pt-BR')} primeiras)` : ''}</a>}
+          {/* 2.099: a mesma lista em Excel, tipada, com as colunas escolhidas na tabela e uma aba com os filtros. */}
+          {total > 0 && <a className={`${botao} ${inativo}`} href={`/api/licitacoes/exportar?formato=xlsx&${semPagina}`} download
+            title={`Planilha do Excel com ${total > MAX_LINHAS_CSV ? `as primeiras ${MAX_LINHAS_CSV.toLocaleString('pt-BR')}` : `as ${total.toLocaleString('pt-BR')}`}, as colunas escolhidas na tabela e uma aba com os filtros`}>
+            <FileSpreadsheet className="h-3.5 w-3.5" /> Excel</a>}
+          {/* 2.100: relatório PDF paginado com período, filtros e fontes. */}
+          {total > 0 && <ExportarPdf consulta={semPagina} className={`${botao} ${inativo}`}
+            titulo={`Relatório em PDF com ${total > MAX_LINHAS_PDF ? `as primeiras ${MAX_LINHAS_PDF.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}` : `as ${total.toLocaleString('pt-BR')}`}, o período, os filtros e as fontes`} />}
         </div>
       </div>
 

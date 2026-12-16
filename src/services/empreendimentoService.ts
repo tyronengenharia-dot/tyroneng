@@ -2,6 +2,7 @@
 // Só admin lê e grava (RLS). O cálculo fica em src/lib/viabilidade.ts.
 import { supabase } from '@/lib/supabaseClient'
 import { lerTudo } from '@/lib/lerTudo'
+import { somaDasLinhas } from '@/lib/totaisPlanilha'
 import { curvaDoCronograma, type Premissas, type Resultado } from '@/lib/viabilidade'
 import { getResumoFinanceiroObra } from '@/services/financeiroObraService'
 
@@ -112,9 +113,7 @@ export async function dadosDasObras(ids: string[], comRealizado = false): Promis
         .in('obra_id', ids).order('id', { ascending: true }).range(de, ate)),
   ])
   for (const id of ids) {
-    const orcamento = (itens.data ?? [])
-      .filter(i => i.obra_id === id)
-      .reduce((a, i) => a + (Number(i.quantidade) || 0) * (Number(i.valor_unitario) || 0), 0)
+    const orcamento = somaDasLinhas((itens.data ?? []).filter(i => i.obra_id === id))
     const das = (etapas.data ?? []).filter(e => e.obra_id === id)
     const c = curvaDoCronograma(das)
     const inicio = das.map(e => e.data_inicio).filter(Boolean).sort()[0] ?? ''

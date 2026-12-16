@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf'
 import autoTable, { Styles, RowInput } from 'jspdf-autotable'
 import { fmtCurrency, fmtDate } from '@/lib/utils'
+import { somarReais } from '@/lib/totaisPlanilha'
 import {
   GrupoEtapa,
   ItemSemComposicao,
@@ -139,7 +140,7 @@ export async function exportListaComprasPdf(opts: {
   }
 
   function insumoTable(insumos: LinhaInsumo[], startY: number, totalLabel: string) {
-    const total = insumos.reduce((s, i) => s + i.total, 0)
+    const total = somarReais(insumos.map(i => i.total))
     autoTable(doc, {
       startY,
       margin: { top: 31, left: M, right: M, bottom: 16 },

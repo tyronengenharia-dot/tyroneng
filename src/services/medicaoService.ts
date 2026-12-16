@@ -5,6 +5,7 @@ import { getPlanilhasStatus } from '@/services/planilhaEstadoService'
 import { linkArquivo } from '@/lib/arquivos'
 import { totalDoContrato } from '@/lib/indicadoresObra'
 import { lerTudo } from '@/lib/lerTudo'
+import { centavosDaLinha, somarReais, totalDaLinha } from '@/lib/totaisPlanilha'
 
 // As funções da tabela antiga `medicoes` (medição por % da obra) saíram em
 // 15/12/2026 (OB0.06): nenhuma tela as usava. A tabela continua no banco.
@@ -62,13 +63,14 @@ export async function getBoletinsComTotais(
       .range(de, ate)
   )
 
-  const totals: Record<string, number> = {}
+  // Valor do boletim = soma das linhas como aparecem, em centavos (D11).
+  const centavos: Record<string, number> = {}
   if (error) console.error('getBoletinsComTotais error:', error)
   else
     for (const r of data)
-      totals[r.boletim_id] = (totals[r.boletim_id] ?? 0) + Number(r.quantidade) * Number(r.valor_unitario)
+      centavos[r.boletim_id] = (centavos[r.boletim_id] ?? 0) + centavosDaLinha(r.quantidade, r.valor_unitario)
 
-  return boletins.map(b => ({ ...b, valor: totals[b.id] ?? 0 }))
+  return boletins.map(b => ({ ...b, valor: (centavos[b.id] ?? 0) / 100 }))
 }
 
 /** Emite um boletim (RPC) — só funciona com a Venda 'fechada'. Devolve o id. */
@@ -235,7 +237,7 @@ export async function getMedidoPorItem(
   for (const r of data) {
     const cur = map[r.planilha_item_id] ?? { qtd: 0, valor: 0 }
     cur.qtd += Number(r.quantidade)
-    cur.valor += Number(r.quantidade) * Number(r.valor_unitario)
+    cur.valor = somarReais([cur.valor, totalDaLinha(r.quantidade, r.valor_unitario)])
     map[r.planilha_item_id] = cur
   }
   return map
@@ -263,12 +265,11 @@ export async function getMedicaoResumo(obra_id: string): Promise<MedicaoResumo> 
   ])
 
   const totalContratado = totalDoContrato(contrato.blocos)
-  let totalMedido = 0
-  for (const b of contrato.blocos)
-    for (const c of b.categorias)
-      for (const it of c.itens) totalMedido += medido[it.id]?.valor ?? 0
+  const totalMedido = somarReais(
+    contrato.blocos.flatMap(b => b.categorias.flatMap(c => c.itens.map(it => medido[it.id]?.valor ?? 0))),
+  )
 
-  const saldo = totalContratado - totalMedido
+  const saldo = somarReais([totalContratado, -totalMedido])
   const pct = totalContratado > 0 ? (totalMedido / totalContratado) * 100 : 0
   return {
     totalContratado,

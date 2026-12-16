@@ -2,6 +2,7 @@ import jsPDF from 'jspdf'
 import autoTable, { RowInput } from 'jspdf-autotable'
 import { fmtCurrency } from '@/lib/utils'
 import { PlanilhaItem, PlanilhaCategoria } from '@/types'
+import { somaDasLinhas, somarReais, totalDaLinha } from '@/lib/totaisPlanilha'
 
 type CatComItens = PlanilhaCategoria & { itens: PlanilhaItem[] }
 
@@ -10,8 +11,8 @@ export type PlanilhaPdfMode = 'resumo' | 'completa'
 type ObraInfo = { name: string; client?: string | null; location?: string | null }
 
 const fmtQtd = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 4 })
-const calcCat = (itens: PlanilhaItem[]) =>
-  itens.reduce((s, i) => s + i.quantidade * i.valor_unitario, 0)
+// Soma das linhas como aparecem (D11): o PDF fecha com a tela.
+const calcCat = (itens: PlanilhaItem[]) => somaDasLinhas(itens)
 
 // Cores (print-friendly: fundo branco, texto escuro)
 const HEAD_FILL: [number, number, number] = [24, 24, 24]
@@ -30,7 +31,7 @@ export function exportPlanilhaPdf(opts: {
   const W = 210
   const M = 14
 
-  const totalGeral = categorias.reduce((s, c) => s + calcCat(c.itens), 0)
+  const totalGeral = somarReais(categorias.map(c => calcCat(c.itens)))
   const totalItens = categorias.reduce((s, c) => s + c.itens.length, 0)
 
   // Cabeçalho repetido em todas as páginas
@@ -121,7 +122,7 @@ export function exportPlanilhaPdf(opts: {
           fmtQtd(it.quantidade),
           it.unidade || '',
           fmtCurrency(it.valor_unitario),
-          fmtCurrency(it.quantidade * it.valor_unitario),
+          fmtCurrency(totalDaLinha(it.quantidade, it.valor_unitario)),
         ])
       })
     })

@@ -11,7 +11,7 @@ import { avancoFisicoDetalhado, totalDoContrato, valorDaObra } from '@/lib/indic
 import { Etapa, Obra } from '@/types'
 
 import { ObraHeader }       from '@/components/obras/ObraHeader'
-import { ObraTabs, ObraTab } from '@/components/obras/ObraTabs'
+import { ObraTabs, ObraTab, abaDaObra } from '@/components/obras/ObraTabs'
 import { DashboardTab }     from '@/components/obras/dashboard/DashboardTab'
 import { FinanceiroTab }    from '@/components/obras/financeiro/FinanceiroTab'
 import { PlanejamentoTab }  from '@/components/obras/planejamento/PlanejamentoTab'
@@ -60,10 +60,14 @@ export default function ObraPage() {
   const id       = params?.id as string
 
   const [obra, setObra]           = useState<Obra | null>(null)
-  // ?aba=obra-aberta abre direto numa aba (link "Configurar no sistema" do painel do cliente;
-  // ?aba=briefing vem do e-mail de briefing enviado; ?aba=chamados, do aviso de chamado)
-  const abaInicial = busca.get('aba')
-  const [tab, setTab]             = useState<ObraTab>(abaInicial === 'obra-aberta' || abaInicial === 'entrega' || abaInicial === 'briefing' || abaInicial === 'chamados' ? abaInicial : 'dashboard')
+  // ?aba=<id> abre direto em qualquer aba: ?aba=obra-aberta (link "Configurar no sistema" do
+  // painel do cliente), ?aba=briefing (e-mail de briefing), ?aba=chamados (aviso de chamado) e
+  // a busca rápida (OB1.04), que pode trocar a aba com a obra já aberta. Trocar de aba
+  // atualiza o endereço sem criar histórico: F5 fica na aba.
+  const abaDaUrl = abaDaObra(busca.get('aba'))
+  const [tab, setTab]             = useState<ObraTab>(abaDaUrl ?? 'dashboard')
+  const [abaVista, setAbaVista]   = useState(abaDaUrl)
+  const [versaoTopo, setVersaoTopo] = useState(0)
   const [loading, setLoading]     = useState(true)
   const [topo, setTopo]           = useState<Topo | null>(null)
   const [etapas, setEtapas]       = useState<Etapa[] | null>(null)
@@ -89,10 +93,33 @@ export default function ObraPage() {
   }, [id, router])
 
   // Ao sair de uma planilha, o topo é relido (antes relia a cada troca de aba).
-  function mudarAba(nova: ObraTab) {
+  function trocarAba(nova: ObraTab) {
     if (nova === tab) return
-    if (ABAS_DO_TOPO.has(tab)) lerTopo(id).then(setTopo)
+    if (ABAS_DO_TOPO.has(tab)) setVersaoTopo(v => v + 1)
     setTab(nova)
+  }
+
+  // O endereço mudou sem trocar de página: a busca rápida abriu outra aba desta obra (sem aba,
+  // é a própria obra: Dashboard), ou "voltar" desfez isso.
+  if (abaDaUrl !== abaVista) {
+    setAbaVista(abaDaUrl)
+    trocarAba(abaDaUrl ?? 'dashboard')
+  }
+
+  useEffect(() => {
+    if (versaoTopo === 0) return
+    let active = true
+    lerTopo(id).then(t => { if (active) setTopo(t) })
+    return () => {
+      active = false
+    }
+  }, [id, versaoTopo])
+
+  function mudarAba(nova: ObraTab) {
+    trocarAba(nova)
+    const p = new URLSearchParams(window.location.search)
+    p.set('aba', nova)
+    window.history.replaceState(null, '', `?${p}`)
   }
 
   // Etapa salva ou excluída no Planejamento: o avanço do topo acompanha na hora.

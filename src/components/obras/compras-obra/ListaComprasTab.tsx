@@ -25,6 +25,7 @@ import { GerarSolicitacaoModal } from './GerarSolicitacaoModal'
 import { InsumoTipo } from '@/types/insumo'
 import { KpiCard, LoadingSpinner, EmptyState, Btn } from '@/components/ui'
 import { fmtCurrency, fmtDate, cn } from '@/lib/utils'
+import { somarReais } from '@/lib/totaisPlanilha'
 
 // Lista de Compras da obra: explode os serviços do Custo Planejado nos seus
 // insumos (material / mão de obra / equipamento) e organiza como lista de compra —
@@ -319,7 +320,7 @@ export function ListaComprasTab({ obra_id }: { obra_id: string }) {
             <SectionCard
               title="Itens sem detalhamento"
               sub="SINAPI / EMOP / texto livre — sem composição para explodir"
-              right={<span className="font-mono text-sm font-semibold text-white/50">{fmtCurrency(semComposicao.reduce((s, i) => s + i.total, 0))}</span>}
+              right={<span className="font-mono text-sm font-semibold text-white/50">{fmtCurrency(somarReais(semComposicao.map(i => i.total)))}</span>}
             >
               <div className="overflow-x-auto">
                 <table className="w-full text-sm" style={{ minWidth: 620 }}>

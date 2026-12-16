@@ -23,6 +23,7 @@ import {
   faltaContaOuComprovante,
 } from '@/components/financeiro/ContaComprovanteFields'
 import { fmt, fmtCurrency, fmtDateShort, cn } from '@/lib/utils'
+import { somaDasLinhas, totalDaLinha } from '@/lib/totaisPlanilha'
 
 type Props = {
   obra_id: string
@@ -86,7 +87,8 @@ export function BoletimMedicaoModal({ obra_id, boletim, onClose, onSaved }: Prop
   const itensContrato = blocos.flatMap(b => b.categorias.flatMap(c => c.itens))
 
   function totalDoBoletim() {
-    return itensContrato.reduce((sum, it) => sum + num(qty[it.id] ?? '') * it.valor_unitario, 0)
+    // Soma das linhas como aparecem (D11): o mesmo valor que o banco e o app do cliente calculam.
+    return somaDasLinhas(itensContrato.map(it => ({ quantidade: num(qty[it.id] ?? ''), valor_unitario: it.valor_unitario })))
   }
 
   function preencherSaldo() {
@@ -309,7 +311,7 @@ export function BoletimMedicaoModal({ obra_id, boletim, onClose, onSaved }: Prop
                                         over ? 'text-red-400' : 'text-white/50'
                                       )}>{fmt(saldoApos)}</td>
                                       <td className="px-3 py-1.5 text-right font-mono text-green-400 text-xs">
-                                        {fmtCurrency(atual * it.valor_unitario)}
+                                        {fmtCurrency(totalDaLinha(atual, it.valor_unitario))}
                                       </td>
                                     </tr>
                                   )

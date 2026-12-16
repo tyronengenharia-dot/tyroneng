@@ -4,6 +4,7 @@ import { lerObra } from '@/lib/painel/dados'
 import { dataCurta, numero, pct, reais, reaisRedondo } from '@/lib/painel/formato'
 import { Barra, Cabecalho, Numero, Pagina, TituloSecao, Vazio } from '@/components/painel/ui'
 import { cn } from '@/lib/utils'
+import { totalDaLinha } from '@/lib/totaisPlanilha'
 
 export const metadata: Metadata = { title: 'Financeiro' }
 
@@ -160,7 +161,7 @@ export default async function Financeiro({ params }: Props) {
                                 {numero(i.quantidade)} {i.unidade ?? ''}
                               </td>
                               <td className="whitespace-nowrap py-2.5 pr-3 text-right tabular-nums">{reais(i.valor_unitario)}</td>
-                              <td className="whitespace-nowrap py-2.5 pr-3 text-right tabular-nums">{reais(i.quantidade * i.valor_unitario)}</td>
+                              <td className="whitespace-nowrap py-2.5 pr-3 text-right tabular-nums">{reais(totalDaLinha(i.quantidade, i.valor_unitario))}</td>
                               <td className="whitespace-nowrap py-2.5 text-right tabular-nums text-aco">
                                 {i.quantidade > 0 ? pct(Math.min(100, (i.medido_qtd / i.quantidade) * 100)) : '—'}
                               </td>

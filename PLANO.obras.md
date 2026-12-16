@@ -4,14 +4,14 @@ Fonte: pedido do Rodrigo em 15/12/2026: estudo da área de Obras, seção por se
 
 Este plano é separado do `PLANO.central-licitacoes.md` e do `PLANO.obra-aberta.md`; não misturar. Onde um item daqui encosta no painel do cliente (Obra Aberta), vale a regra de lá: **o cliente nunca vê custo, margem, BDI ou preço de fornecedor**.
 
-## Ponto de retomada — 16/12/2026 (decisões D1 a D11 respondidas; OB0.10 em andamento)
+## Ponto de retomada — 16/12/2026 (OB1.01 a OB1.04 no código; menu novo, Catálogo e busca em teste)
 
-**Estado:** OB0.01 a OB0.09 no código e conferidas com dados reais (Diário de 15/12 e de 16/12), sem commit: o Rodrigo commita. O Rodrigo respondeu as decisões D1 a D11 em 16/12 (tabela "Decisões tomadas"). A D11 virou a **OB0.10** (total = soma das linhas como aparecem), feita antes da navegação porque mexe no valor do contrato. Da D8 nasceu a D12, que só pesa na OB8. **Próximo:** terminar a OB0.10 e depois a **OB1.01**. Próxima migration livre: **0072** (a 0071 foi usada pelo Obra Aberta, `0071_obra_chamados`; conferir de novo com `ls supabase/migrations` na hora). Contagem: **9 de 79** itens feitos.
+**Estado:** fase OB0 completa: OB0.01 a OB0.10 no código e conferidas com dados reais (Diário de 15/12 e de 16/12), sem commit: o Rodrigo commita. O Rodrigo respondeu as decisões D1 a D11 em 16/12 (tabela "Decisões tomadas"); da D8 nasceu a D12, que só pesa na OB8. A OB0.10 (D11, total = soma das linhas como aparecem) tem a migration **0073 PENDENTE**: o Rodrigo aplica `supabase/migrations/0073_total_soma_das_linhas.sql` no SQL Editor junto com o deploy do código. Até lá, o app do cliente e o caixa seguem com a conta antiga (diferença de centavos; hoje nenhum valor fechado muda). **OB1.01 a OB1.03 (16/12):** o menu novo em grupos está pronto atrás da chave `NAV_V2`, desligada por padrão, e no lugar de Insumos, Serviços e Referências tem um item só, o Catálogo (`/admin/catalogo`, com abas). Ninguém vê diferença, a não ser o admin, que tem "✦ Testar o menu novo" no pé do menu antigo. A escolha vale só naquele navegador e tem volta pelo "Voltar ao menu antigo". O menu antigo continua com os 3 links e as páginas de sempre. A OB1.01 fecha quando o Rodrigo usar e aprovar (ou pedir ajustes). **OB1.04 (16/12):** a busca rápida mora no menu novo, atrás da mesma chave: Ctrl+K, "/" ou o botão Buscar; acha obra, aba de obra ("magari custo" abre o Custo Real da MAGARI), insumo, serviço, página e ações, sem ligar para acento. **Próximo:** o teste do Rodrigo (menu novo, Catálogo e busca); em paralelo, a **OB1.05** (obra em 6 áreas com subabas, também atrás da `NAV_V2`). Próxima migration livre: **0075** (em 16/12 a Central usou a 0072 e a 0074, e esta frente a 0073; conferir de novo com `ls supabase/migrations` na hora). Contagem: **13 de 79** itens feitos.
 
 ## Como usar este plano
 
 - Cada item tem ID (`OB<fase>.<nº>`), caixa, **O que muda**, **Como**, **Pronto quando** e **Teste**. Esforço: **P** (parte de uma sessão), **M** (uma sessão), **G** (duas ou mais).
-- Migration: o número só se define na hora de criar. Conferir o próximo livre com `ls supabase/migrations` (outras frentes criam migrations em paralelo: em 15/12 a Central usou a 0068 e a 0070, e o site a 0069; em 16/12 o Obra Aberta usou a 0071; o próximo livre era 0072). Toda migration tem `.down.sql`, teste no PGlite (padrão `scripts/testes-empreendimentos/teste-0065.mjs`) e é aplicada pelo Rodrigo no SQL Editor do projeto TyronGestão. **Nunca** pelo conector MCP da sessão (ele aponta para outro projeto).
+- Migration: o número só se define na hora de criar. Conferir o próximo livre com `ls supabase/migrations` (outras frentes criam migrations em paralelo: em 15/12 a Central usou a 0068 e a 0070, e o site a 0069; em 16/12 o Obra Aberta usou a 0071, a Central a 0072 e a OB0.10 a 0073; o próximo livre era 0074). Toda migration tem `.down.sql`, teste no PGlite (padrão `scripts/testes-empreendimentos/teste-0065.mjs`) e é aplicada pelo Rodrigo no SQL Editor do projeto TyronGestão. **Nunca** pelo conector MCP da sessão (ele aponta para outro projeto).
 - Contas novas ficam em funções puras em `src/lib/` com teste em `scripts/testes-obras/` (padrão `scripts/testes-empreendimentos/teste-viabilidade.ts`).
 - Conferir telas com dados reais: o Rodrigo entra uma vez no navegador do app (a sessão fica guardada). O Claude não digita senha.
 - Depois de cada entrega: marcar a caixa, escrever no Diário (o que mudou, testes, erros, pendências), atualizar a contagem e o ponto de retomada. `tsc --noEmit` e `eslint` limpos antes de dar como pronto.
@@ -60,6 +60,10 @@ Este plano é separado do `PLANO.central-licitacoes.md` e do `PLANO.obra-aberta.
 | 16/12/2026 | **D9:** as peças novas (menu, painel) usam a cara da marca (laranja `#FF5A1F` e as fontes do site), com o contraste AA do `PLANO.obra-aberta.md`. |
 | 16/12/2026 | **D10:** **avanço físico** ponderado só pela duração das etapas, como hoje (o mesmo no sistema, no app do cliente e no PDF; sem migration). **Avanço físico-financeiro** ponderado pelo valor das etapas, como indicador à parte no painel (OB2.01). |
 | 16/12/2026 | **D11:** total de planilha = **soma das linhas como aparecem** (cada linha arredondada a 2 casas), em todas as telas, PDFs, medições e no app do cliente (OB0.10). |
+| 16/12/2026 | Chave `NAV_V2` (OB1.01): a escolha menu novo ou antigo fica no navegador de cada pessoa (`localStorage`), e o padrão para todos vem de uma variável do build. Com cookie, o servidor já desenharia o menu certo na primeira carga, mas todas as telas do admin passariam a ser montadas a cada pedido. Na fase de teste, um instante do menu antigo ao recarregar a página vale menos que isso. |
+| 16/12/2026 | Catálogo (OB1.03): enquanto o menu novo está em teste, `/admin/insumos`, `/admin/servicos` e `/admin/referencias` continuam abrindo as telas de sempre, sem redirecionar. O menu antigo depende delas, e redirecionar agora mudaria a tela de quem não pediu o teste (D1: mostrar antes de trocar). O redirecionamento para a aba certa entra na troca definitiva. |
+| 16/12/2026 | Busca rápida (OB1.04), catálogo **na memória**, não no servidor como dizia o "Como": ao abrir, a caixa lê obras, insumos e serviços (só os campos da lista: 198 insumos e 35 serviços hoje) e guarda a leitura; na vez seguinte abre na hora com ela e relê por trás. O `ilike` do banco não ignora acento ("abracadeira" não acharia "Abraçadeira"), e ignorar acento no banco pede migration (`unaccent`). Se o catálogo passar de uns 5.000 itens, volta para o servidor com `unaccent`. |
+| 16/12/2026 | Busca rápida (OB1.04) **no menu novo**, não no layout do admin: fica atrás da `NAV_V2` junto com ele (D1) e vai junto na troca definitiva. Feita à mão, sem `cmdk`: o `<dialog>` nativo já cuida do foco, do Esc e de ficar por cima de tudo. |
 | 16/12/2026 | Leituras de lista em páginas por um ajudante só, `src/lib/lerTudo.ts`: pede a contagem junto com a 1ª página e busca o resto em paralelo, com a ordem sempre terminada em `id`. Se uma página falha, a leitura inteira volta vazia com o erro, **nunca um total pela metade**: um "—" ou uma lista vazia avisam que algo deu errado; um total menor passaria por certo. |
 | 15/12/2026 | Princípios do plano: (1) nada digitado duas vezes: o dado nasce num lugar e os outros leem; (2) todo número do painel diz de onde vem e leva até lá com um clique; (3) as 4 regras das planilhas continuam valendo (Custo Real travado até aprovar o Custo Planejado; aditivo só depois da Venda fechada; serviço só de insumos; planilha sem digitação livre); (4) o cliente nunca vê custo, margem ou BDI. |
 
@@ -530,7 +534,7 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
 
   Teste: `scripts/testes-obras/teste-ler-tudo.ts`, 20 OK. Cobre 2500 linhas com o banco limitado a 1000 (3 consultas) e a 500 (5 consultas); 0, 1, 999, 1000, 1001 e 12.345 linhas; leitura sem contagem; erro na 1ª página e numa do meio; mais de 200 mil linhas; e páginas sem sobreposição nem buraco. Conferida logado em 16/12 (Diário).
 
-- [ ] **OB0.10 — Total igual à soma das linhas como aparecem (D11).** (achado em 16/12)
+- [x] **OB0.10 — Total igual à soma das linhas como aparecem (D11).** (achado em 16/12; feito em 16/12, migration 0073 pendente)
   *O que muda:* cada tela soma de um jeito. A planilha, o topo, Medições, os PDFs, o Financeiro, o caixa e o app do cliente somam quantidade × preço sem arredondar; a Lista de Compras soma as linhas já arredondadas. No mesmo orçamento, dois totais podem diferir em centavos (Custo Planejado da Pavimentação Marapoã: R$ 371.474,39 na planilha e R$ 371.474,38 na Lista de Compras).
   *Como:*
   - Uma função só em `src/lib/`: o total da linha arredondado a 2 casas como o banco faz (meio centavo para longe do zero, conta em decimal exato, sem erro de ponto flutuante) e a soma das linhas.
@@ -540,33 +544,94 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
   *Pronto quando:* planilha, topo, Medições, Lista de Compras, Financeiro, PDFs e app do cliente mostram o mesmo total, igual à soma das linhas visíveis.
   *Teste:* teste da função (meio centavo, preço com 4 casas, valores grandes, quantidade negativa) e PGlite com as funções do banco. · *Esforço:* M
 
+  *Feito em 16/12:*
+  - A regra está em `src/lib/totaisPlanilha.ts`: `totalDaLinha`, `somaDasLinhas` e `somarReais`. A conta é feita em centavos inteiros com BigInt (sem a forma literal `0n`, porque o projeto compila para ES2017).
+  - Usam a regra:
+    - planilha: linha, categoria, Total Geral e a base do BDI (`calcTotalItens`), mais o topo (`getTotaisCusto`);
+    - Custo Real: linha e pagamentos;
+    - Medições: contratado, medido, saldo, espelho e modal do boletim;
+    - Lista de Compras: explosão e itens sem detalhamento;
+    - PDFs da planilha e da Lista de Compras;
+    - o contrato (`totalDoContrato`), Empreendimentos e o app do cliente (total da linha).
+  - Ficaram de fora, de propósito: estoque, Solicitação de Compra, valores de etapa do cronograma (não são quantidade × preço) e as quantidades da Memória de Cálculo.
+  - Banco: `0073_total_soma_das_linhas.sql` e `.down.sql`. Trocam `sum(q * v)` por `sum(round(q * v, 2))` em 10 pontos: 8 em `painel_obra`, 1 em `painel_avisos_pendentes` e 1 na view `movimentacoes_consolidadas`. A view repete `security_invoker` (o `create or replace view` troca as opções) e as permissões da 0027.
+  - Antes de trocar, nenhum valor fechado mudava: a única Venda fechada (MAGARI CUCINA) dá R$ 98.117,31 nas duas contas, e não há aditivo fechado nem boletim aprovado ou pago.
+  - *Observação:* o preço de venda gerado pelo BDI tem até 4 casas (`round4` em `bdiService.ts`). É daí que vêm as frações de centavo nas linhas da Venda.
+
 ### Fase OB1 — Navegação (sem migration)
 
 - [ ] **OB1.01 — Mostrar antes de trocar.**
   *Como:* menu novo e obra em áreas convivem com os antigos atrás da chave `NAV_V2` (variável de ambiente ou preferência do usuário) até o OK do Rodrigo (D1, D9).
   *Pronto quando:* o Rodrigo usou e aprovou ou pediu ajustes. · *Esforço:* P
-- [ ] **OB1.02 — Menu lateral em grupos (A1).**
+  *Código pronto em 16/12, falta o uso do Rodrigo:*
+  - A chave fica em `src/lib/navV2.ts` (`useNavV2`, `navV2Ligada`). O padrão vem de `NEXT_PUBLIC_NAV_V2=1` no build; sem a variável, vale o menu antigo. A escolha de cada pessoa vale mais que o padrão e fica no navegador (`localStorage`, chave `tyron:navegacao`), pelo `src/lib/preferenciaTela.ts`.
+  - O admin troca pelo pé do menu: "✦ Testar o menu novo" e "Voltar ao menu antigo".
+  - Ao aprovar: ligar o padrão (variável no build da Cloudflare ou trocar o padrão no código), usar uns dias e apagar o menu antigo junto com a chave.
+  - Na mesma troca, `/admin/insumos`, `/admin/servicos` e `/admin/referencias` passam a redirecionar para a aba certa do Catálogo (`/admin/catalogo?aba=…`, OB1.03). Até lá o menu antigo precisa delas.
+  - A obra em áreas (OB1.05) usa a mesma chave.
+- [x] **OB1.02 — Menu lateral em grupos (A1).** (16/12, atrás da `NAV_V2`)
   *Como:* `Sidebar.tsx` passa a ter `grupos[]`; abre o grupo da página atual; lembra o recolhido (localStorage: é preferência de tela, não dado da empresa); ícones `lucide-react`; papéis por item mantidos: o gestor continua sem Obras (D8).
   *Pronto quando:* 15 links em 5 grupos; admin, gestor e funcionário veem o mesmo que hoje (tabela de conferência no Diário). · *Esforço:* M
-- [ ] **OB1.03 — Catálogo único.**
+  *Feito em 16/12:*
+  - Os links saíram do `Sidebar.tsx` para `src/components/layout/menuAdmin.ts`, uma lista só para os dois menus, com os papéis de sempre.
+  - O menu novo está em `src/components/layout/SidebarV2.tsx`: Início no topo e 5 grupos (Obras, Suprimentos, Financeiro, Comercial, Empresa), um aberto por vez, o da página atual. Um grupo fechado que contém a página mostra um ponto laranja.
+  - Ícones lucide. Marca (D9): Archivo pela classe `.marca`, fundo `noite`, barra e ícone `sinal` no item aceso, texto claro sobre escuro.
+  - Fixo ao rolar a página; lembra se está recolhido (`tyron:menu-recolhido`).
+  - Link novo sem grupo cai em "Outros" e nunca some.
+  - São 19 links (Início + 18; "Obras do site" entrou depois do estudo). Ficam 17 quando a OB1.03 juntar Insumos, Serviços e Referências em "Catálogo".
+  - O teste é o `scripts/testes-obras/teste-menu.ts`.
+- [x] **OB1.03 — Catálogo único.** (16/12, atrás da `NAV_V2`)
   *Como:* `/admin/catalogo` com abas Insumos | Serviços | Referências, reaproveitando as 3 páginas como componentes; `/admin/insumos`, `/admin/servicos` e `/admin/referencias` redirecionam para a aba certa.
   *Pronto quando:* links antigos funcionam e o menu tem 1 item no lugar de 3. · *Esforço:* P
-- [ ] **OB1.04 — Busca rápida Ctrl+K (A2).**
+  *Feito em 16/12:*
+  - `/admin/catalogo` tem abas Insumos, Serviços e Referências, e a aba fica na URL (`?aba=servicos`). Trocar de aba não empilha histórico: F5 fica na aba, e "voltar" sai do Catálogo. Sem aba, ou com uma aba que não existe, abre Insumos.
+  - As 3 telas viraram componentes sem mudar o conteúdo: `TabelaInsumos`, `TabelaServicos` e `TabelaReferencias`, nas pastas de componentes de cada uma. As páginas antigas só chamam o componente.
+  - A lista das abas fica em `src/components/catalogo/abas.ts`, e é dela que a página e o menu novo tiram as abas.
+  - No menu novo, o grupo Obras tem Obras, Empreendimentos e Catálogo. O item "Catálogo" também fica aceso nas páginas antigas. O menu novo tem 17 itens para o admin (19 links no antigo) e 4 para o funcionário (6 no antigo).
+  - A barra de abas segue a cara da marca (D9), como o menu novo.
+  - **Diferente do "Como":** os endereços antigos ainda não redirecionam, porque o menu antigo depende deles enquanto a `NAV_V2` está em teste (D1). O redirecionamento entra na troca definitiva (lista da OB1.01).
+  - As abas não filtram por papel: os 3 links têm os mesmos papéis (admin e funcionário), e o `teste-menu.ts` avisa se isso mudar.
+- [x] **OB1.04 — Busca rápida Ctrl+K (A2).** (16/12, atrás da `NAV_V2`)
   *Como:* componente `BuscaRapida` no layout do admin; obras e subabas na memória; catálogo buscado no servidor (`ilike`, limite 20); ações. Sem biblioteca nova, a não ser que a feita à mão fique pior que `cmdk` (decidir na hora e registrar).
   *Pronto quando:* "joá custo" abre o Custo Real da obra certa em 3 teclas; funciona só com teclado.
   *Teste:* função de ranqueamento pura testada (nome exato > começo > contém). · *Esforço:* M
+  *Feito em 16/12:*
+  - Abre com Ctrl+K (⌘K no Mac), com "/" fora de um campo de texto ou pelo botão "Buscar" no alto do menu novo. ↑ ↓ escolhem e dão a volta na lista, Enter abre, Esc ou um clique fora fecham.
+  - Acha, sem ligar para acento ou maiúscula:
+    - obra, pelo nome, pelo cliente ou pelo local;
+    - aba de obra: "magari custo" abre o Custo Real da MAGARI. Dentro de uma obra basta a aba ("custo", "diario"). Há sinônimos (rdo → Diário, cronograma → Planejamento, pagamentos → Custo Real). Em empate vence a aba mais usada: Custo Real antes de Custo Planejado. Só o nome da obra abre a obra, sem listar as 18 abas;
+    - insumo e serviço, pelo código ou pela descrição. Abre o Catálogo já filtrado (`?aba=insumos&busca=<código>`);
+    - as páginas do menu e as abas do Catálogo;
+    - ações: Nova obra, Novo insumo e Novo serviço. Os dois últimos abrem o formulário ali mesmo, com o cursor no 1º campo; Esc fecha. Ao salvar, o aviso traz "Ver no Catálogo".
+  - O ranqueamento fica em `src/lib/buscaRapida.ts` (puro). A ordem é nome igual à busca, nome que começa com ela, palavra igual, começo de palavra e, por último, a busca no meio de uma palavra. Todo termo digitado precisa aparecer. Sem nada digitado, a lista mostra as obras (em andamento primeiro) e as ações. São até 14 resultados, com limite por tipo.
+  - Quem vê o quê segue o menu: só entra o que o papel vê lá. O gestor fica sem obras e sem catálogo (D8); o funcionário tem os dois, sem preço.
+  - A caixa é `src/components/layout/BuscaRapida.tsx`: um `<dialog>` nativo com a cara da marca (D9), papéis de acessibilidade de lista de opções e contagem de resultados para leitor de tela.
+  - **A obra abre em qualquer uma das 18 abas pelo endereço** (`?aba=custo-real`), não só nas 4 de antes. Clicar numa aba atualiza o endereço sem criar histórico, e o F5 fica na aba.
+  - Na mesma página (outra aba da obra aberta, outra aba do Catálogo), a busca muda só o endereço, pelo histórico do navegador. A troca é imediata, sem pedir a página ao servidor, e "voltar" desfaz.
+  - **Diferente do "Como":** catálogo na memória e a caixa no menu novo, não no layout (as duas na tabela "Decisões tomadas"). A ação "Diário de hoje — <obra>" da A2 ficou para a OB1.07, que cria o "+ Diário de hoje".
 - [ ] **OB1.05 — Obra em 6 áreas com subabas (A3).**
   *Como:* `ObraTabs.tsx` vira `ObraNav` com `AREAS`; `?aba=<subaba>` com `router.replace`; última subaba por obra lembrada; `dashboard` → `painel` com redirecionamento.
   *Pronto quando:* os 17 destinos abrem por link; voltar e F5 funcionam; os links `?aba=obra-aberta`, `?aba=briefing` (e-mail) e `?aba=entrega` continuam abrindo a subaba certa. · *Esforço:* M
+  *Adiantado na OB1.04:*
+  - As 18 abas de hoje já abrem por `?aba=`, inclusive os links antigos.
+  - O clique grava a aba no endereço com `window.history.replaceState`: sem histórico novo e sem ida ao servidor, que o Next acompanha. Foi preferido ao `router.replace`.
+  - A página segue o endereço quando ele muda sem recarregar (busca rápida, "voltar").
+  - Ao virar `ObraNav`, manter isso e a lista de abas da busca (`ABAS_DA_OBRA`, `PALAVRAS_DA_ABA` e `ORDEM_DE_USO` em `src/lib/buscaRapida.ts`; o `teste-busca.ts` avisa se uma aba sumir).
+  *Visto na OB1.04:*
+  - Em 1440 px, as 18 abas passam da largura e a página inteira rola para o lado: 2209 px de conteúdo para 1425 visíveis. A barra não rola sozinha porque o `<main>` do layout cresce com ela.
+  - Por isso, a aba aberta por link pode ficar fora da vista (ex.: Entrega).
+  - Com as 6 áreas isso deve sumir. Mesmo assim, a barra precisa rolar sozinha e trazer a aba ativa para a vista.
 - [ ] **OB1.06 — Cabeçalho compacto e fixo (A4).**
   *Como:* uma linha com nome, situação, cliente, local, "faltam X dias / atrasada X dias" e avanço; sem `#id`; fixo ao rolar junto com as áreas.
   *Pronto quando:* a página ganha espaço vertical e o prazo aparece em dias. · *Esforço:* P
 - [ ] **OB1.07 — Ações rápidas no topo da obra.**
   *Como:* + Diário de hoje (modal do RDO com a data de hoje); + Pagamento (busca o item do Custo Real e abre o `PagamentosModal`); + Medição (desabilitado com explicação se a Venda não está fechada); + Decisão para o cliente (modal do Obra Aberta).
   *Pronto quando:* as 4 ações funcionam de qualquer subaba e a tela atualiza depois. · *Esforço:* M
+  *Da OB1.04:* a busca rápida ganha a ação "Diário de hoje — <obra>" (a A2 pede), usando o mesmo modal. As ações da busca ficam em `acoesDaBusca`, em `src/lib/buscaRapida.ts`.
 - [ ] **OB1.08 — O que cada papel vê dentro da obra (D3).**
   *Como:* `AREAS[].papeis` com `useRole`; funcionário sem Orçamento, Financeiro e Cliente e sem valores no Painel; Lista de Compras sem preços.
   *Pronto quando:* entrando como funcionário, nenhum R$ de custo, margem ou pagamento aparece. Aviso no Diário: o banco ainda libera até a OB8.01. · *Esforço:* M
+  *Da OB1.04:* a busca rápida lista abas da obra (`src/lib/buscaRapida.ts`) e precisa do mesmo filtro por papel, senão o funcionário acha pela busca uma aba que a tela esconde.
 - [ ] **OB1.09 — Área da fase em destaque.**
   *Como:* ponto na área recomendada pela situação da obra (A3).
   *Pronto quando:* obra em orçamento aponta Orçamento; em andamento aponta Execução. · *Esforço:* P
@@ -655,7 +720,7 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
 - [ ] **OB4.03 — "Detalhar custo" na planilha (D2).**
   *Como:* colunas, faixa de totais e % no rodapé; itens antigos com a divisão "pelo catálogo atual" (explosão de `src/lib/listaCompras.ts`); SINAPI/EMOP como "sem detalhamento" (D5).
   *Pronto quando:* o total por tipo do Custo Planejado bate com o da Lista de Compras. · *Esforço:* M
-  *Achado 16/12:* hoje os totais já diferem em centavos. No Custo Planejado da Pavimentação Marapoã, a planilha mostra R$ 371.474,39 (a conta sem arredondar dá 371.474,3866), e a Lista de Compras, que soma as linhas arredondadas, mostra R$ 371.474,38. A D11 foi decidida em 16/12 (soma das linhas como aparecem) e entra antes, na OB0.10.
+  *Achado 16/12:* hoje os totais já diferem em centavos. No Custo Planejado da Pavimentação Marapoã, a planilha mostra R$ 371.474,39 (a conta sem arredondar dá 371.474,3866), e a Lista de Compras, que soma as linhas arredondadas, mostra R$ 371.474,38. Resolvido na OB0.10 (16/12): a planilha passou a mostrar R$ 371.474,38, igual à Lista de Compras.
 - [ ] **OB4.04 — Nova janela "Adicionar itens" (D3).**
   *Como:* busca, recentes e mais usados, filtros, barra de divisão, cesta com quantidades, teclado, gravação em lote (`createItens` numa chamada); SINAPI/EMOP buscados no servidor.
   *Pronto quando:* adicionar 10 serviços com quantidade leva menos de 1 minuto. · *Esforço:* G
@@ -810,3 +875,161 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
   - O Início mostrava "0%" para obra sem cronograma e a contava na média, enquanto o topo da obra dizia "—". Corrigido nesta rodada (ver OB0.02): agora mostra "sem etapas", e a média vai de 5% para 20%, com "2 de 8 com cronograma".
   - Centavo de arredondamento entre a planilha e a Lista de Compras, que já existia antes da OB0.09. Virou a decisão D11 e uma nota na OB4.03.
 - **Próximo:** respostas às decisões D1 a D11; depois a OB1.01.
+
+### 16/12/2026 — OB0.10: total = soma das linhas como aparecem (D11; código + migration 0073)
+
+- **Decisões:** o Rodrigo respondeu D1 a D11 (tabela "Decisões tomadas"). A D11 virou a OB0.10, feita antes da OB1 porque mexe no valor do contrato.
+- **Mudou:**
+  - `src/lib/totaisPlanilha.ts` (novo), aplicado nas telas, nos PDFs, nas medições e no app do cliente (lista na OB0.10).
+  - `supabase/migrations/0073_total_soma_das_linhas.sql` e `.down.sql`. Foram gerados a partir das definições atuais (0062, 0055 e 0009), então a volta restaura exatamente o que havia.
+  - O número 0072 já tinha sido usado pela Central (`0072_licitacao_notificacoes_acervo`).
+- **Testes:**
+  - `teste-totais.ts`: OK. Cobre meio centavo, preço de 3 e 4 casas, negativos, notação científica e valor grande. Bate com o Postgres em 3000 pares aleatórios, como texto e como número do JSON; a conta antiga erraria 15 desses centavos. A soma de 500 linhas é igual ao `sum(round(q * v, 2))` do banco. A Lista de Compras também é coberta.
+  - `teste-0073.ts` (PGlite, novo): OK. Monta a cadeia do app do cliente (0048 a 0062) e a view do caixa (0009 + 0027), aplica a 0073 duas vezes, volta e reaplica. Confere:
+    - contratado, medido, pago, categorias, aditivo e boletins iguais aos da tela;
+    - o e-mail de avisos e o caixa iguais aos da tela;
+    - o saldo da conta passa de 46,12 para 46,13, igual ao boletim pago;
+    - só as 10 linhas das somas mudam;
+    - a volta deixa as 3 definições idênticas às originais;
+    - `security_invoker`, permissões, `security definer` e `search_path` não mudam;
+    - um cliente sem acesso não vê nada do caixa nem abre o painel.
+  - `teste-indicadores.ts` 21 OK e `teste-ler-tudo.ts` 20 OK. `tsc --noEmit` limpo; `eslint` sem erro (1 aviso de `<img>` que já existia no `PagamentosModal`).
+- **Conferido com dados reais** (`localhost:3101`, logado):
+  - Pavimentação Marapoã:
+    - o Custo Planejado passou de R$ 371.474,39 para **R$ 371.474,38** no topo e no Total Geral. As 11 linhas da tela somam R$ 371.474,38, igual à Lista de Compras;
+    - a Venda segue em R$ 615.891,93 (29 linhas, a mesma soma).
+  - MAGARI CUCINA: topo "Contratado R$ 98.117,31". As 57 linhas do espelho de Medições somam R$ 98.117,31, igual ao "TOTAL DO CONTRATO".
+  - Topo sem mudança: Caxias R$ 476.299,94, Nova Iguaçu R$ 247.989,53 e São João de Meriti R$ 168.725,25.
+  - Início sem mudança (20%, "2 de 8 com cronograma"). Console e servidor sem erro.
+  - A view do caixa existe no banco real: o Financeiro a lê com resposta 200, então a 0009 está aplicada.
+- **Não conferido:**
+  - O app do cliente e o caixa no banco real dependem da 0073 aplicada.
+  - Os PDFs usam a mesma função da tela, mas não foram baixados.
+- **Próximo:** o Rodrigo aplica a 0073 com o deploy; depois, OB1.01.
+
+### 16/12/2026 — OB1.01 e OB1.02: chave NAV_V2 e menu em grupos (código, sem migration)
+
+- **Mudou:**
+  - `src/lib/preferenciaTela.ts` e `src/lib/navV2.ts` (novos). A preferência é lida com `useSyncExternalStore`, sem `setState` em efeito, e acompanha outras abas.
+  - `src/components/layout/menuAdmin.ts` (novo): a lista única de links e as funções puras (`itensVisiveis`, `montarMenuV2`, `itemAtivo`, `grupoDaRota`, `grupoAberto`).
+  - `src/components/layout/SidebarV2.tsx` (novo).
+  - `src/components/layout/Sidebar.tsx`: escolhe o menu pela chave. O menu antigo ficou com o mesmo HTML e as mesmas classes; só ganhou, para o admin, o botão "✦ Testar o menu novo".
+- **Conferência por papel** (`teste-menu.ts`; os dois menus mostram os mesmos links de antes da mudança):
+
+  | Papel | Links | Menu novo |
+  | --- | --- | --- |
+  | admin | 19 | Início · Obras (Obras, Empreendimentos, Insumos, Serviços, Referências) · Suprimentos (Compras, Estoque) · Financeiro (Financeiro, Bancos, Empréstimos) · Comercial (Pedidos do site, Obras do site, Propostas e Contratos, Licitações) · Empresa (Agenda, Gestão de Pessoas, Documentos Gerais, Configurações) |
+  | gestor | 2 | Comercial (Licitações) · Empresa (Documentos Gerais); continua sem Obras (D8) |
+  | funcionário | 6 | Obras (Obras, Insumos, Serviços, Referências) · Suprimentos (Compras, Estoque) |
+  | viewer, ou papel ainda carregando | 0 | nada |
+
+- **Testes:**
+  - `teste-menu.ts`: 37 OK. Cobre o menu antigo igual ao de antes (cópia de 16/12), cada papel nos dois menus, links em exatamente um grupo, "Outros", item aceso, grupo aberto e a chave.
+  - `teste-totais.ts` e `teste-0073.ts` voltaram a passar (ver incidente abaixo).
+  - `tsc --noEmit` limpo; `eslint` sem aviso nos arquivos tocados.
+- **Conferido no navegador** (`localhost:3101`, logado como admin):
+  - O menu antigo segue com os 19 links e ganhou o botão de teste.
+  - O menu novo abre na fonte Archivo, com fundo `noite`, fixo ao rolar.
+  - Na obra, abre o grupo Obras com "Obras" aceso. Clicar em Financeiro abre esse grupo e fecha Obras, que fica com o ponto laranja.
+  - Recolher: 64 px com os 19 ícones, e continua recolhido depois do F5. Expandir volta.
+  - "Voltar ao menu antigo" funciona. Console sem erro.
+  - No fim, a escolha foi apagada do navegador do app, que ficou como antes.
+- **Incidente: risco no build, corrigido.**
+  - Às 10:21 outra frente instalou o `fflate` (é dela a mudança no `package.json`). O `npm install` removeu o `@electric-sql/pglite`, que é instalado com `--no-save`.
+  - Os testes `teste-totais.ts` e `teste-0073.ts` importavam o pacote direto. O `next build` checa os tipos de todos os arquivos do `tsconfig` (`**/*.ts`), `scripts/` inclusive (conferido em `node_modules/next/dist/lib/typescript/runTypeCheck.js`). Por isso o build da Cloudflare quebraria se esses testes fossem para o commit.
+  - Corrigido: os testes abrem o banco por `scripts/testes-obras/pglite.ts`, que carrega o pacote por um nome em variável, com tipo próprio. Sem o pacote, o teste para com a instrução de instalação.
+  - Os testes foram rodados com o pacote instalado numa pasta temporária, fora do projeto.
+- **Servidor:** já havia um `next dev` deste projeto na porta 3101 (PID 39508), que não foi iniciado por esta frente, e o Next 16 não sobe um segundo na mesma pasta. A conferência usou esse servidor, sem pará-lo.
+- **Próximo:** o Rodrigo testa o menu novo (botão no pé do menu, só admin). Em paralelo, a OB1.03 (Catálogo único).
+
+### 16/12/2026 — OB1.03: Catálogo único (código, sem migration)
+
+- **Mudou:**
+  - `src/app/admin/catalogo/page.tsx` (novo): a página com `Suspense`, que o Next exige para ler a URL com `useSearchParams` numa página estática; sem ele, o build quebra.
+  - `src/components/catalogo/CatalogoAbas.tsx` e `src/components/catalogo/abas.ts` (novos): a barra de abas e a lista das abas.
+  - `src/components/insumos/TabelaInsumos.tsx`, `src/components/servicos/TabelaServicos.tsx` e `src/components/referencias/TabelaReferencias.tsx` (novos): as telas, iguais às de antes byte a byte, fora o nome da função e um comentário (conferido com `diff` contra o último commit).
+  - `src/app/admin/insumos/page.tsx`, `src/app/admin/servicos/page.tsx` e `src/app/admin/referencias/page.tsx`: só chamam o componente.
+  - `src/components/layout/menuAdmin.ts`: um item do menu novo pode juntar vários links antigos (`junta`). O item passou a dizer quais links cobre (`cobre`), e `itemV2Ativo` acende o item também nas páginas que ele cobre.
+  - `src/components/layout/SidebarV2.tsx`: usa `itemV2Ativo`.
+- **Conferência por papel** (`teste-menu.ts`; cada papel chega aos mesmos lugares nos dois menus):
+
+  | Papel | Links no menu antigo | Itens no menu novo |
+  | --- | --- | --- |
+  | admin | 19 | 17 (o grupo Obras tem Obras, Empreendimentos e Catálogo) |
+  | gestor | 2 | 2 (Licitações e Documentos Gerais; continua sem Obras) |
+  | funcionário | 6 | 4 (Obras, Catálogo, Compras e Estoque) |
+  | viewer, ou papel ainda carregando | 0 | 0 |
+
+- **Testes:** `teste-menu.ts` deu 52 OK. Entraram:
+  - o Catálogo no lugar dos 3 links;
+  - quem visse só um dos 3 links teria o Catálogo cobrindo só esse;
+  - os mesmos papéis nas 3 abas;
+  - os nomes das abas iguais aos dos links;
+  - a aba lida da URL;
+  - o item aceso nas páginas antigas.
+
+  `tsc --noEmit` limpo; `eslint` sem aviso nos arquivos tocados.
+- **Conferido no navegador** (`localhost:3101`, logado como admin):
+  - **Menu antigo:** `/admin/insumos`, `/admin/servicos` e `/admin/referencias` abrem como antes: 198 insumos (179 materiais, 12 de mão de obra e 7 equipamentos), 35 serviços com custo médio de R$ 333,17, e Referências vazia (nenhuma tabela importada).
+  - **Menu novo:** o grupo Obras tem Obras, Empreendimentos e Catálogo. Na página antiga de Referências, o item aceso é "Catálogo".
+  - **Catálogo:**
+    - Abre na aba Insumos, com os mesmos números das páginas antigas.
+    - A aba Serviços troca a URL para `?aba=servicos` sem criar item novo no histórico, e o F5 mantém a aba.
+    - Referências mostra o mesmo que a página antiga.
+    - "Voltar", depois de trocar de aba, leva à página anterior (Obras).
+    - Em 1440 px as abas cabem e se alinham com o conteúdo, sem rolagem lateral.
+  - **Corrigido na conferência:** o sublinhado da aba ativa saía 1 px da barra e criava uma rolagem vertical de 15 px. Agora a linha de baixo da barra é uma sombra interna, e o sublinhado fica por cima dela.
+  - Console sem erro. No fim, o navegador ficou de novo no menu antigo, sem escolha guardada.
+- **Servidor:** o mesmo `next dev` que já estava na porta 3101. O servidor desta sessão não sobe na mesma pasta.
+- **Próximo:** o Rodrigo testa o menu novo e o Catálogo. Em paralelo, a OB1.04 (Busca rápida Ctrl+K).
+
+### 16/12/2026 — OB1.04: Busca rápida Ctrl+K (código, sem migration)
+
+- **Mudou:**
+  - `src/lib/buscaRapida.ts` (novo): a busca, pura. Faz a comparação sem acento e os pontos, guarda as abas da obra com sinônimos e ordem de uso, e diz quem vê o quê (`permissoesDaBusca`, `paginasDaBusca`, `acoesDaBusca`).
+  - `src/components/layout/BuscaRapida.tsx` (novo): a caixa. Lê obras, insumos e serviços com `lerTudo`, só o que o papel vê, e guarda a última leitura. Se uma parte falha, fica a leitura anterior dela, e o rodapé avisa.
+  - `src/components/layout/SidebarV2.tsx`:
+    - o botão Buscar e os atalhos (Ctrl+K, ⌘K e "/");
+    - os formulários Novo insumo e Novo serviço, que só baixam quando abrem e ficam fora do `<aside>` para não ficarem atrás da página;
+    - o aviso "Insumo cadastrado", com "Ver no Catálogo".
+  - `src/components/obras/ObraTabs.tsx`: exporta a lista das abas (`ABAS_DA_OBRA`) e `abaDaObra`. É só acréscimo; a barra não mudou.
+  - `src/app/admin/obras/[id]/page.tsx`:
+    - qualquer aba abre por `?aba=`;
+    - a página segue o endereço quando ele muda sem recarregar;
+    - o clique numa aba grava `?aba=` com `replaceState`;
+    - a releitura do topo ao sair de uma planilha passou para um efeito (`versaoTopo`), como pede a regra do React 19 de não ler dados durante o desenho.
+  - `src/components/catalogo/CatalogoAbas.tsx`, `TabelaInsumos.tsx` e `TabelaServicos.tsx`: com `?busca=`, a tabela já abre filtrada (`buscaInicial`). As páginas antigas não passam nada e ficam iguais.
+- **Testes:** `scripts/testes-obras/teste-busca.ts` deu 38 OK. Cobre:
+  - a ordem nome igual > começa com > palavra igual > começo de palavra > no meio;
+  - "joá custo" dá Custo Real e logo depois Custo Planejado, e "joa custo plan" dá Custo Planejado;
+  - "magari custo", "MAGARI rdo", a obra pelo cliente e pelo local, e "pref caxias medic";
+  - só o nome da obra, sem abas, e só a aba fora de uma obra, sem nada;
+  - a obra aberta na tela;
+  - "abracadeira" sem cedilha, o código exato, o código com `&` e `/` no endereço, e o insumo inativo marcado;
+  - páginas e ações;
+  - gestor e funcionário;
+  - papel ainda carregando, nada digitado e os limites;
+  - as listas de abas e o endereço das 18 abas.
+
+  `teste-menu.ts` continua 52 OK. `tsc --noEmit` limpo; `eslint` sem aviso nos arquivos tocados.
+- **Conferido no navegador** (`localhost:3101`, admin, menu novo ligado só para o teste; tudo pelo teclado, fora a troca de menu e o clique numa aba):
+  - Menu antigo: Ctrl+K não faz nada, porque a busca é do menu novo.
+  - Ctrl+K, "magari custo", Enter: abre a MAGARI CUCINA no Custo Real (`?aba=custo-real`). São as 3 teclas do "Pronto quando".
+  - Dentro da MAGARI, "/", "diario", Enter troca para o Diário na mesma página, e o topo é relido ao sair do Custo Real. "custo" põe o Custo Real da MAGARI em primeiro, e "voltar" desfaz a troca.
+  - Clique numa aba: o endereço muda sem item novo no histórico, e o F5 fica na aba (Medições). O link antigo `?aba=obra-aberta` abre a Obra Aberta.
+  - Setas: ↓↓ chega ao 3º; ↑ no 1º dá a volta até o último, que entra na vista. Esc fecha.
+  - "abracadeira" acha `Abraçadeira Tipo Copo 1"` (ABRAC-0001). Enter abre o Catálogo na aba Insumos, com a busca preenchida e 1 linha.
+  - "serviços", estando no Catálogo, troca para a aba Serviços na hora (35 serviços, sem filtro).
+  - "novo insumo" e "novo serviço": o formulário abre por cima de tudo, com o cursor no Código, e o Esc fecha. Nada foi salvo.
+  - Console sem erro desta frente. No fim, o navegador voltou ao menu antigo, sem escolha guardada.
+- **Corrigido na conferência:**
+  - Na mesma página, a troca de aba levava ~3 s, porque o `router.push` pedia a página de novo ao servidor. Agora a busca muda só o endereço: em menos de 300 ms e sem pedido ao servidor.
+  - Logo depois de abrir a página, as letras digitadas após o Ctrl+K se perdiam enquanto a caixa baixava, e o Enter abria a obra em vez do Custo Real. A caixa passou a vir junto com o menu (é pequena); os formulários continuam baixando só quando abrem.
+  - O formulário aberto pela busca ficava sem cursor, e o Tab passava pelo menu inteiro antes de chegar nele. Também não fechava com Esc. Agora o cursor vai ao 1º campo e o Esc fecha.
+  - Escolher a própria obra estando nela não fazia nada; agora volta ao Dashboard.
+- **Visto e anotado:**
+  - Em 1440 px, as 18 abas da obra passam da largura, e a aba aberta pela busca pode ficar fora da vista. Já era assim; foi anotado na OB1.05.
+  - No servidor de desenvolvimento, o atalho só responde depois que o menu carrega o papel: até ~10 s enquanto o servidor recompila. No site publicado os arquivos já vêm prontos.
+  - Fora desta frente: a aba Obra Aberta pediu `painel_push` e o banco respondeu 404 (tabela não encontrada), mas a 0060, que cria essa tabela, está registrada como aplicada. Fica para a frente do Obra Aberta conferir.
+- **Servidor:** o mesmo `next dev` que já estava na porta 3101.
+- **Próximo:** o Rodrigo testa o menu novo, o Catálogo e a busca. Em paralelo, a OB1.05 (obra em 6 áreas com subabas, também atrás da `NAV_V2`).

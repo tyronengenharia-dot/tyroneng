@@ -93,7 +93,7 @@ console.log('alterações: favorita a quem favoritou antes; em Minhas licitaçõ
 
 // 2.092 · resultado e documento a vencer
 const G1 = 'g1', G2 = 'g2', G3 = 'g3'
-const mov = (id, lic, para, autor, motivo = null) => ({ id, licitacao_id: lic, para, motivo, autor, em: '2026-12-14T15:00:00Z' })
+const mov = (id, lic, para, autor, motivo = null, de = 'em_disputa') => ({ id, licitacao_id: lic, de, para, motivo, autor, em: '2026-12-14T15:00:00Z' })
 const res2 = A.avisosResultado([
   mov(10, 'l-w', 'vencida', G1), mov(11, 'l-p', 'perdida', null, '  Preço   acima do vencedor '), mov(12, 'l-d', 'vencida', G1),
   mov(14, 'l-w', 'perdida', G2),               // perdida e depois corrigida para vencida: só a vencida
@@ -111,6 +111,7 @@ assert.equal(rp.titulo, 'Perdida: Licitação l-p')
 assert.equal(rp.texto.replace(/\u00a0/g, ' '), 'Marcada como perdida em 14/12.\nNossa proposta: R$ 99.000,00.\nMotivo: Preço acima do vencedor')
 assert.equal(A.avisosResultado([mov(15, 'l-s', 'vencida', G3)], [L('l-s', 'vencida')], [G1, G2]).length, 1, 'autor fora da gestão: todos recebem')
 assert.deepEqual(A.avisosResultado([mov(13, 'l-s', 'vencida', G1)], [L('l-s', 'vencida')], [G1]), [], 'só quem marcou na gestão: ninguém a avisar')
+assert.deepEqual(A.avisosResultado([mov(16, 'l-s', 'vencida', G1, null, null)], [L('l-s', 'vencida')], [G1, G2]), [], 'cadastrada já vencida: histórico, sem aviso')
 
 assert.equal(A.diasAte('2026-12-15', AGORA), 0); assert.equal(A.diasAte('2026-12-16', AGORA), 1); assert.equal(A.diasAte('2026-12-01', AGORA), -14)
 assert.deepEqual([[-1, 0], [0, 0], [7, 0], [8, 0], [30, 0], [31, 0], [60, 60], [61, 60], [67, 60], [68, 60]].map(([d, r]) => A.faixaDocumento(d, r)),
@@ -133,6 +134,32 @@ assert.match(porId.d.texto, /^Vence em 09\/01\/2027 \(em 25 dias\)\. O órgão l
 assert.equal(porId.h.texto, 'Vence em 25/12/2026 (em 10 dias).\nHabilitação')
 assert.ok(ds.every(a => a.usuarios === null && a.tipo === 'documento' && a.link === '/admin/acervotecnico'))
 console.log('resultado: aviso ao resto da gestão, com valor ou motivo; desfeito, nada; documentos: vencido, sem tempo hábil, com antecedência (régua da tela do Acervo), sem validade fora')
+
+// 2.093 · erro e recuperação de fonte
+const sf = (fonte, estado, ultima, extra = {}) => ({ fonte, estado, ultima_conclusao: ultima, pendente_desde: null, pendente_erro: null, ...extra })
+const ONTEM = '2026-12-14T11:47:50Z'
+let fs = A.avisosFonte([
+  sf('PNCP', 'em_dia', '2026-12-15T11:03:00Z'), sf('Compras.gov.br', 'sem_coleta', null), sf('TCE-RJ', 'erro', ONTEM, { pendente_erro: '  HTTP 503   no TCE ' }),
+], [], AGORA)
+assert.deepEqual(fs.map(a => a.evento), [`fonte:TCE-RJ:problema:${ONTEM}`], 'em dia e sem coleta não avisam')
+assert.equal(fs[0].titulo, 'Coleta do TCE-RJ com erro'); assert.equal(fs[0].usuarios, null); assert.equal(fs[0].link, '/admin/licitacao/monitoramento/fontes')
+assert.equal(fs[0].texto, 'Última coleta concluída em 14/12 às 08:47 (há 24 h).\nErro: HTTP 503 no TCE\nEnquanto isso, oportunidades novas e alterações dessa fonte podem faltar na Central.')
+// O mesmo incidente com outro estado no dia seguinte: o mesmo evento (o banco não repete).
+assert.equal(A.avisosFonte([sf('TCE-RJ', 'atrasada', ONTEM)], [], AGORA)[0].evento, fs[0].evento)
+assert.match(A.avisosFonte([sf('TCE-RJ', 'atrasada', ONTEM)], [], AGORA)[0].texto, /não concluiu no prazo de 26 horas/)
+assert.match(A.avisosFonte([sf('TCE-RJ', 'parada', ONTEM, { pendente_desde: '2026-12-15T11:01:00Z' })], [], AGORA)[0].texto, /Começou em 15\/12 às 08:01 e parou sem registrar erro\./)
+assert.equal(A.avisosFonte([sf('PNCP', 'erro', null)], [], AGORA)[0].evento, 'fonte:PNCP:problema:nunca')
+// Recuperação: nova conclusão depois do incidente avisado; uma vez; incidentes antigos não.
+const HOJE = '2026-12-15T11:50:00Z', avisado = [`fonte:TCE-RJ:problema:${ONTEM}`, 'fonte:TCE-RJ:problema:2026-12-01T11:00:00Z', 'fonte:TCE-RJ:recuperada:2026-12-01T11:00:00Z']
+fs = A.avisosFonte([sf('TCE-RJ', 'em_dia', HOJE)], avisado, AGORA)
+assert.deepEqual(fs.map(a => a.evento), [`fonte:TCE-RJ:recuperada:${ONTEM}`])
+assert.equal(fs[0].titulo, 'Coleta do TCE-RJ voltou a funcionar')
+assert.equal(fs[0].texto, 'Concluída em 15/12 às 08:50; a anterior tinha sido em 14/12 às 08:47.\nConfira na tela de Fontes se algum dia ficou sem coleta.')
+assert.deepEqual(A.avisosFonte([sf('TCE-RJ', 'em_dia', HOJE)], [...avisado, `fonte:TCE-RJ:recuperada:${ONTEM}`], AGORA), [], 'recuperação uma vez')
+assert.deepEqual(A.avisosFonte([sf('TCE-RJ', 'em_andamento', ONTEM)], avisado, AGORA), [], 'sem conclusão nova, ainda não recuperou')
+assert.deepEqual(A.avisosFonte([sf('PNCP', 'em_dia', HOJE)], avisado, AGORA), [], 'o incidente de outra fonte não conta')
+assert.equal(A.avisosFonte([sf('PNCP', 'em_dia', HOJE)], ['fonte:PNCP:problema:nunca'], AGORA)[0].texto.split('\n')[0], 'Concluída em 15/12 às 08:50.')
+console.log('fontes: um aviso por incidente (erro, parada ou atrasada), mesmo mudando de estado; recuperação uma vez, com a conclusão anterior; em dia e sem coleta sem aviso')
 
 // ── O robô contra o banco ───────────────────────────────────────────────────
 const GESTOR = '00000000-0000-0000-0000-000000000003', FUNC = '00000000-0000-0000-0000-000000000004'
@@ -323,15 +350,15 @@ await db.query(`insert into public.acervo_documentos (nome, categoria, orgao, nu
   ('Contrato social', 'Societário', null, null, false, null, null), ('Balanço', 'Contábil', null, null, true, $3, 0)`,
   [await somar(-73), await somar(5), await somar(200)])
 await comoUsuario(db, GESTOR, 'authenticated', () => db.query(`update public.licitacoes set etapa = 'vencida', valor_contratado = 480000 where titulo = 'Creche'`))
-await db.query(`update public.licitacoes set etapa = 'perdida' where titulo = 'Posto'`)
-assert.deepEqual((await db.query(`select para, autor from public.licitacao_movimentacoes where para in ('vencida','perdida') order by para desc`)).rows,
-  [{ para: 'vencida', autor: GESTOR }, { para: 'perdida', autor: null }], 'a 0051 registra quem moveu')
+await comoUsuario(db, ADMIN, 'authenticated', () => db.query(`update public.licitacoes set etapa = 'perdida' where titulo = 'Posto'`))
+assert.deepEqual((await db.query(`select l.titulo, m.autor from public.licitacao_movimentacoes m join public.licitacoes l on l.id = m.licitacao_id
+  where m.de is not null and m.para in ('vencida','perdida') order by l.titulo`)).rows, [{ titulo: 'Creche', autor: GESTOR }, { titulo: 'Posto', autor: ADMIN }], 'a 0051 registra quem moveu')
 res = await G.gerarAlertas(servico)
 assert.deepEqual(res.falhas, []); assert.deepEqual([res.resultados, res.documentos], [2, 2])
-assert.equal(res.entregues, 1 + 2 + 2 * 2, 'vencida ao admin (o gestor marcou); perdida à gestão; dois documentos à gestão')
+assert.equal(res.entregues, 1 + 1 + 2 * 2, 'vencida ao admin (o gestor marcou); perdida ao gestor (o admin marcou); dois documentos à gestão')
 const ultimos = async (u, tipo) => (await recebidas(u)).filter(n => n.tipo === tipo).map(n => n.titulo)
-assert.deepEqual(await ultimos(ADMIN, 'resultado'), ['Ganhamos: Creche', 'Perdida: Posto'])
-assert.deepEqual(await ultimos(GESTOR, 'resultado'), ['Perdida: Posto'], 'quem marcou a vitória não é avisado dela')
+assert.deepEqual(await ultimos(ADMIN, 'resultado'), ['Ganhamos: Creche'])
+assert.deepEqual(await ultimos(GESTOR, 'resultado'), ['Perdida: Posto'], 'quem marcou não é avisado; a Contenção P, cadastrada já perdida, não avisa')
 assert.deepEqual(await ultimos(GESTOR, 'documento'), ['Vence em 5 dias: CRF do FGTS', 'Vencido: CND federal'])
 assert.equal((await recebidas(ADMIN)).find(n => n.tipo === 'documento').link, '/admin/acervotecnico', 'a 0072 aceita o link do Acervo')
 res = await G.gerarAlertas(servico)
@@ -340,7 +367,35 @@ assert.deepEqual([res.resultados, res.documentos, res.entregues], [2, 2, 0], 're
 await db.query(`update public.acervo_documentos set data_validade = $1 where nome = 'CND federal'`, [await somar(365)])
 res = await G.gerarAlertas(servico)
 assert.deepEqual([res.documentos, res.entregues], [1, 0])
-console.log('resultado e documento pelo robô: vitória ao resto da gestão, perda sem autor a todos, documentos vencido e a vencer com link do Acervo; repetir não duplica; renovado sai')
+console.log('resultado e documento pelo robô: o resultado vai a quem não marcou; cadastro já com resultado não avisa; documentos vencido e a vencer com link do Acervo; repetir não duplica; renovado sai')
+
+// 0072: a lista da gestão é só do robô; o link externo segue barrado; reverter tira os links do Acervo e reaplicar volta.
+await assert.rejects(comoUsuario(db, ADMIN, 'authenticated', () => db.query('select public.licitacao_gestao()')), /permission denied/)
+await assert.rejects(db.query(`insert into public.licitacao_notificacoes (usuario_id, tipo, evento, titulo, link) values ($1, 'aviso', 'x', 'x', '/admin/obras')`, [ADMIN]), /link_check/)
+await db.exec(migracao(repo, '0072_licitacao_notificacoes_acervo.down.sql'))
+assert.equal(Number((await db.query(`select count(*) n from public.licitacao_notificacoes where link like '/admin/acervotecnico%'`)).rows[0].n), 0)
+assert.ok(Number((await db.query(`select count(*) n from public.licitacao_notificacoes where tipo = 'documento' and link is null`)).rows[0].n) > 0, 'os avisos ficam, sem link')
+await db.exec(migracao(repo, '0072_licitacao_notificacoes_acervo.sql'))
+console.log('0072: gestão só para o robô; link fora da Central e do Acervo barrado; reverter e reaplicar conferidos')
+
+// Fonte pelo robô, com a view da tela de Fontes (0038).
+await db.query(`insert into public.licitacao_coletas (fonte, referencia, iniciada, atualizada, concluida)
+  values ('TCE-RJ', current_date - 2, now() - interval '31 hours', now() - interval '30 hours', now() - interval '30 hours')`)
+assert.equal((await db.query(`select estado from public.licitacao_coletas_situacao where fonte = 'TCE-RJ'`)).rows[0].estado, 'atrasada')
+res = await G.gerarAlertas(servico)
+assert.deepEqual([res.fontes, res.entregues, res.falhas], [1, 2, []], 'atrasada: aviso à gestão (admin e gestor)')
+await db.query(`insert into public.licitacao_coletas (fonte, referencia, iniciada, atualizada, erro) values ('TCE-RJ', current_date, now() - interval '2 hours', now() - interval '1 hour', 'HTTP 503')`)
+assert.equal((await db.query(`select estado from public.licitacao_coletas_situacao where fonte = 'TCE-RJ'`)).rows[0].estado, 'erro')
+res = await G.gerarAlertas(servico)
+assert.deepEqual([res.fontes, res.entregues], [1, 0], 'o mesmo incidente com erro: sem aviso novo')
+await db.query(`update public.licitacao_coletas set concluida = now(), atualizada = now(), erro = null where referencia = current_date and fonte = 'TCE-RJ'`)
+res = await G.gerarAlertas(servico)
+assert.deepEqual([res.fontes, res.entregues], [1, 2], 'recuperada: aviso à gestão')
+assert.deepEqual(await ultimos(GESTOR, 'fonte'), ['Coleta do TCE-RJ atrasada', 'Coleta do TCE-RJ voltou a funcionar'])
+assert.deepEqual(await ultimos(FUNC, 'fonte'), [], 'funcionário não recebe')
+res = await G.gerarAlertas(servico)
+assert.deepEqual([res.fontes, res.entregues], [0, 0], 'depois da recuperação, nada')
+console.log('fonte pelo robô: atrasada avisa; erro no mesmo incidente não repete; conclusão nova avisa a recuperação uma vez')
 
 // Sem a 0070, as novas param com o motivo; os prazos seguem.
 await db.exec(migracao(repo, '0070_licitacao_novas_anunciadas.down.sql'))

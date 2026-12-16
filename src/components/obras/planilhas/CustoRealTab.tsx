@@ -13,9 +13,9 @@ import { getContas } from '@/services/bancoService'
 import { PlanilhaItem } from '@/types'
 import { ContaComSaldo } from '@/types/banco'
 import { fmtCurrency } from '@/lib/utils'
+import { somarReais, totalDaLinha } from '@/lib/totaisPlanilha'
 
-const itemTotal = (it: PlanilhaItem) =>
-  (Number(it.quantidade) || 0) * (Number(it.valor_unitario) || 0)
+const itemTotal = (it: PlanilhaItem) => totalDaLinha(it.quantidade, it.valor_unitario)
 
 // Custo Real = onde o gasto é registrado. Cada item ganha uma coluna "Pago /
 // Total" com os pagamentos (parcelas) e um modal pra gerenciá-los. As saídas do
@@ -48,7 +48,7 @@ export function CustoRealTab({ obra_id }: { obra_id: string }) {
   }, [obra_id])
 
   const somaPago = (itens: PlanilhaItem[]) =>
-    itens.reduce((s, it) => s + (pagMap[it.id]?.pago ?? 0), 0)
+    somarReais(itens.map(it => pagMap[it.id]?.pago ?? 0))
 
   return (
     <>
