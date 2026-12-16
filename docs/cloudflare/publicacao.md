@@ -77,6 +77,7 @@ entram como **Secret**; os outros, como **Text**. O `wrangler.jsonc` tem
 | `LEAD_AVISO_DE` | | não criar por enquanto | sem ela, o remetente é `Site Tyron <onboarding@resend.dev>`. Só criar depois de verificar o domínio no Resend, com algo como `Site Tyron <site@tyronengenharia.com>` |
 | `LEAD_IP_SAL` | | **Secret** | |
 | `CALLMEBOT_TELEFONE`, `CALLMEBOT_APIKEY` | | **Secret** | só quando ativar o aviso por WhatsApp |
+| `CLOUDFLARE_DEPLOY_HOOK_URL` | | **Secret** | endereço do gatilho do botão "Publicar no site" das obras do site (passo 9). Só no servidor |
 
 Depois de mudar variáveis, faça um novo deploy: `SITE_PUBLICO` e as
 `NEXT_PUBLIC_*` são lidas no build.
@@ -146,3 +147,29 @@ Na ordem:
 6. **No código (Claude, depois do OK dos passos 1 a 3):** apagar o `vercel.json` (os crons antigos) e a pasta `.vercel/`.
 
 Opcional: trocar o `CRON_SECRET` por um valor novo só na Cloudflare, para que a cópia antiga deixe de valer.
+
+**9. Botão "Publicar no site" das obras do site (6.01)**
+
+O site é estático. Uma obra publicada em `/admin/site/obras` só aparece no site
+depois de um build novo, que lê o banco (migration 0069). O botão pede esse build
+à Cloudflare por um Deploy Hook. Sem ele, o botão fica cinza com uma orientação,
+e o site só atualiza as obras a cada envio de código ao GitHub.
+
+1. Workers & Pages → `tyron` → **Settings → Builds → Deploy Hooks**:
+   - **Nome:** `publicar-pelo-admin`. É só um nome para reconhecer.
+   - **Branch:** a mesma da produção em Settings → Builds. Hoje é a `obra-aberta/fase-1`; depois do merge, a `main`.
+   - **Create** e copiar o endereço gerado: `https://api.cloudflare.com/client/v4/workers/builds/deploy_hooks/...`.
+2. Worker `tyron` → **Settings → Variables and Secrets** (a lista do Worker, não a de Build) → **Add**:
+   - Tipo **Secret**, nome `CLOUDFLARE_DEPLOY_HOOK_URL`, valor: o endereço copiado → **Deploy**.
+3. Conferir:
+   - Em `/admin/site/obras`, o botão "Publicar no site" fica ativo.
+   - Depois de publicar, o build aparece na lista de builds do Worker com o nome do gatilho.
+   - O site atualiza em uns 5 minutos.
+
+Cuidados:
+- Quem tem o endereço dispara builds sem senha. Não colar em código, chat ou e-mail.
+  Se vazar, apagar o gatilho (o endereço para na hora), criar outro e trocar o segredo.
+- Ao trocar a branch de produção (merge na `main`), criar um gatilho para a `main` e trocar o segredo.
+- A Cloudflare aceita até 10 builds por minuto por Worker. O botão espera 1 minuto entre dois pedidos.
+- Código que lê uma migration nova do site só vai ao GitHub depois de aplicar a migration.
+  Sem ela o build falha, e o site no ar continua como estava.

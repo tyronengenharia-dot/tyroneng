@@ -58,7 +58,7 @@ export default async function Chamados({ params }: Props) {
   const chamados = await lerChamados(id)
   const ativos = chamados?.filter(c => c.status !== 'resolvido') ?? []
   const resolvidos = chamados?.filter(c => c.status === 'resolvido') ?? []
-  const podeEscrever = true // EXEMPLO-TEMPORARIO
+  const podeEscrever = !usuario.equipe
 
   return (
     <Pagina>

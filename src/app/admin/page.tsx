@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
-import { avancoFisico } from '@/lib/indicadoresObra'
+import { avancoFisicoDetalhado } from '@/lib/indicadoresObra'
 import { lerTudo } from '@/lib/lerTudo'
 import Link from 'next/link'
 
@@ -24,7 +24,8 @@ type Evento = {
 type Obra = {
   id: string
   nome: string
-  progresso: number
+  /** null = sem etapas no cronograma (o topo da obra mostra "—", aqui também) */
+  progresso: number | null
   status: string
   cidade?: string
 }
@@ -64,7 +65,9 @@ type DashboardData = {
   total_documentos: number
   /** Obras em execução (o quadro mostra só as 6 mais adiantadas). */
   total_obras: number
-  progresso_medio: number
+  /** Média só das obras com cronograma; null se nenhuma tem. */
+  progresso_medio: number | null
+  obras_com_cronograma: number
   compras_abertas: number
   compras_urgentes: number
   contratos_ativos: number
@@ -278,12 +281,15 @@ async function fetchDashboard(): Promise<DashboardData> {
       nome: o.name,
       status: o.status,
       cidade: o.location ?? undefined,
-      progresso: Math.round(avancoFisico(etapasPorObra.get(o.id) ?? [])),
+      progresso: progressoDaObra(etapasPorObra.get(o.id) ?? []),
     }))
-    .sort((a, b) => b.progresso - a.progresso)
-  const progresso_medio = obrasTodas.length
-    ? Math.round(obrasTodas.reduce((acc, o) => acc + o.progresso, 0) / obrasTodas.length)
-    : 0
+    // Mais adiantadas primeiro; as sem cronograma no fim.
+    .sort((a, b) => (b.progresso ?? -1) - (a.progresso ?? -1))
+  // Obra sem cronograma não entra na média como 0%: não se sabe o avanço dela.
+  const comCronograma = obrasTodas.filter(o => o.progresso !== null)
+  const progresso_medio = comCronograma.length
+    ? Math.round(comCronograma.reduce((acc, o) => acc + (o.progresso ?? 0), 0) / comCronograma.length)
+    : null
 
   const eventos = ((eventosRes.data ?? []) as Evento[])
     .filter(ev => ev.status !== 'cancelado')
@@ -333,6 +339,7 @@ async function fetchDashboard(): Promise<DashboardData> {
     total_documentos: documentosRes.count ?? documentos.length,
     total_obras: obrasTodas.length,
     progresso_medio,
+    obras_com_cronograma: comCronograma.length,
     compras_abertas: compras.length,
     compras_urgentes: compras.filter(c => c.urgencia === 'alta' || c.urgencia === 'critica').length,
     contratos_ativos: contratosRes.count ?? 0,
@@ -452,13 +459,25 @@ function AlertStrip({ items }: { items: string[] }) {
   )
 }
 
+/** Avanço da obra para o Início: a mesma regra do topo da obra; null sem etapas. */
+function progressoDaObra(etapas: Parameters<typeof avancoFisicoDetalhado>[0]): number | null {
+  const { pct, criterio } = avancoFisicoDetalhado(etapas)
+  return criterio === 'sem_etapas' ? null : Math.round(pct)
+}
+
 function BaraProgresso({ obra, index }: { obra: Obra; index: number }) {
+  const semCronograma = obra.progresso === null
   const pct = Math.min(100, Math.max(0, obra.progresso ?? 0))
   return (
     <div className="mb-3">
       <div className="flex justify-between mb-1">
         <span className="text-[12px] text-[#aaa] truncate pr-2">{obra.nome}</span>
-        <span className="text-[12px] text-[#666] font-mono flex-shrink-0">{pct}%</span>
+        <span
+          className="text-[12px] text-[#666] font-mono flex-shrink-0"
+          title={semCronograma ? 'Sem etapas no cronograma: o avanço não entra na média' : undefined}
+        >
+          {semCronograma ? 'sem etapas' : `${pct}%`}
+        </span>
       </div>
       <div className="h-1 bg-[#1a1a1a] rounded-full overflow-hidden">
         <div
@@ -519,8 +538,14 @@ export default function Dashboard() {
   if (data.contas.length > 0) alertas.push(`${data.contas.length} conta${data.contas.length > 1 ? 's' : ''} a pagar esta semana`)
   if (licitUrgente.length > 0) alertas.push(`${licitUrgente.length} licitação com prazo amanhã`)
 
-  // Avanço médio das obras em execução (cada uma ponderada pela duração das etapas)
-  const progressoMedio = data.progresso_medio
+  // Avanço médio das obras em execução com cronograma (cada uma ponderada pela duração das etapas)
+  const progressoMedio = data.progresso_medio === null ? '—' : `${data.progresso_medio}%`
+  const semCronograma = data.total_obras - data.obras_com_cronograma
+  const notaMedia = data.progresso_medio === null
+    ? 'nenhuma com cronograma'
+    : semCronograma > 0
+      ? `${data.obras_com_cronograma} de ${data.total_obras} com cronograma`
+      : ''
 
   return (
     <div className="space-y-6">
@@ -545,7 +570,7 @@ export default function Dashboard() {
         <KPI
           label="Obras em execução"
           value={String(data.total_obras)}
-          sub={`Progresso médio: ${progressoMedio}%`}
+          sub={`Progresso médio: ${progressoMedio}${notaMedia ? ` · ${notaMedia}` : ''}`}
           subColor="green"
           accentColor="#3b82f6"
         />
@@ -612,9 +637,9 @@ export default function Dashboard() {
               <Divider />
               <div className="flex justify-between">
                 <span className="text-[12px] text-[#666]">
-                  Avanço médio{data.total_obras > data.obras.length ? ` (${data.total_obras} obras)` : ''}
+                  Avanço médio{notaMedia ? ` (${notaMedia})` : ''}
                 </span>
-                <span className="text-[14px] font-medium text-white font-mono">{progressoMedio}%</span>
+                <span className="text-[14px] font-medium text-white font-mono">{progressoMedio}</span>
               </div>
             </>
           )}
