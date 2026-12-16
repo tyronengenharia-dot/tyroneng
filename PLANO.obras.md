@@ -4,14 +4,14 @@ Fonte: pedido do Rodrigo em 15/12/2026: estudo da área de Obras, seção por se
 
 Este plano é separado do `PLANO.central-licitacoes.md` e do `PLANO.obra-aberta.md`; não misturar. Onde um item daqui encosta no painel do cliente (Obra Aberta), vale a regra de lá: **o cliente nunca vê custo, margem, BDI ou preço de fornecedor**.
 
-## Ponto de retomada — 16/12/2026 (Fase OB0 no código: OB0.01 a OB0.09)
+## Ponto de retomada — 16/12/2026 (decisões D1 a D11 respondidas; OB0.10 em andamento)
 
-**Estado:** as 9 correções da Fase OB0 estão no código (sem migration, sem commit: o Rodrigo commita). Testes `scripts/testes-obras/teste-indicadores.ts` (21 OK) e `scripts/testes-obras/teste-ler-tudo.ts` (20 OK), `tsc --noEmit` e `eslint` limpos. OB0.01 a OB0.08 conferidas com dados reais (Diário de 15/12). **A OB0.09 ainda não foi conferida na tela:** em 16/12 o navegador do app pediu login de novo, e o Claude não digita senha. **Próximo:** o Rodrigo entra em `localhost:3101` no navegador do app e o Claude segue o roteiro do Diário de 16/12 (uns 5 minutos); depois as respostas às decisões D1 a D10 e a **OB1.01**. Contagem: **9 de 78** itens feitos.
+**Estado:** OB0.01 a OB0.09 no código e conferidas com dados reais (Diário de 15/12 e de 16/12), sem commit: o Rodrigo commita. O Rodrigo respondeu as decisões D1 a D11 em 16/12 (tabela "Decisões tomadas"). A D11 virou a **OB0.10** (total = soma das linhas como aparecem), feita antes da navegação porque mexe no valor do contrato. Da D8 nasceu a D12, que só pesa na OB8. **Próximo:** terminar a OB0.10 e depois a **OB1.01**. Próxima migration livre: **0072** (a 0071 foi usada pelo Obra Aberta, `0071_obra_chamados`; conferir de novo com `ls supabase/migrations` na hora). Contagem: **9 de 79** itens feitos.
 
 ## Como usar este plano
 
 - Cada item tem ID (`OB<fase>.<nº>`), caixa, **O que muda**, **Como**, **Pronto quando** e **Teste**. Esforço: **P** (parte de uma sessão), **M** (uma sessão), **G** (duas ou mais).
-- Migration: o número só se define na hora de criar. Conferir o próximo livre com `ls supabase/migrations` (outras frentes criam migrations em paralelo: em 15/12 a Central usou a 0068 e a 0070, e o site a 0069; o próximo livre era 0071). Toda migration tem `.down.sql`, teste no PGlite (padrão `scripts/testes-empreendimentos/teste-0065.mjs`) e é aplicada pelo Rodrigo no SQL Editor do projeto TyronGestão. **Nunca** pelo conector MCP da sessão (ele aponta para outro projeto).
+- Migration: o número só se define na hora de criar. Conferir o próximo livre com `ls supabase/migrations` (outras frentes criam migrations em paralelo: em 15/12 a Central usou a 0068 e a 0070, e o site a 0069; em 16/12 o Obra Aberta usou a 0071; o próximo livre era 0072). Toda migration tem `.down.sql`, teste no PGlite (padrão `scripts/testes-empreendimentos/teste-0065.mjs`) e é aplicada pelo Rodrigo no SQL Editor do projeto TyronGestão. **Nunca** pelo conector MCP da sessão (ele aponta para outro projeto).
 - Contas novas ficam em funções puras em `src/lib/` com teste em `scripts/testes-obras/` (padrão `scripts/testes-empreendimentos/teste-viabilidade.ts`).
 - Conferir telas com dados reais: o Rodrigo entra uma vez no navegador do app (a sessão fica guardada). O Claude não digita senha.
 - Depois de cada entrega: marcar a caixa, escrever no Diário (o que mudou, testes, erros, pendências), atualizar a contagem e o ponto de retomada. `tsc --noEmit` e `eslint` limpos antes de dar como pronto.
@@ -40,16 +40,7 @@ Este plano é separado do `PLANO.central-licitacoes.md` e do `PLANO.obra-aberta.
 
 | # | Pergunta | Recomendação | Afeta |
 | --- | --- | --- | --- |
-| D1 | Agrupar as abas da obra em 6 áreas como na proposta A3? | Sim. Mudar nome ou lugar de uma subaba depois é barato. | OB1.05 |
-| D2 | Checklist: **bloquear** a mudança de situação da obra quando faltam itens obrigatórios, ou só **avisar**? | Só avisar, com "Avançar mesmo assim" registrado (quem, quando, o que faltava). | OB3.06 |
-| D3 | O funcionário (equipe de campo) deve ver custo, margem, BDI, pagamentos e medições? | Não. Vê Painel sem valores, Checklist, Cronograma, Lista de Compras sem preço, Diário, Equipe, Riscos e Documentos. Esconder na tela (OB1.08) e travar no banco (OB8.01). | OB1.08, OB8.01 |
-| D4 | Código automático de insumo e serviço: sequencial (`INS-00001`, `SRV-00001`) ou por grupo (`ALV-001`)? | Sequencial: o código nunca muda se o grupo mudar. O grupo vira campo próprio. | OB4.01 |
-| D5 | Itens do SINAPI/EMOP não trazem a divisão material/mão de obra/equipamento. Aceitar "sem detalhamento" ou importar o relatório analítico? | Começar com "sem detalhamento", com opção de informar os % na importação. Analítico fica no backlog (OB4.15). | OB4.03 |
-| D6 | Linha de base do cronograma: congelar as datas planejadas num momento? | Botão "Aprovar cronograma" (igual ao Custo Planejado). Sem isso, a curva "planejada" muda toda vez que alguém mexe numa data. | OB2.02 |
-| D7 | Manter a ordem OB0 → OB8 ou trazer o Orçamento (OB4) para logo depois da navegação? | O Rodrigo decide pela dor do dia a dia. | ordem |
-| D8 | Hoje o papel "gestor" não vê **Obras** no menu (só admin e funcionário). É de propósito? | Conferir. | OB1.02 |
-| D9 | O painel novo e o menu novo já usam a cara da marca (destaque laranja `#FF5A1F` e as fontes do site), adiantando a Fase 6 do brief, ou mantêm o visual atual do admin? | Usar a marca nas peças novas, respeitando o contraste AA já decidido no `PLANO.obra-aberta.md`. | OB1, OB2 |
-| D10 | Peso de cada etapa no avanço físico: a **duração** (regra de hoje, a mesma do app do cliente e do PDF do cronograma) ou o **valor** da etapa (o "peso financeiro" da migration 0013, padrão do cronograma físico-financeiro)? | Valor quando todas as etapas têm valor; duração quando falta. Trocar nos três lugares de uma vez: o app do cliente precisa receber o peso relativo (não o R$) por função do banco, então é migration. | OB2.01 |
+| D12 | Hierarquia de papéis (pergunta nascida da D8): quando alguém voltar a usar o papel "gestor", o que ele vê nas obras? Hoje não vê nada (nem o menu Obras). | Manter fora das obras até haver alguém nesse papel; aí decidir com o caso real (ex.: tudo menos custo, margem e BDI). Uma tela de papéis em Configurações fica no backlog. | OB8.01, OB1.08 |
 
 ## Decisões tomadas
 
@@ -58,6 +49,17 @@ Este plano é separado do `PLANO.central-licitacoes.md` e do `PLANO.obra-aberta.
 | 15/12/2026 | Estudo e plano em `PLANO.obras.md`, separado dos planos da Central e do Obra Aberta. |
 | 15/12/2026 | Avanço físico com **uma regra só**, em `src/lib/indicadoresObra.ts`: média ponderada pela duração das etapas (sem duração, as datas; sem nada, média simples com aviso). É a regra que o app do cliente e o PDF já usavam; o app do cliente passou a chamar a mesma função, e o resultado é igual ao de antes (teste com 2000 casos). O peso pelo valor ficou para a D10, porque mudar só no sistema deixaria o cliente vendo outro número. |
 | 15/12/2026 | Topo da obra: "Contratado" só com a Venda fechada (Venda + aditivos fechados, a mesma soma da aba Medições). Venda com itens e ainda aberta aparece como "Venda em aberto"; sem Venda, vale o valor do cadastro, marcado "Valor estimado". |
+| 16/12/2026 | **D1:** a obra passa a ter 6 áreas com subabas (proposta A3). |
+| 16/12/2026 | **D2:** o checklist só avisa; "Avançar mesmo assim" fica registrado (quem, quando, o que faltava). |
+| 16/12/2026 | **D3:** o funcionário não vê custo, margem, BDI, pagamentos nem medições: escondido na tela (OB1.08) e travado no banco (OB8.01). |
+| 16/12/2026 | **D4:** código automático sequencial (`INS-00001`, `SRV-00001`); o grupo vira campo próprio. Os códigos que já existem ficam como estão. |
+| 16/12/2026 | **D5:** itens do SINAPI/EMOP entram "sem detalhamento", com opção de informar os % na importação; o relatório analítico fica no backlog (OB4.15). |
+| 16/12/2026 | **D6:** linha de base do cronograma por botão "Aprovar cronograma" (e "Refazer linha de base", com confirmação e registro). |
+| 16/12/2026 | **D7:** mantida a ordem OB0 → OB8. |
+| 16/12/2026 | **D8:** o gestor sem Obras no menu é de propósito: o papel foi criado para um analista de licitações, que só via documentação. Hoje está pouco usado, mas o Rodrigo quer manter níveis de acesso no sistema. A OB1.02 não muda o que o gestor vê; o que ele veria nas obras virou a D12. |
+| 16/12/2026 | **D9:** as peças novas (menu, painel) usam a cara da marca (laranja `#FF5A1F` e as fontes do site), com o contraste AA do `PLANO.obra-aberta.md`. |
+| 16/12/2026 | **D10:** **avanço físico** ponderado só pela duração das etapas, como hoje (o mesmo no sistema, no app do cliente e no PDF; sem migration). **Avanço físico-financeiro** ponderado pelo valor das etapas, como indicador à parte no painel (OB2.01). |
+| 16/12/2026 | **D11:** total de planilha = **soma das linhas como aparecem** (cada linha arredondada a 2 casas), em todas as telas, PDFs, medições e no app do cliente (OB0.10). |
 | 16/12/2026 | Leituras de lista em páginas por um ajudante só, `src/lib/lerTudo.ts`: pede a contagem junto com a 1ª página e busca o resto em paralelo, com a ordem sempre terminada em `id`. Se uma página falha, a leitura inteira volta vazia com o erro, **nunca um total pela metade**: um "—" ou uma lista vazia avisam que algo deu errado; um total menor passaria por certo. |
 | 15/12/2026 | Princípios do plano: (1) nada digitado duas vezes: o dado nasce num lugar e os outros leem; (2) todo número do painel diz de onde vem e leva até lá com um clique; (3) as 4 regras das planilhas continuam valendo (Custo Real travado até aprovar o Custo Planejado; aditivo só depois da Venda fechada; serviço só de insumos; planilha sem digitação livre); (4) o cliente nunca vê custo, margem ou BDI. |
 
@@ -487,6 +489,7 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
   *Pronto quando:* cada quadro mostra dados reais ou um vazio verdadeiro, sem erro no console.
   *Teste:* abrir o Início logado, conferir 2 números com as telas de origem. · *Esforço:* M
   *Feito 15/12:* as tabelas e colunas foram conferidas direto no banco (pela API, só leitura), sem precisar do SQL Editor. Além das tabelas, estavam erradas as colunas de obras (`nome`, `progresso`, `cidade`), agenda (`data_inicio`, `responsavel`), licitações (`numero`, `prazo`), documentos (`vencimento`) e compras (`valor_estimado`). Corrigido também: "dias restantes" contava um dia a menos nas datas sem hora, e os totais de documentos e obras eram cortados pelo limite da lista.
+  *Ajuste 16/12:* obra sem etapas aparece "sem etapas" e fica fora da média, com "2 de 8 com cronograma". Antes aparecia com 0% e puxava a média para baixo, enquanto o topo da obra dizia "—".
 - [x] **OB0.03 — Botão "Relatório PDF" sem ação.**
   *Como:* esconder até a OB2.11 (ou, enquanto isso, abrir a exportação do cronograma que já existe).
   *Pronto quando:* nenhum botão da obra fica sem ação. · *Esforço:* P
@@ -525,7 +528,17 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
   - referências: `getItens`. Uma versão do SINAPI/EMOP costuma ter milhares de itens; acima de 1000, a busca do seletor só achava os 1000 primeiros códigos;
   - etapas e orçamento de várias obras juntas (Início e Empreendimentos).
 
-  Teste: `scripts/testes-obras/teste-ler-tudo.ts`, 20 OK. Cobre 2500 linhas com o banco limitado a 1000 (3 consultas) e a 500 (5 consultas); 0, 1, 999, 1000, 1001 e 12.345 linhas; leitura sem contagem; erro na 1ª página e numa do meio; mais de 200 mil linhas; e páginas sem sobreposição nem buraco. **Falta** conferir as telas logado (roteiro no Diário de 16/12).
+  Teste: `scripts/testes-obras/teste-ler-tudo.ts`, 20 OK. Cobre 2500 linhas com o banco limitado a 1000 (3 consultas) e a 500 (5 consultas); 0, 1, 999, 1000, 1001 e 12.345 linhas; leitura sem contagem; erro na 1ª página e numa do meio; mais de 200 mil linhas; e páginas sem sobreposição nem buraco. Conferida logado em 16/12 (Diário).
+
+- [ ] **OB0.10 — Total igual à soma das linhas como aparecem (D11).** (achado em 16/12)
+  *O que muda:* cada tela soma de um jeito. A planilha, o topo, Medições, os PDFs, o Financeiro, o caixa e o app do cliente somam quantidade × preço sem arredondar; a Lista de Compras soma as linhas já arredondadas. No mesmo orçamento, dois totais podem diferir em centavos (Custo Planejado da Pavimentação Marapoã: R$ 371.474,39 na planilha e R$ 371.474,38 na Lista de Compras).
+  *Como:*
+  - Uma função só em `src/lib/`: o total da linha arredondado a 2 casas como o banco faz (meio centavo para longe do zero, conta em decimal exato, sem erro de ponto flutuante) e a soma das linhas.
+  - Essa função passa a valer em todas as telas e PDFs que somam itens.
+  - No banco, uma migration troca `sum(q * v)` por `sum(round(q * v, 2))` nas funções do app do cliente (contratado, medido, boletins) e na view do caixa.
+  - Antes de trocar, listar as Vendas, aditivos e boletins fechados cujo total muda; se algum mudar, o Rodrigo decide antes.
+  *Pronto quando:* planilha, topo, Medições, Lista de Compras, Financeiro, PDFs e app do cliente mostram o mesmo total, igual à soma das linhas visíveis.
+  *Teste:* teste da função (meio centavo, preço com 4 casas, valores grandes, quantidade negativa) e PGlite com as funções do banco. · *Esforço:* M
 
 ### Fase OB1 — Navegação (sem migration)
 
@@ -533,7 +546,7 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
   *Como:* menu novo e obra em áreas convivem com os antigos atrás da chave `NAV_V2` (variável de ambiente ou preferência do usuário) até o OK do Rodrigo (D1, D9).
   *Pronto quando:* o Rodrigo usou e aprovou ou pediu ajustes. · *Esforço:* P
 - [ ] **OB1.02 — Menu lateral em grupos (A1).**
-  *Como:* `Sidebar.tsx` passa a ter `grupos[]`; abre o grupo da página atual; lembra o recolhido (localStorage: é preferência de tela, não dado da empresa); ícones `lucide-react`; papéis por item mantidos (e D8 resolvida).
+  *Como:* `Sidebar.tsx` passa a ter `grupos[]`; abre o grupo da página atual; lembra o recolhido (localStorage: é preferência de tela, não dado da empresa); ícones `lucide-react`; papéis por item mantidos: o gestor continua sem Obras (D8).
   *Pronto quando:* 15 links em 5 grupos; admin, gestor e funcionário veem o mesmo que hoje (tabela de conferência no Diário). · *Esforço:* M
 - [ ] **OB1.03 — Catálogo único.**
   *Como:* `/admin/catalogo` com abas Insumos | Serviços | Referências, reaproveitando as 3 páginas como componentes; `/admin/insumos`, `/admin/servicos` e `/admin/referencias` redirecionam para a aba certa.
@@ -567,6 +580,7 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
   *Como:* `src/lib/indicadoresObra.ts`: contratado, avanço executado e planejado, desvio, término projetado, projeção de custo, margens, caixa, semáforos (B2, B3).
   *Pronto quando:* testes passam e as contas batem com 2 obras reais conferidas à mão.
   *Teste:* `scripts/testes-obras/teste-indicadores.ts` (obra sem Venda, sem etapas, sem valores, antes de 10% de avanço, depois do prazo, com aditivo). · *Esforço:* M
+  *Decidido 16/12 (D10):* o avanço físico continua pela duração. Entra à parte o **avanço físico-financeiro**: o % físico de cada etapa pesado pelo valor dela, ou seja, quanto do valor da obra já foi executado. O card "Avanço financeiro" do PDF do cronograma (hoje a média do % financeiro das etapas, pesada pela duração) passa para o peso pelo valor.
 - [ ] **OB2.02 — Linha de base e histórico do cronograma (D6).**
   *Como:* migration com `etapas.inicio_base`, `fim_base`, `valor_base`, `obras.cronograma_aprovado_em` e tabela `etapa_avancos` (etapa, data, % físico), gravada por gatilho sempre que o % muda. Botões "Aprovar cronograma" e "Refazer linha de base" (com confirmação e registro).
   *Pronto quando:* a curva planejada não muda quando alguém edita uma data, e a curva executada tem pontos no tempo.
@@ -641,6 +655,7 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
 - [ ] **OB4.03 — "Detalhar custo" na planilha (D2).**
   *Como:* colunas, faixa de totais e % no rodapé; itens antigos com a divisão "pelo catálogo atual" (explosão de `src/lib/listaCompras.ts`); SINAPI/EMOP como "sem detalhamento" (D5).
   *Pronto quando:* o total por tipo do Custo Planejado bate com o da Lista de Compras. · *Esforço:* M
+  *Achado 16/12:* hoje os totais já diferem em centavos. No Custo Planejado da Pavimentação Marapoã, a planilha mostra R$ 371.474,39 (a conta sem arredondar dá 371.474,3866), e a Lista de Compras, que soma as linhas arredondadas, mostra R$ 371.474,38. A D11 foi decidida em 16/12 (soma das linhas como aparecem) e entra antes, na OB0.10.
 - [ ] **OB4.04 — Nova janela "Adicionar itens" (D3).**
   *Como:* busca, recentes e mais usados, filtros, barra de divisão, cesta com quantidades, teclado, gravação em lote (`createItens` numa chamada); SINAPI/EMOP buscados no servidor.
   *Pronto quando:* adicionar 10 serviços com quantidade leva menos de 1 minuto. · *Esforço:* G
@@ -729,6 +744,7 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
 ### Fase OB8 — Permissões no banco
 
 - [ ] **OB8.01 — Funcionário sem acesso a custo e margem no banco (D3).**
+  *D8/D12:* o gestor só entra em `is_gestao()` se a D12 disser; até lá, só o admin.
   *Como:* função `is_gestao()` (admin e gestor) nas regras de `planilhas`, `planilha_categorias`, `planilha_itens`, `venda_bdi`, `custo_real_pagamentos`, `medicao_boletins`, `medicao_itens` e no que o Financeiro lê; o funcionário continua com etapas, diário, riscos, documentos e checklist. A Lista de Compras ganha uma leitura sem preço para ele.
   *Pronto quando:* entrando como funcionário, o banco não devolve valores de custo nem pela API.
   *Teste:* PGlite com os 3 papéis (padrão `teste-0065.mjs`). · *Esforço:* G
@@ -770,17 +786,27 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
   - `src/lib/lerTudo.ts` (novo).
   - Passaram a ler em páginas: `planilhaService.ts`, `medicaoService.ts`, `custoRealPagamentoService.ts`, `listaComprasService.ts`, `insumoService.ts`, `servicoService.ts`, `referenciaService.ts`, `empreendimentoService.ts` e `src/app/admin/page.tsx`. A lista completa está na OB0.09.
   - Ficaram de fora, de propósito: as leituras de uma obra só, que não chegam perto de 1000 linhas (etapas da obra, composição de um serviço); e a contagem de itens do Custo Real, que já usa `count`.
+  - Ajuste da OB0.02, achado na conferência: no Início, obra sem etapas aparece "sem etapas" e fica fora da média.
 - **Testes:** `teste-ler-tudo.ts` 20 OK (novo); `teste-indicadores.ts` 21 OK; `tsc --noEmit` limpo; `eslint` sem aviso nos arquivos tocados.
-- **Não conferido com dados reais:**
-  - O navegador do app pediu login em `localhost:3101` (a sessão de 15/12 não estava mais lá), e o Claude não digita senha.
-  - Uma sonda só de leitura, com a chave pública do site, recebeu "permission denied" nas 14 consultas. As tabelas não abrem para quem não está logado (bom), mas por isso a sonda não confere nada.
-  - As colunas de ordem (`id`, `ordem`, `codigo`, `servico_id`) existem nas migrations e já eram usadas no código.
-- **Roteiro da conferência (logado):**
-  1. Pavimentação Marapoã: o topo mostra "Venda em aberto R$ 615.891,93" e a Venda, os mesmos itens de antes. Medições mostra "Total contratado R$ 615.891,93" e o Custo Planejado, R$ 371.474,39.
-  2. Financeiro da mesma obra: as mesmas entradas e saídas de antes.
-  3. Lista de Compras da mesma obra: abre com os serviços e os insumos.
-  4. Insumos, Serviços e Referências: a busca do seletor de itens acha um código do fim da lista de uma versão grande.
-  5. Início: as 8 obras em execução, com o mesmo avanço de antes.
-
-  Em todas, o console deve ficar sem erro.
-- **Próximo:** essa conferência; depois as decisões D1 a D10 e a OB1.01.
+- **Conferido com dados reais** (navegador do app, `localhost:3101`, depois que o Rodrigo entrou):
+  - Todas as leituras trocadas saíram em páginas (`…id.asc&offset=0&limit=1000`) e voltaram com 200. Console e servidor sem erro.
+  - Pavimentação Marapoã:
+    - topo com "Venda em aberto R$ 615.891,93" e Custo Planejado R$ 371.474,39, iguais aos de 15/12;
+    - Venda com os mesmos 29 itens, que somam R$ 615.891,93;
+    - Medições com "Total contratado R$ 615.891,93";
+    - Lista de Compras com os 11 itens do Custo Planejado (nenhum tem composição).
+  - MAGARI CUCINA (Venda fechada):
+    - "Contratado R$ 98.117,31" no topo, igual ao "Total contratado" de Medições;
+    - a Lista de Compras abriu os 13 serviços em insumos (materiais R$ 9.356,83; mão de obra R$ 6.862,95), o que testou a leitura das composições;
+    - os 2 boletins (rascunho, R$ 0,00) leram os itens de medição em páginas.
+  - Insumos: 198 na tela (179 materiais, 12 de mão de obra, 7 equipamentos). Serviços: 35, todos com custo.
+  - Início: 8 obras em execução; Piscina Vitor e Thays com 22% e MAGARI CUCINA com 17%, iguais ao topo de cada uma.
+- **Sem dados para conferir:**
+  - Pagamentos: o caixa da empresa não tem nenhuma movimentação.
+  - Referências: nenhuma tabela EMOP/SINAPI importada. A correção vale para a primeira, que costuma ter milhares de itens.
+  - Empreendimentos: o único estudo não tem obra ligada, e ligar uma grava dado.
+- **Antes do login:** uma sonda só de leitura, com a chave pública do site, recebeu "permission denied" nas 14 consultas: as tabelas não abrem para quem não está logado.
+- **Achados:**
+  - O Início mostrava "0%" para obra sem cronograma e a contava na média, enquanto o topo da obra dizia "—". Corrigido nesta rodada (ver OB0.02): agora mostra "sem etapas", e a média vai de 5% para 20%, com "2 de 8 com cronograma".
+  - Centavo de arredondamento entre a planilha e a Lista de Compras, que já existia antes da OB0.09. Virou a decisão D11 e uma nota na OB4.03.
+- **Próximo:** respostas às decisões D1 a D11; depois a OB1.01.

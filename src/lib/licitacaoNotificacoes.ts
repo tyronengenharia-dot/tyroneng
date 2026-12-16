@@ -33,11 +33,12 @@ export const VISOES: { id: Visao; nome: string }[] = [
 export const lerVisao = (valor: unknown): Visao =>
   VISOES.some(v => v.id === valor) ? valor as Visao : 'nao-lidas'
 
-/** Link interno da notificação, ou nada. O banco já só aceita endereços da Central; aqui a regra se repete
+/** Link interno da notificação, ou nada. O banco só aceita endereços da Central e do Acervo técnico; aqui a regra se repete
  *  para que um valor estranho nunca vire link (nem para outro site, nem com "//" ou "\"). */
 export function linkSeguro(link: string | null | undefined): string | null {
   if (!link || link.length > 1000) return null
-  return /^\/admin\/licitacao(\/|\?|$)/.test(link) && !/[\\\s]|\/\//.test(link) ? link : null
+  // A Central e o Acervo técnico (aviso de documento a vencer, 0072); nada externo.
+  return /^\/admin\/(licitacao|acervotecnico)(\/|\?|$)/.test(link) && !/[\\\s]|\/\//.test(link) ? link : null
 }
 
 /** Quando chegou, em horário de Brasília: "agora", "há 5 min", "hoje, 14:02", "ontem, 09:30" ou "03/12/2026". */

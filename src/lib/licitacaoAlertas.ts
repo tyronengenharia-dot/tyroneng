@@ -44,7 +44,7 @@ export interface OportunidadeAlerta {
 
 export interface Aviso {
   usuarios: string[] | null
-  tipo: 'nova' | 'prazo' | 'alteracao'
+  tipo: 'nova' | 'prazo' | 'alteracao' | 'resultado' | 'documento'
   evento: string
   titulo: string
   texto: string | null
@@ -121,6 +121,9 @@ export interface LicitacaoAlerta {
   oportunidade_chave: string | null
   data_entrega: string | null
   created_at?: string | null
+  orgao?: string | null
+  valor_proposta?: number | string | null
+  valor_contratado?: number | string | null
 }
 
 /** Favorita de uma pessoa; `criado_em` decide se uma alteração já era conhecida quando ela favoritou. */
@@ -221,4 +224,100 @@ export function avisosAlteracao(
     })
   }
   return [...avisos.values()].sort((a, b) => a.evento.localeCompare(b.evento))
+}
+
+// ── 2.092 · Resultado e documento a vencer ──────────────────────────────────
+
+const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+const dataLonga = (dia: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, day: '2-digit', month: '2-digit', year: 'numeric' })
+  .format(new Date(`${dia.slice(0, 10)}T12:00:00-03:00`))
+const valor = (v: number | string | null | undefined) => {
+  const n = v === null || v === undefined || v === '' ? NaN : Number(v)
+  return Number.isFinite(n) && n > 0 ? moeda.format(n) : null
+}
+/** Dias de calendário (Brasília) de hoje até a data; negativo se já passou. */
+export function diasAte(dia: string, agora: Date): number {
+  return Math.round((Date.parse(`${dia.slice(0, 10)}T12:00:00-03:00`) - Date.parse(`${hojeBrasilia(agora)}T12:00:00-03:00`)) / DIA)
+}
+
+/** Mudança de etapa registrada em `licitacao_movimentacoes` (0051), com quem moveu. */
+export interface MovimentacaoAlerta { id: number; licitacao_id: string; para: string; motivo: string | null; autor: string | null; em: string }
+
+/** Resultado registrado em Minhas licitações (vencida ou perdida): avisa o resto da gestão, não quem marcou.
+ *  Resultado desfeito (a licitação já não está nessa etapa) não é avisado. O resultado publicado pelo órgão
+ *  (homologação no PNCP) é da Fase 4 (4.012). */
+export function avisosResultado(movimentacoes: MovimentacaoAlerta[], licitacoes: LicitacaoAlerta[], gestao: string[]): Aviso[] {
+  const porId = new Map(licitacoes.map(l => [l.id, l]))
+  const avisos: Aviso[] = []
+  for (const m of movimentacoes) {
+    const lic = porId.get(m.licitacao_id)
+    if (!lic || lic.etapa !== m.para || !['vencida', 'perdida'].includes(m.para)) continue
+    const usuarios = m.autor ? gestao.filter(u => u !== m.autor).sort() : null
+    if (usuarios && !usuarios.length) continue
+    const ganha = m.para === 'vencida'
+    const nome = limpo(lic.titulo) || 'Licitação sem título'
+    const valores = ganha
+      ? [valor(lic.valor_contratado) && `Valor contratado: ${valor(lic.valor_contratado)}.`]
+      : [valor(lic.valor_proposta) && `Nossa proposta: ${valor(lic.valor_proposta)}.`, limpo(m.motivo) && `Motivo: ${limpo(m.motivo)}`]
+    avisos.push({
+      usuarios, tipo: 'resultado', evento: `resultado:${m.id}`,
+      titulo: cortar(`${ganha ? 'Ganhamos' : 'Perdida'}: ${nome}`, 200),
+      texto: cortar([[`Marcada como ${ganha ? 'vencida' : 'perdida'} em ${dataCurta(m.em)}`, limpo(lic.orgao)].filter(Boolean).join(' · ') + '.',
+        ...valores.filter(Boolean)].join('\n'), 2000),
+      chave: lic.oportunidade_chave, licitacao: lic.id, link: `${BASE}/${lic.id}`,
+    })
+  }
+  return avisos.sort((a, b) => a.evento.localeCompare(b.evento))
+}
+
+/** Documento do Acervo técnico (Documentos Gerais) com validade. `dias_renovar` é o prazo do órgão para emitir. */
+export interface DocumentoAlerta {
+  id: string
+  nome: string | null
+  categoria: string | null
+  orgao: string | null
+  numero: string | null
+  tem_validade: boolean | null
+  data_validade: string | null
+  dias_renovar: number | null
+}
+export const ENDERECO_ACERVO = '/admin/acervotecnico'
+
+/** Faixa do documento, a mesma régua da tela do Acervo (getAlertMessage): com antecedência (até o prazo do órgão
+ *  mais 7 dias, nunca menos de 30), sem tempo hábil (até o prazo do órgão, nunca menos de 7) e vencido. */
+export function faixaDocumento(dias: number, renovar: number): 'antecedencia' | 'urgente' | 'vencido' | null {
+  if (dias < 0) return 'vencido'
+  if (dias <= Math.max(renovar, 7)) return 'urgente'
+  if (dias <= Math.max(renovar + 7, 30)) return 'antecedencia'
+  return null
+}
+
+/** Um aviso por documento, validade e faixa, para toda a gestão: no máximo três por validade, e uma validade
+ *  nova (documento renovado) recomeça. */
+export function avisosDocumento(documentos: DocumentoAlerta[], agora: Date): Aviso[] {
+  const avisos: Aviso[] = []
+  for (const d of documentos) {
+    if (d.tem_validade === false || !d.data_validade || !/^\d{4}-\d{2}-\d{2}/.test(d.data_validade)) continue
+    const dias = diasAte(d.data_validade, agora)
+    const renovar = Math.max(0, Math.round(Number(d.dias_renovar) || 0))
+    const faixa = faixaDocumento(dias, renovar)
+    if (!faixa) continue
+    const nome = limpo(d.nome) || 'Documento sem nome'
+    const quando = dias === 0 ? 'hoje' : dias === 1 ? 'amanhã' : `em ${dias} dias`
+    const titulo = faixa === 'vencido' ? `Vencido: ${nome}`
+      : faixa === 'urgente' && renovar > 0 && dias <= renovar ? `Sem tempo para renovar: ${nome}`
+      : `Vence ${quando}: ${nome}`
+    const prazoOrgao = renovar > 0 ? `O órgão leva ${renovar} ${renovar === 1 ? 'dia' : 'dias'} para emitir` : null
+    const situacao = faixa === 'vencido'
+      ? `Venceu em ${dataLonga(d.data_validade)} (há ${-dias} ${dias === -1 ? 'dia' : 'dias'}).${prazoOrgao ? ` ${prazoOrgao}: solicite a renovação já.` : ' Solicite a renovação.'}`
+      : `Vence em ${dataLonga(d.data_validade)} (${quando}).${prazoOrgao ? ` ${prazoOrgao}${dias <= renovar ? ': não há tempo hábil, providencie já.' : '.'}` : ''}`
+    avisos.push({
+      usuarios: null, tipo: 'documento', evento: `documento:${d.id}:${d.data_validade.slice(0, 10)}:${faixa}`,
+      titulo: cortar(titulo, 200),
+      texto: cortar([situacao, [limpo(d.categoria), limpo(d.orgao), limpo(d.numero) && `nº ${limpo(d.numero)}`].filter(Boolean).join(' · ')]
+        .filter(Boolean).join('\n'), 2000),
+      chave: null, licitacao: null, link: ENDERECO_ACERVO,
+    })
+  }
+  return avisos.sort((a, b) => a.evento.localeCompare(b.evento))
 }

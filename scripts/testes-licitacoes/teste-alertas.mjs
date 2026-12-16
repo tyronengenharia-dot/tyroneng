@@ -91,6 +91,49 @@ assert.equal(aB.titulo, 'Retificada: Obra B'); assert.equal(aB.licitacao, 'l-b')
 assert.equal(aB.texto.replace(/\u00a0/g, ' '), 'Prazo de propostas: 20/12/2026, 10:00 → 08/01/2027, 10:00\nValor estimado: R$ 1.000,00 → R$ 1.500,50\nPublicada em 12/12 · Prefeitura · Maricá.\nEm Minhas licitações (Em disputa).')
 console.log('alterações: favorita a quem favoritou antes; em Minhas licitações em qualquer etapa até perder ou descartar, para toda a gestão; mesmo ato pelas duas fontes, um aviso; quem passou a acompanhar depois não recebe')
 
+// 2.092 · resultado e documento a vencer
+const G1 = 'g1', G2 = 'g2', G3 = 'g3'
+const mov = (id, lic, para, autor, motivo = null) => ({ id, licitacao_id: lic, para, motivo, autor, em: '2026-12-14T15:00:00Z' })
+const res2 = A.avisosResultado([
+  mov(10, 'l-w', 'vencida', G1), mov(11, 'l-p', 'perdida', null, '  Preço   acima do vencedor '), mov(12, 'l-d', 'vencida', G1),
+  mov(14, 'l-w', 'perdida', G2),               // perdida e depois corrigida para vencida: só a vencida
+], [
+  { ...L('l-w', 'vencida'), orgao: 'Prefeitura de Maricá', valor_contratado: '1234567.8' },
+  { ...L('l-p', 'perdida'), valor_proposta: 99000 },
+  L('l-d', 'em_analise'),                      // marcada como vencida por engano e voltou: nada
+  L('l-s', 'vencida'),
+], [G1, G2])
+assert.deepEqual(res2.map(a => [a.evento, a.usuarios]), [['resultado:10', [G2]], ['resultado:11', null]], 'quem marcou não recebe; sem autor, toda a gestão; resultado desfeito, nada')
+const [rw, rp] = res2
+assert.equal(rw.titulo, 'Ganhamos: Licitação l-w'); assert.equal(rw.tipo, 'resultado'); assert.equal(rw.link, '/admin/licitacao/l-w')
+assert.equal(rw.texto.replace(/\u00a0/g, ' '), 'Marcada como vencida em 14/12 · Prefeitura de Maricá.\nValor contratado: R$ 1.234.567,80.')
+assert.equal(rp.titulo, 'Perdida: Licitação l-p')
+assert.equal(rp.texto.replace(/\u00a0/g, ' '), 'Marcada como perdida em 14/12.\nNossa proposta: R$ 99.000,00.\nMotivo: Preço acima do vencedor')
+assert.equal(A.avisosResultado([mov(15, 'l-s', 'vencida', G3)], [L('l-s', 'vencida')], [G1, G2]).length, 1, 'autor fora da gestão: todos recebem')
+assert.deepEqual(A.avisosResultado([mov(13, 'l-s', 'vencida', G1)], [L('l-s', 'vencida')], [G1]), [], 'só quem marcou na gestão: ninguém a avisar')
+
+assert.equal(A.diasAte('2026-12-15', AGORA), 0); assert.equal(A.diasAte('2026-12-16', AGORA), 1); assert.equal(A.diasAte('2026-12-01', AGORA), -14)
+assert.deepEqual([[-1, 0], [0, 0], [7, 0], [8, 0], [30, 0], [31, 0], [60, 60], [61, 60], [67, 60], [68, 60]].map(([d, r]) => A.faixaDocumento(d, r)),
+  ['vencido', 'urgente', 'urgente', 'antecedencia', 'antecedencia', null, 'urgente', 'antecedencia', 'antecedencia', null])
+const doc = (id, validade, renovar = 0, extra = {}) => ({ id, nome: 'Certidão ' + id, categoria: 'Habilitação', orgao: 'Receita Federal', numero: '123', tem_validade: true, data_validade: validade, dias_renovar: renovar, ...extra })
+const ds = A.avisosDocumento([
+  doc('a', '2026-10-03', 180),                  // vencida há 73 dias (o documento real de 15/12)
+  doc('b', '2026-12-16'), doc('c', '2027-01-10', 10), doc('d', '2027-01-09', 30), doc('e', '2027-03-01'),
+  doc('f', null), doc('g', '2026-12-20', 0, { tem_validade: false }), doc('h', '2026-12-25', 0, { numero: null, orgao: '  ' }),
+], AGORA)
+assert.deepEqual(ds.map(a => a.evento), ['documento:a:2026-10-03:vencido', 'documento:b:2026-12-16:urgente', 'documento:c:2027-01-10:antecedencia',
+  'documento:d:2027-01-09:urgente', 'documento:h:2026-12-25:antecedencia'])
+const porId = Object.fromEntries(ds.map(a => [a.evento.split(':')[1], a]))
+assert.equal(porId.a.titulo, 'Vencido: Certidão a')
+assert.equal(porId.a.texto, 'Venceu em 03/10/2026 (há 73 dias). O órgão leva 180 dias para emitir: solicite a renovação já.\nHabilitação · Receita Federal · nº 123')
+assert.equal(porId.b.titulo, 'Vence amanhã: Certidão b'); assert.equal(porId.b.texto, 'Vence em 16/12/2026 (amanhã).\nHabilitação · Receita Federal · nº 123')
+assert.equal(porId.c.titulo, 'Vence em 26 dias: Certidão c'); assert.match(porId.c.texto, /^Vence em 10\/01\/2027 \(em 26 dias\)\. O órgão leva 10 dias para emitir\.\n/)
+assert.equal(porId.d.titulo, 'Sem tempo para renovar: Certidão d')
+assert.match(porId.d.texto, /^Vence em 09\/01\/2027 \(em 25 dias\)\. O órgão leva 30 dias para emitir: não há tempo hábil, providencie já\.\n/)
+assert.equal(porId.h.texto, 'Vence em 25/12/2026 (em 10 dias).\nHabilitação')
+assert.ok(ds.every(a => a.usuarios === null && a.tipo === 'documento' && a.link === '/admin/acervotecnico'))
+console.log('resultado: aviso ao resto da gestão, com valor ou motivo; desfeito, nada; documentos: vencido, sem tempo hábil, com antecedência (régua da tela do Acervo), sem validade fora')
+
 // ── O robô contra o banco ───────────────────────────────────────────────────
 const GESTOR = '00000000-0000-0000-0000-000000000003', FUNC = '00000000-0000-0000-0000-000000000004'
 const db = await criarBanco(repo, [...MIGRACOES_BASE, '0031_licitacao_oportunidades.sql', '0032_licitacao_campos_oficiais.sql',
@@ -110,10 +153,15 @@ await db.exec(`
     created_at timestamptz not null default now());
   alter table public.licitacoes enable row level security;
   grant select, insert, update, delete on public.licitacoes to authenticated, service_role;
-  create policy equipe_tudo on public.licitacoes for all to authenticated using ((select public.is_staff())) with check ((select public.is_staff()));`)
+  create policy equipe_tudo on public.licitacoes for all to authenticated using ((select public.is_staff())) with check ((select public.is_staff()));
+  -- Acervo técnico: tabela anterior às migrações; só as colunas que o robô lê (validade em texto ISO, como a API devolve).
+  create table public.acervo_documentos (id uuid primary key default gen_random_uuid(), nome text, categoria text, orgao text,
+    numero text, tem_validade boolean, data_validade text, dias_renovar integer);
+  grant select on public.acervo_documentos to service_role;`)
 for (const m of ['0043_licitacoes_resultado.sql', '0044_licitacao_vinculo_oportunidade.sql', '0046_licitacao_filtros_completos.sql',
   '0049_licitacao_mapa.sql', '0050_licitacao_sede_raio.sql', '0051_licitacao_etapas_kanban.sql', '0063_licitacao_filtro_alteracoes.sql',
-  '0064_licitacao_filtro_interno.sql', '0068_licitacao_notificacoes.sql', '0070_licitacao_novas_anunciadas.sql']) await db.exec(migracao(repo, m))
+  '0064_licitacao_filtro_interno.sql', '0068_licitacao_notificacoes.sql', '0070_licitacao_novas_anunciadas.sql',
+  '0072_licitacao_notificacoes_acervo.sql']) await db.exec(migracao(repo, m))
 
 const oportunidade = (chave, objeto, primeiraHoras, prazoHoras) => db.query(`insert into public.licitacao_oportunidades
   (chave, fontes, dados, atualizada, primeira_observacao, objeto, orgao, localidade, uf, encerramento_em, busca)
@@ -164,7 +212,10 @@ function clienteServico(db) {
             const vals = k.map(c => origem.args[c] !== null && typeof origem.args[c] === 'object' && !Array.isArray(origem.args[c]) ? JSON.stringify(origem.args[c]) : origem.args[c])
             const conjunto = (await db.query(`select bool_or(proretset) c from pg_proc where proname = $1`, [origem.rpc])).rows[0].c
             if (!conjunto) return { data: (await rodar(`select ${chamada} r`, vals))[0].r, error: null }
-            return { data: await rodar(`select ${cols} from ${chamada}${where(k.length)}${lim ? ` limit ${lim}` : ''}`, [...vals, ...params()]), error: null }
+            const linhas = await rodar(`select ${cols} from ${chamada}${where(k.length)}${lim ? ` limit ${lim}` : ''}`, [...vals, ...params()])
+            // Conjunto de um valor só (setof uuid): a API devolve a lista dos valores, não objetos.
+            const escalar = linhas.length && Object.keys(linhas[0]).length === 1 && Object.keys(linhas[0])[0] === origem.rpc
+            return { data: escalar ? linhas.map(x => x[origem.rpc]) : linhas, error: null }
           }
           return { data: await rodar(`select ${cols} from public.${origem.tabela}${where(0)}${lim ? ` limit ${lim}` : ''}`, params()), error: null }
         } catch (e) { return erro(e) }
@@ -263,6 +314,33 @@ assert.equal(altGestor[1].link, `/admin/licitacao/monitoramento/oportunidade?${n
 res = await G.gerarAlertas(servico)
 assert.deepEqual([res.alteracoes, res.entregues], [2, 0], 'repetir não duplica')
 console.log('alterações do banco: evento gerado pelas versões da fonte vira aviso a quem acompanha; perdida e quem favoritou depois ficam fora; repetir não duplica')
+
+// Resultado e documento a vencer pelo robô.
+const hojeBr = (await db.query(`select (now() at time zone 'America/Sao_Paulo')::date::text d`)).rows[0].d
+const somar = async n => (await db.query(`select ($1::date + $2::int)::text d`, [hojeBr, n])).rows[0].d
+await db.query(`insert into public.acervo_documentos (nome, categoria, orgao, numero, tem_validade, data_validade, dias_renovar) values
+  ('CND federal', 'Habilitação', 'Receita Federal', '9', true, $1, 180), ('CRF do FGTS', 'Habilitação', 'Caixa', null, true, $2, 0),
+  ('Contrato social', 'Societário', null, null, false, null, null), ('Balanço', 'Contábil', null, null, true, $3, 0)`,
+  [await somar(-73), await somar(5), await somar(200)])
+await comoUsuario(db, GESTOR, 'authenticated', () => db.query(`update public.licitacoes set etapa = 'vencida', valor_contratado = 480000 where titulo = 'Creche'`))
+await db.query(`update public.licitacoes set etapa = 'perdida' where titulo = 'Posto'`)
+assert.deepEqual((await db.query(`select para, autor from public.licitacao_movimentacoes where para in ('vencida','perdida') order by para desc`)).rows,
+  [{ para: 'vencida', autor: GESTOR }, { para: 'perdida', autor: null }], 'a 0051 registra quem moveu')
+res = await G.gerarAlertas(servico)
+assert.deepEqual(res.falhas, []); assert.deepEqual([res.resultados, res.documentos], [2, 2])
+assert.equal(res.entregues, 1 + 2 + 2 * 2, 'vencida ao admin (o gestor marcou); perdida à gestão; dois documentos à gestão')
+const ultimos = async (u, tipo) => (await recebidas(u)).filter(n => n.tipo === tipo).map(n => n.titulo)
+assert.deepEqual(await ultimos(ADMIN, 'resultado'), ['Ganhamos: Creche', 'Perdida: Posto'])
+assert.deepEqual(await ultimos(GESTOR, 'resultado'), ['Perdida: Posto'], 'quem marcou a vitória não é avisado dela')
+assert.deepEqual(await ultimos(GESTOR, 'documento'), ['Vence em 5 dias: CRF do FGTS', 'Vencido: CND federal'])
+assert.equal((await recebidas(ADMIN)).find(n => n.tipo === 'documento').link, '/admin/acervotecnico', 'a 0072 aceita o link do Acervo')
+res = await G.gerarAlertas(servico)
+assert.deepEqual([res.resultados, res.documentos, res.entregues], [2, 2, 0], 'repetir não duplica')
+// Documento renovado: validade nova, aviso só quando chegar a faixa de novo.
+await db.query(`update public.acervo_documentos set data_validade = $1 where nome = 'CND federal'`, [await somar(365)])
+res = await G.gerarAlertas(servico)
+assert.deepEqual([res.documentos, res.entregues], [1, 0])
+console.log('resultado e documento pelo robô: vitória ao resto da gestão, perda sem autor a todos, documentos vencido e a vencer com link do Acervo; repetir não duplica; renovado sai')
 
 // Sem a 0070, as novas param com o motivo; os prazos seguem.
 await db.exec(migracao(repo, '0070_licitacao_novas_anunciadas.down.sql'))
