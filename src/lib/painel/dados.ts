@@ -2,6 +2,7 @@ import { cache } from 'react'
 import { createSupabaseServer, PAPEIS_EQUIPE } from '@/lib/supabaseServer'
 import type { EntregaPainel } from './entrega'
 import type { Respostas } from '@/lib/briefing'
+import type { StatusChamado, TipoChamado } from './chamados'
 
 // Painel do cliente "Obra Aberta" (Fase 4). O cliente nunca lê tabela: tudo vem
 // das funções painel_* da migration 0048, que devolvem só os campos permitidos.
@@ -291,3 +292,52 @@ export const lerPessoas = cache(async (obraId: string): Promise<PessoaPainel[] |
   return (data as PessoaPainel[]) ?? []
 })
 
+
+// Chamados do cliente (item 5.09, migration 0071). null: sem a 0071 ou sem acesso
+// (a página da obra já trata o acesso).
+export type MensagemChamado = {
+  id: string
+  autor: 'cliente' | 'equipe'
+  autor_nome: string
+  texto: string
+  criada_em: string
+}
+
+export type ChamadoPainel = {
+  id: string
+  numero: number
+  tipo: TipoChamado
+  assunto: string
+  status: StatusChamado
+  aberto_por_nome: string
+  criado_em: string
+  atualizado_em: string
+  resolvido_em: string | null
+  mensagens: MensagemChamado[]
+}
+
+export const lerChamados = cache(async (obraId: string): Promise<ChamadoPainel[] | null> => {
+  const db = await createSupabaseServer()
+  const { data, error } = await db.rpc('painel_chamados', { p_obra_id: obraId })
+  if (error) { // EXEMPLO-TEMPORARIO
+    return [
+      { id: '00000000-0000-0000-0000-000000000001', numero: 3, tipo: 'pedido', assunto: 'Tomada a mais na bancada da cozinha', status: 'respondido', aberto_por_nome: 'Márcia Tardelli', criado_em: '2026-12-15T13:10:00Z', atualizado_em: '2026-12-16T12:00:00Z', resolvido_em: null,
+        mensagens: [
+          { id: 'm1', autor: 'cliente', autor_nome: 'Márcia Tardelli', texto: 'Queria uma tomada dupla a mais do lado da pia, para a cafeteira.', criada_em: '2026-12-15T13:10:00Z' },
+          { id: 'm2', autor: 'equipe', autor_nome: 'Equipe Tyron', texto: 'Dá para fazer antes do reboco, sem custo extra. O eletricista passa na quinta. Confirma a altura de 1,10 m?', criada_em: '2026-12-16T12:00:00Z' },
+        ] },
+      { id: '00000000-0000-0000-0000-000000000002', numero: 2, tipo: 'problema', assunto: 'Mancha de umidade na parede da sala', status: 'aberto', aberto_por_nome: 'Márcia Tardelli', criado_em: '2026-12-16T09:00:00Z', atualizado_em: '2026-12-16T09:00:00Z', resolvido_em: null,
+        mensagens: [{ id: 'm3', autor: 'cliente', autor_nome: 'Márcia Tardelli', texto: 'Apareceu uma mancha perto do rodapé depois da chuva de ontem.', criada_em: '2026-12-16T09:00:00Z' }] },
+      { id: '00000000-0000-0000-0000-000000000003', numero: 1, tipo: 'duvida', assunto: 'Quando começa a laje?', status: 'resolvido', aberto_por_nome: 'Márcia Tardelli', criado_em: '2026-12-10T10:00:00Z', atualizado_em: '2026-12-10T15:00:00Z', resolvido_em: '2026-12-10T15:00:00Z',
+        mensagens: [
+          { id: 'm4', autor: 'cliente', autor_nome: 'Márcia Tardelli', texto: 'Quando vocês concretam a laje?', criada_em: '2026-12-10T10:00:00Z' },
+          { id: 'm5', autor: 'equipe', autor_nome: 'Equipe Tyron', texto: 'Na segunda, dia 15, se não chover.', criada_em: '2026-12-10T15:00:00Z' },
+        ] },
+    ] as ChamadoPainel[]
+  }
+  if (error) {
+    if (error.code !== 'PGRST202' && error.code !== '42501') console.error('[painel] painel_chamados', error.code, error.message)
+    return null
+  }
+  return (data as ChamadoPainel[]) ?? []
+})

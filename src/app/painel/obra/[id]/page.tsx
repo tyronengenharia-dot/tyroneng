@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, Camera, ClipboardList, HardHat, KeyRound } from 'lucide-react'
-import { lerBriefing, lerEntrega, lerObra, ROTULO_PAPEL } from '@/lib/painel/dados'
+import { ArrowRight, Camera, ClipboardList, HardHat, KeyRound, MessagesSquare } from 'lucide-react'
+import { lerBriefing, lerChamados, lerEntrega, lerObra, ROTULO_PAPEL } from '@/lib/painel/dados'
 import { progresso } from '@/lib/briefing'
 import { resumoObra } from '@/lib/painel/calculos'
 import { dataComSemana, dataCurta, iniciais, impactoDias, impactoReais, pct, reaisRedondo } from '@/lib/painel/formato'
@@ -28,7 +28,9 @@ export default async function Inicio({ params }: Props) {
   const aditivoPct = f.contratado_inicial > 0 ? (f.aditivos / f.contratado_inicial) * 100 : 0
   const primeiroNome = d.usuario.nome?.split(' ')[0]
   const rt = d.responsavel
-  const [entrega, briefing] = await Promise.all([lerEntrega(id), lerBriefing(id)])
+  const [entrega, briefing, chamados] = await Promise.all([lerEntrega(id), lerBriefing(id), lerChamados(id)])
+  const respondidos = chamados?.filter(c => c.status === 'respondido') ?? []
+  const comEquipe = chamados?.filter(c => c.status === 'aberto').length ?? 0
   const progBriefing = briefing ? progresso(briefing.respostas ?? {}) : null
   const entregaVisivel = entrega && entrega.status !== 'preparando'
   const pendEntrega = entrega?.pendencias.filter(p => !p.resolvida_em).length ?? 0
@@ -184,6 +186,37 @@ export default async function Inicio({ params }: Props) {
                 </li>
               ))}
             </ul>
+          </section>
+        )}
+
+        {/* ── Chamados (5.09): resposta nova em destaque; senão, o convite discreto ── */}
+        {chamados && (
+          <section aria-label="Chamados">
+            <Link
+              href={respondidos.length === 1 ? `${base}/chamados#c${respondidos[0].numero}` : `${base}/chamados`}
+              className={`group flex flex-wrap items-center justify-between gap-4 border-l-2 px-6 py-5 ${respondidos.length ? 'border-sinal bg-grafite text-papel' : 'border-concreto bg-branco ring-1 ring-concreto/70'}`}
+            >
+              <div className="flex items-start gap-4">
+                <MessagesSquare aria-hidden="true" className="mt-1 size-5 flex-none" strokeWidth={1.4} />
+                <div>
+                  <p className="text-[17px] font-medium">
+                    {respondidos.length === 1
+                      ? `A equipe respondeu: ${respondidos[0].assunto}`
+                      : respondidos.length > 1
+                        ? `A equipe respondeu ${respondidos.length} chamados`
+                        : 'Precisa de algo? Abra um chamado'}
+                  </p>
+                  <p className={`mt-1 font-mono text-[12px] ${respondidos.length ? 'text-areia' : 'text-aco'}`}>
+                    {respondidos.length
+                      ? 'ver a resposta'
+                      : comEquipe
+                        ? `${comEquipe} ${comEquipe === 1 ? 'chamado' : 'chamados'} com a equipe · dúvida, pedido ou problema`
+                        : 'dúvida, pedido ou problema · fica registrado na obra'}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight aria-hidden="true" className="size-5 transition-transform group-hover:translate-x-1" strokeWidth={1.4} />
+            </Link>
           </section>
         )}
 

@@ -6,7 +6,8 @@
 // Grupos: gestão (o que a Tyron disputa), procura (oportunidades e dados) e configuração.
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BarChart3, Briefcase, CalendarDays, Columns3, DatabaseZap, HardDrive, LayoutDashboard, Map as Mapa, Radar, Tags, type LucideIcon } from 'lucide-react'
+import { BarChart3, Bell, Briefcase, CalendarDays, Columns3, DatabaseZap, HardDrive, LayoutDashboard, Map as Mapa, Radar, Tags, type LucideIcon } from 'lucide-react'
+import { ENDERECO_NOTIFICACOES, rotuloSino } from '@/lib/licitacaoNotificacoes'
 
 export interface ModuloCentral { nome: string; href: string; icone: LucideIcon; tambem?: string[]; exato?: boolean }
 
@@ -46,10 +47,23 @@ export function moduloAtivo(caminho: string): string | null {
       if (casa && prefixo.length > tamanho) { melhor = m.href; tamanho = prefixo.length }
     }
   }
+  // 2.089 · A central de notificações fica no sino, à direita, e não marca nenhum módulo.
+  if (!melhor && (caminho === ENDERECO_NOTIFICACOES || caminho.startsWith(ENDERECO_NOTIFICACOES + '/'))) return null
   return melhor ?? (caminho.startsWith(BASE + '/') ? `${BASE}/minhas` : null)
 }
 
-export function CentralNav() {
+/** Sino da central de notificações (2.089); a contagem vem de SinoNotificacoes, que lê o banco. */
+export function SinoLink({ naoLidas, atual }: { naoLidas: number | null; atual: boolean }) {
+  const { curto, falado } = rotuloSino(naoLidas)
+  return <Link href={ENDERECO_NOTIFICACOES} aria-label={falado} title={falado} aria-current={atual ? 'page' : undefined}
+    className={`relative flex shrink-0 items-center border-b-2 px-2 py-3.5 transition-colors ${atual
+      ? 'border-[#FF5A1F] text-white' : 'border-transparent text-zinc-400 hover:border-white/20 hover:text-white'}`}>
+    <Bell aria-hidden className="h-4 w-4" />
+    {curto && <span aria-hidden className="absolute right-0 top-2 min-w-4 rounded-full bg-[#FF5A1F] px-1 text-center text-[10px] font-semibold leading-4 text-white">{curto}</span>}
+  </Link>
+}
+
+export function CentralNav({ sino }: { sino?: React.ReactNode } = {}) {
   const ativo = moduloAtivo(usePathname() ?? '')
   return <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0f0f0f]">
     <div className="flex items-center gap-4 px-4 sm:px-6">
@@ -70,6 +84,7 @@ export function CentralNav() {
           })}
         </div>)}
       </nav>
+      {sino}
     </div>
   </header>
 }

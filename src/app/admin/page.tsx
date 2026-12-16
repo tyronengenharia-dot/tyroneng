@@ -2,17 +2,23 @@
 
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
+import { avancoFisico } from '@/lib/indicadoresObra'
+import { lerTudo } from '@/lib/lerTudo'
 import Link from 'next/link'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
+// Colunas conferidas no banco em 15/12/2026 (agenda.data, obras.name,
+// licitacoes.data_entrega, acervo_documentos.data_validade, solicitacoes_compra).
+
 type Evento = {
   id: string
   titulo: string
-  data_inicio: string
+  data: string
   tipo?: string
   local?: string
-  responsavel?: string
+  pessoas?: unknown
+  status?: string
 }
 
 type Obra = {
@@ -35,7 +41,7 @@ type Conta = {
 type Licitacao = {
   id: string
   titulo: string
-  numero?: string
+  processo?: string
   prazo: string
   status: string
   orgao?: string
@@ -45,15 +51,7 @@ type Documento = {
   id: string
   nome: string
   vencimento: string
-  status?: string
   categoria?: string
-}
-
-type Compra = {
-  id: string
-  descricao: string
-  valor_estimado: number
-  status: string
 }
 
 type DashboardData = {
@@ -62,10 +60,15 @@ type DashboardData = {
   contas: Conta[]
   licitacoes: Licitacao[]
   documentos: Documento[]
-  compras: Compra[]
+  /** Documentos que vencem nos próximos 30 dias (a lista mostra só os 4 primeiros). */
+  total_documentos: number
+  /** Obras em execução (o quadro mostra só as 6 mais adiantadas). */
+  total_obras: number
+  progresso_medio: number
+  compras_abertas: number
+  compras_urgentes: number
   contratos_ativos: number
   total_contas_semana: number
-  total_compras_pendentes: number
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -76,13 +79,37 @@ function addDays(date: Date, days: number): Date {
   return d
 }
 
+/** 'AAAA-MM-DD' vira o dia local; com hora, vale o instante. */
+function paraData(dataStr: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dataStr)
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(dataStr)
+}
+
 function diasRestantes(dataStr: string): number {
   const hoje = new Date()
   hoje.setHours(0, 0, 0, 0)
-  const alvo = new Date(dataStr)
+  const alvo = paraData(dataStr)
   alvo.setHours(0, 0, 0, 0)
   return Math.round((alvo.getTime() - hoje.getTime()) / 86400000)
 }
+
+/** Nomes das pessoas de um compromisso (lista nova ou texto antigo). */
+function nomesPessoas(pessoas: unknown): string {
+  if (typeof pessoas === 'string') return pessoas
+  if (!Array.isArray(pessoas)) return ''
+  return pessoas
+    .map(p => (p && typeof p === 'object' && 'nome' in p ? String((p as { nome: unknown }).nome ?? '') : ''))
+    .filter(Boolean)
+    .slice(0, 2)
+    .join(', ')
+}
+
+// Situações de obra em execução (src/lib/obraStatus.ts).
+const OBRA_EM_EXECUCAO = new Set(['andamento', 'atrasada'])
+// Licitação ainda em disputa (as demais já têm resultado).
+const LICITACAO_ATIVA = ['analise', 'preparacao', 'enviada']
+// Solicitação de compra ainda sem decisão.
+const COMPRA_ABERTA = ['pendente', 'em_cotacao']
 
 function formatarMoeda(valor: number): string {
   if (valor >= 1000000) return `R$ ${(valor / 1000000).toFixed(1)}M`
@@ -130,44 +157,48 @@ function corAgenda(tipo?: string): string {
 
 // ─── Fetch ────────────────────────────────────────────────────────────────────
 
+/** Dia local como 'AAAA-MM-DD' (toISOString daria o dia em UTC, que vira às 21h). */
+function diaLocal(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** Erro de consulta não derruba o painel: o quadro fica vazio e o motivo vai para o console. */
+function avisar(quadro: string, error: { message: string } | null) {
+  if (error) console.error(`Início · ${quadro}:`, error.message)
+}
+
 async function fetchDashboard(): Promise<DashboardData> {
   const hoje = new Date()
-  const fimSemana = addDays(hoje, 7)
-  const em30dias = addDays(hoje, 30)
+  const inicioHoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())
+  const fimSemana = addDays(inicioHoje, 8) // até o fim do 7º dia
+  const em30dias = addDays(inicioHoje, 30)
 
-  const hojeISO = hoje.toISOString()
-  const fimSemanaISO = fimSemana.toISOString()
-  const em30diasISO = em30dias.toISOString()
-
-  // A view consolidada usa coluna `data` do tipo date — comparar com limites YYYY-MM-DD.
-  const hojeDate = hojeISO.slice(0, 10)
-  const fimSemanaDate = fimSemanaISO.slice(0, 10)
+  const hojeDate = diaLocal(inicioHoje)
+  const fimSemanaDate = diaLocal(addDays(inicioHoje, 7))
+  const em30diasDate = diaLocal(em30dias)
 
   const [
-    { data: eventos },
-    { data: obras },
-    { data: contas },
-    { data: licitacoes },
-    { data: documentos },
-    { data: compras },
-    { count: contratos_ativos },
+    eventosRes,
+    obrasRes,
+    contasRes,
+    licitacoesRes,
+    documentosRes,
+    comprasRes,
+    contratosRes,
   ] = await Promise.all([
-    // Eventos da semana
+    // Compromissos da semana (agenda.data é data e hora)
     supabase
       .from('agenda')
-      .select('id, titulo, data_inicio, tipo, local, responsavel')
-      .gte('data_inicio', hojeISO)
-      .lte('data_inicio', fimSemanaISO)
-      .order('data_inicio', { ascending: true })
-      .limit(5),
+      .select('id, titulo, data, tipo, local, pessoas, status')
+      .gte('data', inicioHoje.toISOString())
+      .lt('data', fimSemana.toISOString())
+      .order('data', { ascending: true })
+      .limit(10),
 
-    // Obras ativas com progresso
+    // Obras: a tabela é pequena; a situação é filtrada aqui (aceita texto ou enum)
     supabase
       .from('obras')
-      .select('id, nome, progresso, status, cidade')
-      .eq('status', 'andamento')
-      .order('progresso', { ascending: false })
-      .limit(6),
+      .select('id, name, status, location'),
 
     // Contas a pagar na semana — saídas previstas do caixa consolidado
     supabase
@@ -180,30 +211,29 @@ async function fetchDashboard(): Promise<DashboardData> {
       .order('data', { ascending: true })
       .limit(5),
 
-    // Licitações abertas com prazo próximo
+    // Licitações em disputa com entrega da proposta a partir de hoje
     supabase
-      .from('licitacao')
-      .select('id, titulo, numero, prazo, status, orgao')
-      .in('status', ['aberta', 'em_andamento', 'ativo', 'pendente'])
-      .gte('prazo', hojeISO)
-      .order('prazo', { ascending: true })
+      .from('licitacoes')
+      .select('id, titulo, processo, orgao, data_entrega, status')
+      .in('status', LICITACAO_ATIVA)
+      .gte('data_entrega', hojeDate)
+      .order('data_entrega', { ascending: true })
       .limit(5),
 
-    // Documentos vencendo em 30 dias
+    // Documentos (empresa e profissionais) que vencem nos próximos 30 dias
     supabase
-      .from('acervotecnico')
-      .select('id, nome, vencimento, status, categoria')
-      .gte('vencimento', hojeISO)
-      .lte('vencimento', em30diasISO)
-      .order('vencimento', { ascending: true })
+      .from('acervo_documentos')
+      .select('id, nome, data_validade, categoria', { count: 'exact' })
+      .gte('data_validade', hojeDate)
+      .lte('data_validade', em30diasDate)
+      .order('data_validade', { ascending: true })
       .limit(4),
 
-    // Solicitações de compra pendentes
+    // Solicitações de compra ainda sem decisão
     supabase
-      .from('compras')
-      .select('id, descricao, valor_estimado, status')
-      .in('status', ['pendente', 'aberto', 'solicitado'])
-      .limit(5),
+      .from('solicitacoes_compra')
+      .select('id, urgencia')
+      .in('status', COMPRA_ABERTA),
 
     // Contratos ativos (só contagem)
     supabase
@@ -212,7 +242,54 @@ async function fetchDashboard(): Promise<DashboardData> {
       .eq('status', 'ativo'),
   ])
 
-  const contasRaw = (contas ?? []) as {
+  avisar('agenda', eventosRes.error)
+  avisar('obras', obrasRes.error)
+  avisar('contas a pagar', contasRes.error)
+  avisar('licitações', licitacoesRes.error)
+  avisar('documentos', documentosRes.error)
+  avisar('compras', comprasRes.error)
+  avisar('contratos', contratosRes.error)
+
+  // Obras em execução, com o avanço físico ponderado (mesma conta do topo da obra)
+  const obrasExecucao = ((obrasRes.data ?? []) as { id: string; name: string; status: string; location: string | null }[])
+    .filter(o => OBRA_EM_EXECUCAO.has(o.status))
+  // Etapas de todas as obras em execução juntas: em páginas, para não cortar em 1000 (OB0.09).
+  const etapasRes = obrasExecucao.length
+    ? await lerTudo((de, ate) =>
+        supabase
+          .from('etapas')
+          .select('obra_id, percentual_fisico, duracao_dias, data_inicio, data_fim', { count: 'exact' })
+          .in('obra_id', obrasExecucao.map(o => o.id))
+          .order('id', { ascending: true })
+          .range(de, ate)
+      )
+    : { data: [], error: null }
+  avisar('etapas', etapasRes.error)
+  type EtapaResumo = { obra_id: string; percentual_fisico: number | null; duracao_dias: number | null; data_inicio: string | null; data_fim: string | null }
+  const etapasPorObra = new Map<string, EtapaResumo[]>()
+  for (const e of (etapasRes.data ?? []) as EtapaResumo[]) {
+    const lista = etapasPorObra.get(e.obra_id) ?? []
+    lista.push(e)
+    etapasPorObra.set(e.obra_id, lista)
+  }
+  const obrasTodas: Obra[] = obrasExecucao
+    .map(o => ({
+      id: o.id,
+      nome: o.name,
+      status: o.status,
+      cidade: o.location ?? undefined,
+      progresso: Math.round(avancoFisico(etapasPorObra.get(o.id) ?? [])),
+    }))
+    .sort((a, b) => b.progresso - a.progresso)
+  const progresso_medio = obrasTodas.length
+    ? Math.round(obrasTodas.reduce((acc, o) => acc + o.progresso, 0) / obrasTodas.length)
+    : 0
+
+  const eventos = ((eventosRes.data ?? []) as Evento[])
+    .filter(ev => ev.status !== 'cancelado')
+    .slice(0, 5)
+
+  const contasRaw = (contasRes.data ?? []) as {
     origem_id: string
     descricao: string | null
     valor: number
@@ -227,21 +304,39 @@ async function fetchDashboard(): Promise<DashboardData> {
     status: 'pendente',
     fornecedor: c.beneficiario ?? undefined,
   }))
-  const comprasLista = compras ?? []
+
+  const licitacoes: Licitacao[] = ((licitacoesRes.data ?? []) as {
+    id: string; titulo: string; processo: string | null; orgao: string | null; data_entrega: string; status: string
+  }[]).map(l => ({
+    id: l.id,
+    titulo: l.titulo,
+    processo: l.processo ?? undefined,
+    orgao: l.orgao ?? undefined,
+    prazo: l.data_entrega,
+    status: l.status,
+  }))
+
+  const documentos: Documento[] = ((documentosRes.data ?? []) as {
+    id: string; nome: string; data_validade: string; categoria: string | null
+  }[]).map(d => ({ id: d.id, nome: d.nome, vencimento: d.data_validade, categoria: d.categoria ?? undefined }))
+
+  const compras = (comprasRes.data ?? []) as { id: string; urgencia: string | null }[]
 
   const total_contas_semana = contasLista.reduce((acc, c) => acc + (c.valor ?? 0), 0)
-  const total_compras_pendentes = comprasLista.reduce((acc, c) => acc + (c.valor_estimado ?? 0), 0)
 
   return {
-    eventos: eventos ?? [],
-    obras: obras ?? [],
+    eventos,
+    obras: obrasTodas.slice(0, 6),
     contas: contasLista,
-    licitacoes: licitacoes ?? [],
-    documentos: documentos ?? [],
-    compras: comprasLista,
-    contratos_ativos: contratos_ativos ?? 0,
+    licitacoes,
+    documentos,
+    total_documentos: documentosRes.count ?? documentos.length,
+    total_obras: obrasTodas.length,
+    progresso_medio,
+    compras_abertas: compras.length,
+    compras_urgentes: compras.filter(c => c.urgencia === 'alta' || c.urgencia === 'critica').length,
+    contratos_ativos: contratosRes.count ?? 0,
     total_contas_semana,
-    total_compras_pendentes,
   }
 }
 
@@ -424,11 +519,8 @@ export default function Dashboard() {
   if (data.contas.length > 0) alertas.push(`${data.contas.length} conta${data.contas.length > 1 ? 's' : ''} a pagar esta semana`)
   if (licitUrgente.length > 0) alertas.push(`${licitUrgente.length} licitação com prazo amanhã`)
 
-  // Progresso médio das obras
-  const progressoMedio =
-    data.obras.length > 0
-      ? Math.round(data.obras.reduce((acc, o) => acc + (o.progresso ?? 0), 0) / data.obras.length)
-      : 0
+  // Avanço médio das obras em execução (cada uma ponderada pela duração das etapas)
+  const progressoMedio = data.progresso_medio
 
   return (
     <div className="space-y-6">
@@ -451,8 +543,8 @@ export default function Dashboard() {
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <KPI
-          label="Obras Ativas"
-          value={String(data.obras.length)}
+          label="Obras em execução"
+          value={String(data.total_obras)}
           sub={`Progresso médio: ${progressoMedio}%`}
           subColor="green"
           accentColor="#3b82f6"
@@ -473,7 +565,7 @@ export default function Dashboard() {
         />
         <KPI
           label="Docs Vencendo"
-          value={String(data.documentos.length)}
+          value={String(data.total_documentos)}
           sub={docsUrgentes.length > 0 ? `${docsUrgentes.length} urgentes` : 'nos próximos 30 dias'}
           subColor={docsUrgentes.length > 0 ? 'red' : 'muted'}
           accentColor="#ef4444"
@@ -490,7 +582,7 @@ export default function Dashboard() {
             data.eventos.map((ev) => (
               <div key={ev.id} className="flex gap-3.5 py-2.5 border-b border-[#1a1a1a] last:border-0 items-start">
                 <span className="text-[11px] text-[#555] font-mono min-w-[52px] pt-0.5 leading-tight">
-                  {formatarDia(ev.data_inicio)}
+                  {formatarDia(ev.data)}
                 </span>
                 <span
                   className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0"
@@ -498,9 +590,9 @@ export default function Dashboard() {
                 />
                 <div className="min-w-0">
                   <p className="text-[13px] text-[#ccc] truncate">{ev.titulo}</p>
-                  {(ev.local || ev.responsavel) && (
+                  {(ev.local || nomesPessoas(ev.pessoas)) && (
                     <p className="text-[11px] text-[#555] mt-0.5">
-                      {[ev.local, ev.responsavel].filter(Boolean).join(' · ')}
+                      {[ev.local, nomesPessoas(ev.pessoas)].filter(Boolean).join(' · ')}
                     </p>
                   )}
                 </div>
@@ -511,7 +603,7 @@ export default function Dashboard() {
 
         <Panel title="🏗️ Obras em Andamento" href="/admin/obras">
           {data.obras.length === 0 ? (
-            <p className="text-[13px] text-[#555] py-4 text-center">Nenhuma obra ativa</p>
+            <p className="text-[13px] text-[#555] py-4 text-center">Nenhuma obra em execução</p>
           ) : (
             <>
               {data.obras.map((obra, i) => (
@@ -519,7 +611,9 @@ export default function Dashboard() {
               ))}
               <Divider />
               <div className="flex justify-between">
-                <span className="text-[12px] text-[#666]">Progresso médio geral</span>
+                <span className="text-[12px] text-[#666]">
+                  Avanço médio{data.total_obras > data.obras.length ? ` (${data.total_obras} obras)` : ''}
+                </span>
                 <span className="text-[14px] font-medium text-white font-mono">{progressoMedio}%</span>
               </div>
             </>
@@ -570,7 +664,7 @@ export default function Dashboard() {
                 <Row
                   key={l.id}
                   label={l.titulo}
-                  sub={l.orgao ?? (l.numero ? `#${l.numero}` : undefined)}
+                  sub={l.orgao ?? (l.processo ? `Processo ${l.processo}` : undefined)}
                   right={<Pill label={s.label} type={s.cls.replace('pill-', '') as 'red' | 'amber' | 'green' | 'blue' | 'gray'} />}
                 />
               )
@@ -591,17 +685,19 @@ export default function Dashboard() {
             )
           })}
 
-          {data.documentos.length > 0 && data.compras.length > 0 && <Divider />}
+          {data.documentos.length > 0 && data.compras_abertas > 0 && <Divider />}
 
-          {data.compras.length > 0 && (
-            <Row
-              label="🛒 Solicitações de Compra"
-              sub={`${data.compras.length} pendente${data.compras.length > 1 ? 's' : ''}`}
-              right={<Pill label={formatarMoeda(data.total_compras_pendentes)} type="amber" />}
-            />
+          {data.compras_abertas > 0 && (
+            <Link href="/admin/compras" className="block hover:opacity-80 transition-opacity">
+              <Row
+                label="🛒 Solicitações de Compra"
+                sub={`${data.compras_abertas} em aberto${data.compras_urgentes > 0 ? ` · ${data.compras_urgentes} urgente${data.compras_urgentes > 1 ? 's' : ''}` : ''}`}
+                right={<Pill label={String(data.compras_abertas)} type={data.compras_urgentes > 0 ? 'red' : 'amber'} />}
+              />
+            </Link>
           )}
 
-          {data.documentos.length === 0 && data.compras.length === 0 && (
+          {data.documentos.length === 0 && data.compras_abertas === 0 && (
             <p className="text-[13px] text-[#555] py-4 text-center">Tudo em dia</p>
           )}
         </Panel>

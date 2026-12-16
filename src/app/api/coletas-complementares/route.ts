@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { sincronizarFonte } from '@/lib/coletasComplementares'
+import { gerarAlertasDaColeta } from '@/lib/licitacaoGerarAlertas'
 
 export const preferredRegion = 'gru1'
 export const maxDuration = 300
@@ -23,6 +24,8 @@ export async function GET(request: Request) {
   const resultados = await Promise.allSettled(FONTES.map(fonte => sincronizarFonte(db,fonte,referencia)))
   const falhas = resultados.filter(r => r.status === 'rejected')
   falhas.forEach(r => console.error('Falha na coleta diária',r.reason))
-  return Response.json({ fontes: resultados.map((r, i) => r.status === 'fulfilled' ? r.value : { fonte: FONTES[i], estado:'falha' }) },
+  // 2.090 · Avisos de oportunidade nova e prazo próximo, mesmo se uma fonte falhou (os prazos não dependem dela).
+  const alertas = await gerarAlertasDaColeta(db)
+  return Response.json({ fontes: resultados.map((r, i) => r.status === 'fulfilled' ? r.value : { fonte: FONTES[i], estado:'falha' }), alertas },
     { status: falhas.length ? 502 : 200 })
 }

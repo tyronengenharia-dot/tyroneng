@@ -1,6 +1,7 @@
 // Empreendimentos próprios e estudo de viabilidade (item 7.03, migration 0065).
 // Só admin lê e grava (RLS). O cálculo fica em src/lib/viabilidade.ts.
 import { supabase } from '@/lib/supabaseClient'
+import { lerTudo } from '@/lib/lerTudo'
 import { curvaDoCronograma, type Premissas, type Resultado } from '@/lib/viabilidade'
 import { getResumoFinanceiroObra } from '@/services/financeiroObraService'
 
@@ -102,8 +103,13 @@ export async function dadosDasObras(ids: string[], comRealizado = false): Promis
   const mapa = new Map<string, DadosDaObra>()
   if (!ids.length) return mapa
   const [itens, etapas] = await Promise.all([
-    supabase.from('planilha_itens').select('obra_id, quantidade, valor_unitario').in('obra_id', ids).eq('tipo', 'custo_planejado'),
-    supabase.from('etapas').select('obra_id, data_inicio, data_fim, valor').in('obra_id', ids),
+    // Várias obras juntas passam fácil de 1000 itens: lê em páginas (OB0.09).
+    lerTudo((de, ate) =>
+      supabase.from('planilha_itens').select('obra_id, quantidade, valor_unitario', { count: 'exact' })
+        .in('obra_id', ids).eq('tipo', 'custo_planejado').order('id', { ascending: true }).range(de, ate)),
+    lerTudo((de, ate) =>
+      supabase.from('etapas').select('obra_id, data_inicio, data_fim, valor', { count: 'exact' })
+        .in('obra_id', ids).order('id', { ascending: true }).range(de, ate)),
   ])
   for (const id of ids) {
     const orcamento = (itens.data ?? [])

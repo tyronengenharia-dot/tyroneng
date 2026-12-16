@@ -4,9 +4,18 @@ import { REDIRECIONAMENTOS_WIX } from "./src/content/redirecionamentos-wix";
 // Endereço único do site (3.03). O www e o *.workers.dev servem o mesmo Worker.
 const DOMINIO = "tyronengenharia.com";
 
+// Fotos das obras do site enviadas pelo admin (bucket público site-obras, 0069).
+// O Next lê o .env antes deste arquivo; na Cloudflare, é variável de build.
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
   /* config options here */
   reactCompiler: true,
+  images: {
+    remotePatterns: SUPABASE_URL
+      ? [new URL(`${SUPABASE_URL}/storage/v1/object/public/site-obras/**`)]
+      : [],
+  },
   async redirects() {
     return [
       // www → raiz, mantendo caminho e parâmetros (um endereço só para o Google)

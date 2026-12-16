@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabaseClient'
+import { lerTudo } from '@/lib/lerTudo'
 import { Servico, ServicoComCusto, ComposicaoItem } from '@/types/servico'
 
 export type ServicoBase = Pick<Servico, 'codigo' | 'descricao' | 'unidade' | 'ativo'>
@@ -12,8 +13,13 @@ export type ComposicaoInput = {
 // Lista de serviços + custo unitário derivado (view servicos_custo).
 export async function getServicos(): Promise<ServicoComCusto[]> {
   const [servicosRes, custosRes] = await Promise.all([
-    supabase.from('servicos').select('*').order('codigo', { ascending: true }),
-    supabase.from('servicos_custo').select('servico_id, custo_unitario'),
+    // Em páginas (lerTudo): o catálogo pode passar de 1000 serviços (OB0.09).
+    lerTudo((de, ate) =>
+      supabase.from('servicos').select('*', { count: 'exact' })
+        .order('codigo', { ascending: true }).order('id', { ascending: true }).range(de, ate)),
+    lerTudo((de, ate) =>
+      supabase.from('servicos_custo').select('servico_id, custo_unitario', { count: 'exact' })
+        .order('servico_id', { ascending: true }).range(de, ate)),
   ])
 
   if (servicosRes.error) {
@@ -25,7 +31,7 @@ export async function getServicos(): Promise<ServicoComCusto[]> {
     (custosRes.data ?? []).map(c => [c.servico_id as string, Number(c.custo_unitario) || 0])
   )
 
-  return (servicosRes.data ?? []).map(s => ({
+  return (servicosRes.data as Servico[]).map(s => ({
     ...s,
     custo_unitario: custoMap.get(s.id) ?? 0,
   }))

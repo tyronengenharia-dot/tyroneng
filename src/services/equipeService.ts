@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabaseClient'
-import { Membro, Documento } from '@/types'
+import { Documento } from '@/types'
 import {
   BUCKET_DOCUMENTOS,
   LIMITE_DOCUMENTO,
@@ -12,60 +12,9 @@ import {
 } from '@/lib/obraDocumentos'
 
 // ── Equipe ───────────────────────────────────────────────────────────────────
-
-export async function getMembrosByObra(obra_id: string): Promise<Membro[]> {
-  const { data, error } = await supabase
-    .from('membros')
-    .select('*')
-    .eq('obra_id', obra_id)
-    .order('created_at', { ascending: true })
-
-  if (error) {
-    console.error('getMembrosByObra error:', error)
-    return []
-  }
-  return data ?? []
-}
-
-export async function createMembro(
-  payload: Omit<Membro, 'id' | 'created_at'>
-): Promise<Membro | null> {
-  const { data, error } = await supabase
-    .from('membros')
-    .insert(payload)
-    .select()
-    .single()
-
-  if (error) {
-    console.error('createMembro error:', error)
-    return null
-  }
-  return data
-}
-
-export async function updateMembro(
-  id: string,
-  payload: Partial<Omit<Membro, 'id' | 'created_at'>>
-): Promise<Membro | null> {
-  const { data, error } = await supabase
-    .from('membros')
-    .update(payload)
-    .eq('id', id)
-    .select()
-    .single()
-
-  if (error) {
-    console.error('updateMembro error:', error)
-    return null
-  }
-  return data
-}
-
-export async function deleteMembro(id: string): Promise<boolean> {
-  const { error } = await supabase.from('membros').delete().eq('id', id)
-  if (error) return false
-  return true
-}
+// As funções da equipe gravavam na tabela `membros`, que nunca existiu no banco;
+// foram retiradas em 15/12/2026 (OB0.05). A nova Equipe é o item OB5.01 do
+// PLANO.obras.md (tabela obra_equipe).
 
 // ── Documentos ───────────────────────────────────────────────────────────────
 // Documentos de cada obra ficam em `documentos_obras`. A tabela `documentos` é a

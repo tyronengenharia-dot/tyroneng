@@ -1,6 +1,7 @@
 // Contas do painel do cliente. Mesmas regras do PDF do cronograma
 // (src/lib/exportPlanejamentoPdf.ts): avanço físico ponderado pela duração.
 import type { DadosPainel, EtapaPainel } from './dados'
+import { avancoFisico as avancoFisicoObra, pesoDuracao } from '@/lib/indicadoresObra'
 
 const DIA = 86_400_000
 const FUSO = 'America/Sao_Paulo'
@@ -29,20 +30,13 @@ export function diasEntre(a: string, b: string) {
 
 const limitar = (v: number, min = 0, max = 100) => Math.min(max, Math.max(min, v))
 
-function duracao(e: EtapaPainel) {
-  if (e.duracao_dias && e.duracao_dias > 0) return e.duracao_dias
-  const i = dia(e.data_inicio)
-  const f = dia(e.data_fim)
-  return i != null && f != null ? Math.max(1, Math.round((f - i) / DIA) + 1) : 0
-}
+// O peso e o avanço vêm de src/lib/indicadoresObra.ts: a mesma conta do topo
+// da obra no sistema, do Dashboard e do PDF do cronograma.
+const duracao = (e: EtapaPainel) => pesoDuracao(e)
 
 /** Avanço físico da obra (0–100), ponderado pela duração de cada etapa. */
 export function avancoFisico(etapas: EtapaPainel[]) {
-  if (!etapas.length) return 0
-  const pesos = etapas.map(duracao)
-  const soma = pesos.reduce((a, b) => a + b, 0)
-  if (soma > 0) return etapas.reduce((s, e, i) => s + limitar(e.percentual_fisico ?? 0) * pesos[i], 0) / soma
-  return etapas.reduce((s, e) => s + limitar(e.percentual_fisico ?? 0), 0) / etapas.length
+  return avancoFisicoObra(etapas)
 }
 
 /** Quanto da etapa deveria estar pronto hoje pelo cronograma (0–100). */

@@ -4,8 +4,11 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { getObraById } from '@/services/obraService'
-import { Obra } from '@/types'
-import { supabase } from '@/lib/supabaseClient'
+import { getEtapasByObra } from '@/services/etapaService'
+import { getContratoMedicao } from '@/services/medicaoService'
+import { getTotaisCusto, type TotaisCusto } from '@/services/planilhaService'
+import { avancoFisicoDetalhado, totalDoContrato, valorDaObra } from '@/lib/indicadoresObra'
+import { Etapa, Obra } from '@/types'
 
 import { ObraHeader }       from '@/components/obras/ObraHeader'
 import { ObraTabs, ObraTab } from '@/components/obras/ObraTabs'
@@ -24,17 +27,30 @@ import { RiscosTab }        from '@/components/obras/riscos/RiscosTab'
 import { ObraAbertaTab }    from '@/components/obras/obra-aberta/ObraAbertaTab'
 import { EntregaTab }       from '@/components/obras/entrega/EntregaTab'
 import { BriefingTab }      from '@/components/obras/briefing/BriefingTab'
+import { ChamadosTab }      from '@/components/obras/chamados/ChamadosTab'
+import { ExportarCronogramaModal } from '@/components/obras/planejamento/ExportarCronogramaModal'
 import { LoadingSpinner }   from '@/components/ui'
 
-async function fetchTotalPlanilha(obra_id: string, tipo: string): Promise<number> {
-  const { data, error } = await supabase
-    .from('planilha_itens')
-    .select('quantidade, valor_unitario')
-    .eq('obra_id', obra_id)
-    .eq('tipo', tipo)
+// Abas que mudam os números do topo: ao sair de uma delas, o topo é relido.
+const ABAS_DO_TOPO: ReadonlySet<ObraTab> = new Set<ObraTab>(['venda', 'custo-planejado', 'custo-real', 'aditivos'])
 
-  if (error || !data) return 0
-  return data.reduce((sum, item) => sum + item.quantidade * item.valor_unitario, 0)
+type Topo = {
+  /** null = a leitura falhou (o topo mostra "—"). */
+  custos: TotaisCusto | null
+  contrato: { vendaFechada: boolean; total: number; aditivos: number }
+}
+
+/** Números do topo: custos numa consulta só e o contrato igual ao da aba Medições. */
+async function lerTopo(obra_id: string): Promise<Topo> {
+  const [custos, contrato] = await Promise.all([getTotaisCusto(obra_id), getContratoMedicao(obra_id)])
+  return {
+    custos,
+    contrato: {
+      vendaFechada: contrato.vendaFechada,
+      total: totalDoContrato(contrato.blocos),
+      aditivos: contrato.blocos.filter(b => b.tipo === 'aditivo').length,
+    },
+  }
 }
 
 export default function ObraPage() {
@@ -45,12 +61,13 @@ export default function ObraPage() {
 
   const [obra, setObra]           = useState<Obra | null>(null)
   // ?aba=obra-aberta abre direto numa aba (link "Configurar no sistema" do painel do cliente;
-  // ?aba=briefing vem do e-mail de briefing enviado)
+  // ?aba=briefing vem do e-mail de briefing enviado; ?aba=chamados, do aviso de chamado)
   const abaInicial = busca.get('aba')
-  const [tab, setTab]             = useState<ObraTab>(abaInicial === 'obra-aberta' || abaInicial === 'entrega' || abaInicial === 'briefing' ? abaInicial : 'dashboard')
+  const [tab, setTab]             = useState<ObraTab>(abaInicial === 'obra-aberta' || abaInicial === 'entrega' || abaInicial === 'briefing' || abaInicial === 'chamados' ? abaInicial : 'dashboard')
   const [loading, setLoading]     = useState(true)
-  const [custoPlano, setCustoPlano] = useState(0)
-  const [custoReal, setCustoReal]   = useState(0)
+  const [topo, setTopo]           = useState<Topo | null>(null)
+  const [etapas, setEtapas]       = useState<Etapa[] | null>(null)
+  const [pdfAberto, setPdfAberto] = useState(false)
 
   useEffect(() => {
     if (id === 'nova') { router.replace('/admin/obras/nova'); return }
@@ -63,41 +80,25 @@ export default function ObraPage() {
       setObra(data)
       setLoading(false)
     })
-
-    Promise.all([
-      fetchTotalPlanilha(id, 'custo_planejado'),
-      fetchTotalPlanilha(id, 'custo_real'),
-    ]).then(([plano, real]) => {
-      if (!active) return
-      setCustoPlano(plano)
-      setCustoReal(real)
-    })
+    lerTopo(id).then(t => { if (active) setTopo(t) })
+    getEtapasByObra(id).then(e => { if (active) setEtapas(e) })
 
     return () => {
       active = false
     }
   }, [id, router])
 
-  // Recarrega os totais sempre que o usuário sair das abas de planilha
-  useEffect(() => {
-    if (!id) return
-    if (tab === 'custo-real' || tab === 'custo-planejado') return
+  // Ao sair de uma planilha, o topo é relido (antes relia a cada troca de aba).
+  function mudarAba(nova: ObraTab) {
+    if (nova === tab) return
+    if (ABAS_DO_TOPO.has(tab)) lerTopo(id).then(setTopo)
+    setTab(nova)
+  }
 
-    let active = true
-
-    Promise.all([
-      fetchTotalPlanilha(id, 'custo_planejado'),
-      fetchTotalPlanilha(id, 'custo_real'),
-    ]).then(([plano, real]) => {
-      if (!active) return
-      setCustoPlano(plano)
-      setCustoReal(real)
-    })
-
-    return () => {
-      active = false
-    }
-  }, [tab, id])
+  // Etapa salva ou excluída no Planejamento: o avanço do topo acompanha na hora.
+  function recarregarEtapas() {
+    getEtapasByObra(id).then(setEtapas)
+  }
 
   if (loading || id === 'nova') {
     return (
@@ -125,15 +126,23 @@ export default function ObraPage() {
     <div className="space-y-0">
       <ObraHeader
         obra={obra}
-        custoPlano={custoPlano}
-        custoReal={custoReal}
+        valor={topo ? valorDaObra({
+          vendaFechada: topo.contrato.vendaFechada,
+          totalContrato: topo.contrato.total,
+          aditivos: topo.contrato.aditivos,
+          orcamentoCadastro: obra.budget,
+        }) : null}
+        custoPlano={topo?.custos?.custoPlanejado ?? null}
+        custoReal={topo?.custos?.custoReal ?? null}
+        avanco={etapas ? avancoFisicoDetalhado(etapas) : null}
+        onPdf={etapas && etapas.length > 0 ? () => setPdfAberto(true) : undefined}
       />
-      <ObraTabs tab={tab} setTab={setTab} />
+      <ObraTabs tab={tab} setTab={mudarAba} />
 
       <div>
         {tab === 'dashboard'       && <DashboardTab     obra_id={id} budget={obra.budget} />}
         {tab === 'financeiro'      && <FinanceiroTab     obra_id={id} />}
-        {tab === 'planejamento'    && <PlanejamentoTab   obra_id={id} />}
+        {tab === 'planejamento'    && <PlanejamentoTab   obra_id={id} onAlterar={recarregarEtapas} />}
         {tab === 'medicoes'        && <MedicoesTab       obra_id={id} />}
         {tab === 'venda'           && <VendaTab          obra_id={id} />}
         {tab === 'custo-planejado' && <CustoPlanejadoTab obra_id={id} />}
@@ -141,14 +150,19 @@ export default function ObraPage() {
         {tab === 'lista-compras'   && <ListaComprasTab    obra_id={id} />}
         {tab === 'aditivos'        && <AditivosTab        obra_id={id} />}
         {tab === 'memoria'         && <MemoriaCalculoTab  obra_id={id} />}
-        {tab === 'equipe'          && <EquipeTab          obra_id={id} />}
+        {tab === 'equipe'          && <EquipeTab />}
         {tab === 'documentos'      && <DocumentosTab      obra_id={id} />}
         {tab === 'diario'          && <DiarioTab          obra_id={id} obra_name={obra.name} />}
         {tab === 'riscos'          && <RiscosTab          obra_id={id} />}
         {tab === 'briefing'        && <BriefingTab        obra_id={id} />}
         {tab === 'obra-aberta'     && <ObraAbertaTab      obra_id={id} />}
+        {tab === 'chamados'        && <ChamadosTab        obra_id={id} />}
         {tab === 'entrega'         && <EntregaTab         obra_id={id} />}
       </div>
+
+      {pdfAberto && etapas && (
+        <ExportarCronogramaModal obra_id={id} etapas={etapas} onClose={() => setPdfAberto(false)} />
+      )}
     </div>
   )
 }

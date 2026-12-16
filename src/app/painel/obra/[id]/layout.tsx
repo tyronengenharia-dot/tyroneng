@@ -3,8 +3,8 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { LogOut, UserRound } from 'lucide-react'
 import { EMPRESA } from '@/content/empresa'
-import { lerBriefing, lerEntrega, lerObra } from '@/lib/painel/dados'
-import { NavBase, NavTopo } from '@/components/painel/NavPainel'
+import { lerBriefing, lerChamados, lerEntrega, lerObra } from '@/lib/painel/dados'
+import { ChamadosTopo, NavBase, NavTopo } from '@/components/painel/NavPainel'
 import { SugestaoInstalar } from '@/components/painel/SugestaoInstalar'
 import { SugestaoAvisos } from '@/components/painel/SugestaoAvisos'
 import { sair } from '../../entrar/acoes'
@@ -55,7 +55,9 @@ export default async function ObraLayout({ children, params }: Props) {
   const d = r.dados
   const base = `/painel/obra/${id}`
   const pendentes = d.decisoes.filter(x => x.status === 'pendente').length
-  const [entrega, briefing] = await Promise.all([lerEntrega(id).then(Boolean), lerBriefing(id).then(Boolean)])
+  const [entrega, briefing, chamados] = await Promise.all([lerEntrega(id).then(Boolean), lerBriefing(id).then(Boolean), lerChamados(id)])
+  // Chamados com resposta da equipe ainda não respondida pelo cliente
+  const respondidos = chamados?.filter(c => c.status === 'respondido').length ?? 0
 
   return (
     <div className="min-h-dvh pb-[calc(62px+env(safe-area-inset-bottom))] md:pb-0 print:pb-0">
@@ -84,6 +86,7 @@ export default async function ObraLayout({ children, params }: Props) {
               </span>
             </Link>
             <div className="flex flex-none items-center gap-1 sm:gap-5">
+            {chamados && <ChamadosTopo base={base} respondidos={respondidos} />}
             <Link
               href={`${base}/conta`}
               aria-label="Sua conta: avisos e pessoas"
@@ -103,7 +106,7 @@ export default async function ObraLayout({ children, params }: Props) {
             </form>
             </div>
           </div>
-          <NavTopo base={base} pendentes={pendentes} entrega={entrega} briefing={briefing} />
+          <NavTopo base={base} pendentes={pendentes} respondidos={respondidos} entrega={entrega} briefing={briefing} chamados={!!chamados} />
         </div>
       </header>
 
@@ -114,9 +117,15 @@ export default async function ObraLayout({ children, params }: Props) {
           <span>
             {EMPRESA.nome} · CNPJ {String(EMPRESA.cnpj)} · {EMPRESA.telefone}
           </span>
-          <a href={EMPRESA.whatsapp} className="underline decoration-grafite/30 underline-offset-4 hover:decoration-sinal">
-            Falar com a equipe da obra
-          </a>
+          {chamados ? (
+            <Link href={`${base}/chamados`} className="underline decoration-grafite/30 underline-offset-4 hover:decoration-sinal">
+              Falar com a equipe da obra
+            </Link>
+          ) : (
+            <a href={EMPRESA.whatsapp} className="underline decoration-grafite/30 underline-offset-4 hover:decoration-sinal">
+              Falar com a equipe da obra
+            </a>
+          )}
         </div>
       </footer>
 

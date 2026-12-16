@@ -2,6 +2,7 @@ import jsPDF from 'jspdf'
 import autoTable, { Styles } from 'jspdf-autotable'
 import { Etapa, EtapaStatus } from '@/types'
 import { fmtDate, fmtCurrency } from '@/lib/utils'
+import { avancoFisico as avancoFisicoObra, pesoDuracao } from '@/lib/indicadoresObra'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Exportação premium do Cronograma Físico-Financeiro (aba Planejamento).
@@ -150,14 +151,16 @@ export async function exportPlanejamentoPdf(opts: {
   const valorPrevisto  = etapas.reduce((s, e) => s + (e.valor || 0), 0)
   const valorRealizado = etapas.reduce((s, e) => s + (e.valor || 0) * clampPct(e.percentual_financeiro) / 100, 0)
   const temValores = valorPrevisto > 0
-  const durs = etapas.map(e => Math.max(0, e.duracao_dias || 0))
+  // Peso de cada etapa = duração (sem ela, os dias entre as datas): a mesma regra
+  // do topo da obra, do Dashboard e do app do cliente (src/lib/indicadoresObra.ts).
+  const durs = etapas.map(pesoDuracao)
   const sumDur = durs.reduce((a, b) => a + b, 0)
   const wAvg = (vals: number[]) => {
     if (sumDur > 0) return vals.reduce((s, v, i) => s + clampPct(v) * durs[i], 0) / sumDur
     if (vals.length === 0) return 0
     return vals.reduce((s, v) => s + clampPct(v), 0) / vals.length
   }
-  const avancoFisico = wAvg(etapas.map(e => e.percentual_fisico))
+  const avancoFisico = avancoFisicoObra(etapas)
   const avancoFinanceiro = wAvg(etapas.map(e => e.percentual_financeiro))
   const concluidas = etapas.filter(e => e.status === 'concluida').length
   const atrasadas = etapas.filter(e => e.status === 'atrasada').length

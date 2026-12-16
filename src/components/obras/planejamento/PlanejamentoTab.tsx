@@ -8,7 +8,11 @@ import { Etapa, EtapaStatus } from '@/types'
 import { Badge, Btn, EmptyState, LoadingSpinner, Modal, Input, Select, KpiCard } from '@/components/ui'
 import { fmtDate, fmtCurrency, cn } from '@/lib/utils'
 
-type Props = { obra_id: string }
+type Props = {
+  obra_id: string
+  /** Avisa a página da obra que as etapas mudaram (o avanço do topo é refeito). */
+  onAlterar?: () => void
+}
 
 // ── Modal ─────────────────────────────────────────────────────────────────────
 
@@ -153,7 +157,7 @@ const ganttBarColor: Record<EtapaStatus, string> = {
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-export function PlanejamentoTab({ obra_id }: Props) {
+export function PlanejamentoTab({ obra_id, onAlterar }: Props) {
   const [etapas, setEtapas]   = useState<Etapa[]>([])
   const [loading, setLoading] = useState(true)
   const [modal, setModal]     = useState<'create' | Etapa | null>(null)
@@ -163,6 +167,7 @@ export function PlanejamentoTab({ obra_id }: Props) {
     const data = await getEtapasByObra(obra_id)
     setEtapas(data)
     setLoading(false)
+    onAlterar?.()
   }
 
   useEffect(() => {

@@ -6,11 +6,12 @@ import { Section } from '@/components/brand/Section'
 import { CartaoCase } from '@/components/site/CartaoCase'
 import { Portfolio } from '@/components/site/Portfolio'
 import { Valor } from '@/components/site/Pendente'
-import { CASES } from '@/content/cases'
 import { EMPRESA } from '@/content/empresa'
 import { CTA_ORCAMENTO } from '@/content/navegacao'
+import { listarCases } from '@/lib/siteObrasDados'
 
 // Portfólio (brief 6.1): obras reais e autorizadas, com filtro por tipo.
+// As obras vêm do banco no build (editadas em /admin/site/obras).
 export const metadata: Metadata = seo({
   titulo: 'Obras',
   descricao:
@@ -18,10 +19,11 @@ export const metadata: Metadata = seo({
   caminho: '/obras',
 })
 
-export default function Obras() {
+export default async function Obras() {
   const e = EMPRESA
+  const cases = await listarCases()
   const cartoes = Object.fromEntries(
-    CASES.map(c => [c.slug, { normal: <CartaoCase c={c} />, grande: <CartaoCase c={c} grande /> }]),
+    cases.map(c => [c.slug, { normal: <CartaoCase c={c} />, grande: <CartaoCase c={c} grande /> }]),
   )
 
   return (
@@ -51,7 +53,7 @@ export default function Obras() {
         <h2 id="titulo-lista" className="sr-only">
           Obras entregues
         </h2>
-        <Portfolio cases={CASES.map(c => ({ slug: c.slug, tipo: c.tipo }))} cartoes={cartoes} />
+        <Portfolio cases={cases.map(c => ({ slug: c.slug, tipo: c.tipo }))} cartoes={cartoes} />
       </Section>
 
       <section aria-labelledby="titulo-cta" className="grao relative bg-noite py-32 text-papel md:py-44">

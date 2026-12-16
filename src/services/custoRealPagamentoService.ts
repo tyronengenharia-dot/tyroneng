@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabaseClient'
 import { CustoRealPagamento } from '@/types'
 import { linkArquivo } from '@/lib/arquivos'
+import { lerTudo } from '@/lib/lerTudo'
 
 // =============================================================================
 // Pagamentos (parcelas) dos itens de Custo Real.
@@ -29,17 +30,22 @@ export async function getPagamentosByItem(
 export async function getPagamentosByObra(
   obra_id: string,
 ): Promise<CustoRealPagamento[]> {
-  const { data, error } = await supabase
-    .from('custo_real_pagamentos')
-    .select('*')
-    .eq('obra_id', obra_id)
-    .order('data', { ascending: false, nullsFirst: false })
+  // Em páginas (lerTudo): uma obra longa passa de 1000 parcelas (OB0.09).
+  const { data, error } = await lerTudo((de, ate) =>
+    supabase
+      .from('custo_real_pagamentos')
+      .select('*', { count: 'exact' })
+      .eq('obra_id', obra_id)
+      .order('data', { ascending: false, nullsFirst: false })
+      .order('id', { ascending: true })
+      .range(de, ate)
+  )
 
   if (error) {
     console.warn('getPagamentosByObra (migration 0007 aplicada?):', error.message)
     return []
   }
-  return (data ?? []) as CustoRealPagamento[]
+  return data as CustoRealPagamento[]
 }
 
 export async function createPagamento(

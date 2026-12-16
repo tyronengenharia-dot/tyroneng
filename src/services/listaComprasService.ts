@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabaseClient'
+import { lerTudo } from '@/lib/lerTudo'
 import { PlanilhaTipo, Etapa } from '@/types'
 import { getEtapasByObra } from '@/services/etapaService'
 import { getPlanilhasStatus, planilhaEditavel } from '@/services/planilhaEstadoService'
@@ -80,13 +81,18 @@ export async function getListaCompras(
   let etapaLinkDisponivel = true
   let itemRows: ItemRow[] = []
 
+  // Em páginas (lerTudo): planilha com mais de 1000 itens não pode sair cortada (OB0.09).
   const q = (cols: string) =>
-    supabase
-      .from('planilha_itens')
-      .select(cols)
-      .eq('obra_id', obra_id)
-      .eq('tipo', tipo)
-      .order('ordem', { ascending: true })
+    lerTudo((de, ate) =>
+      supabase
+        .from('planilha_itens')
+        .select(cols, { count: 'exact' })
+        .eq('obra_id', obra_id)
+        .eq('tipo', tipo)
+        .order('ordem', { ascending: true })
+        .order('id', { ascending: true })
+        .range(de, ate)
+    )
 
   let res = await q(`${ITEM_COLS_BASE}, etapa_id`)
   if (res.error && isMissingColumn(res.error, 'etapa_id')) {
@@ -101,7 +107,7 @@ export async function getListaCompras(
       realItemPorPlanejado: {}, custoRealEditavel: false,
     }
   }
-  itemRows = (res.data ?? []) as unknown as ItemRow[]
+  itemRows = res.data as unknown as ItemRow[]
 
   // 2. Separa serviços (têm composição) dos demais (SINAPI/EMOP/legado).
   const itensServico: ItemServico[] = []
@@ -141,15 +147,20 @@ export async function getListaCompras(
   if (servicoIds.length > 0) {
     const COMP_COLS = 'servico_id, coeficiente, insumo:insumos(id, codigo, descricao, tipo, unidade, valor_unitario)'
     // Todo o grafo — subserviços podem apontar p/ serviços fora de servicoIds.
-    let cres = await supabase.from('servico_insumos').select(`${COMP_COLS}, subservico_id`)
+    // O catálogo inteiro passa fácil de 1000 linhas: lê em páginas (OB0.09).
+    const lerComposicao = (cols: string) =>
+      lerTudo((de, ate) =>
+        supabase.from('servico_insumos').select(cols, { count: 'exact' }).order('id', { ascending: true }).range(de, ate)
+      )
+    let cres = await lerComposicao(`${COMP_COLS}, subservico_id`)
     if (cres.error && isMissingColumn(cres.error, 'subservico_id')) {
-      cres = await supabase.from('servico_insumos').select(COMP_COLS) // pré-0017: só insumos
+      cres = await lerComposicao(COMP_COLS) // pré-0017: só insumos
     }
     if (cres.error) {
       console.error('getListaCompras composicao error:', cres.error)
     } else {
       const grafo = new Map<string, ComposicaoRaw[]>()
-      for (const row of (cres.data ?? []) as unknown as {
+      for (const row of cres.data as unknown as {
         servico_id: string
         coeficiente: number
         insumo: ComposicaoLinha['insumo'] | null
@@ -172,11 +183,15 @@ export async function getListaCompras(
     getEtapasByObra(obra_id),
     getLeadDias(obra_id),
     getPlanilhasStatus(obra_id),
-    supabase
-      .from('planilha_itens')
-      .select('id, origem_custo_item_id')
-      .eq('obra_id', obra_id)
-      .eq('tipo', 'custo_real'),
+    lerTudo((de, ate) =>
+      supabase
+        .from('planilha_itens')
+        .select('id, origem_custo_item_id', { count: 'exact' })
+        .eq('obra_id', obra_id)
+        .eq('tipo', 'custo_real')
+        .order('id', { ascending: true })
+        .range(de, ate)
+    ),
   ])
   const header = headers.find(h => h.tipo === tipo)
   // Sem status (migração de estado não aplicada) => modo legado, editável.
@@ -186,7 +201,7 @@ export async function getListaCompras(
 
   // Vínculo item planejado → item espelhado no Custo Real (rota "obra" da compra).
   const realItemPorPlanejado: Record<string, string> = {}
-  for (const r of (realRows.data ?? []) as { id: string; origem_custo_item_id: string | null }[]) {
+  for (const r of realRows.data as { id: string; origem_custo_item_id: string | null }[]) {
     if (r.origem_custo_item_id) realItemPorPlanejado[r.origem_custo_item_id] = r.id
   }
 

@@ -7,6 +7,7 @@ import { getEtapasByObra } from '@/services/etapaService'
 import { Etapa } from '@/types'
 import { KpiCard, LoadingSpinner, ProgressBar } from '@/components/ui'
 import { fmtCurrency } from '@/lib/utils'
+import { avancoFisicoDetalhado, EXPLICA_CRITERIO, valorDaObra } from '@/lib/indicadoresObra'
 
 type Props = { obra_id: string; budget: number | null }
 
@@ -37,16 +38,30 @@ export function DashboardTab({ obra_id, budget }: Props) {
   const receitas  = resumo.receitaRealizada
   const despesas  = resumo.despesaRealizada
   const saldo     = resumo.saldo
-  const margem    = receitas > 0 ? ((saldo / receitas) * 100).toFixed(1) : '0'
+  // Não é a margem da obra: é quanto do dinheiro que entrou ainda sobra no caixa.
+  const sobraPct  = receitas > 0 ? ((saldo / receitas) * 100).toFixed(1) : null
 
   const totalMedido   = medicao?.totalMedido ?? 0
   const pctMedicao    = (medicao?.pct ?? 0).toFixed(1)
 
+  // Mesmo valor do topo da obra: contrato (Venda + aditivos fechados), Venda em aberto ou estimado
+  const valor = valorDaObra({
+    vendaFechada: medicao?.vendaFechada ?? false,
+    totalContrato: medicao?.totalContratado ?? 0,
+    aditivos: medicao?.aditivos ?? 0,
+    orcamentoCadastro: budget,
+  })
+  const rotuloValor =
+    valor.tipo === 'contrato' ? (valor.aditivos > 0 ? 'Contratado (Venda + aditivos)' : 'Contratado (Venda)')
+    : valor.tipo === 'venda_aberta' ? 'Venda em aberto'
+    : valor.tipo === 'estimado' ? 'Valor estimado (cadastro)'
+    : 'Contratado'
+
   const etapasConcl   = etapas.filter(e => e.status === 'concluida').length
   const etapasTotal   = etapas.length
-  const pctFisico     = etapasTotal > 0
-    ? Math.round(etapas.reduce((a, e) => a + e.percentual_fisico, 0) / etapasTotal)
-    : 0
+  // Mesma conta do topo da obra e do app do cliente: ponderada pela duração das etapas
+  const avanco        = avancoFisicoDetalhado(etapas)
+  const pctFisico     = Math.round(avanco.pct)
 
   return (
     <div className="space-y-5">
@@ -54,7 +69,7 @@ export function DashboardTab({ obra_id, budget }: Props) {
       <div className="grid grid-cols-4 gap-3">
         <KpiCard label="Receitas" value={fmtCurrency(receitas)} sub="entradas pagas" variant="green" />
         <KpiCard label="Despesas" value={fmtCurrency(despesas)} sub="custos reais" variant="red" />
-        <KpiCard label="Saldo" value={fmtCurrency(saldo)} sub={`margem ${margem}%`} variant="blue" />
+        <KpiCard label="Saldo de caixa" value={fmtCurrency(saldo)} sub={sobraPct == null ? 'nenhuma entrada ainda' : `sobra ${sobraPct}% do que entrou`} variant="blue" />
         <KpiCard label="Medido (acum.)" value={fmtCurrency(totalMedido)} sub={`${pctMedicao}% do contrato`} variant="amber" />
       </div>
 
@@ -62,9 +77,16 @@ export function DashboardTab({ obra_id, budget }: Props) {
       <div className="grid grid-cols-2 gap-4">
         {/* Progress por etapas */}
         <div className="bg-[#0d0d0d] border border-white/[0.08] rounded-2xl p-5">
-          <div className="flex justify-between items-baseline mb-4">
-            <p className="text-sm font-medium text-white/60">Progresso por Etapa</p>
-            <span className="text-2xl font-semibold text-green-400">{pctFisico}%</span>
+          <div className="flex justify-between items-baseline mb-4" title={EXPLICA_CRITERIO[avanco.criterio]}>
+            <div>
+              <p className="text-sm font-medium text-white/60">Avanço Físico</p>
+              <p className="text-[11px] text-white/25 mt-0.5">
+                {avanco.criterio === 'duracao' ? 'ponderado pela duração das etapas'
+                  : avanco.criterio === 'media_simples' ? 'média simples: etapas sem duração'
+                  : 'sem etapas no cronograma'}
+              </p>
+            </div>
+            <span className="text-2xl font-semibold text-green-400">{etapasTotal > 0 ? `${pctFisico}%` : '—'}</span>
           </div>
           <ProgressBar value={pctFisico} color={pctFisico >= 80 ? 'green' : pctFisico >= 40 ? 'blue' : 'amber'} className="mb-4 h-2" />
           <div className="space-y-2.5 mt-4">
@@ -98,8 +120,8 @@ export function DashboardTab({ obra_id, budget }: Props) {
 
           <div className="space-y-3">
             <div className="flex justify-between items-center py-2.5 border-b border-white/[0.06]">
-              <span className="text-sm text-white/50">Orçamento contratado</span>
-              <span className="font-mono text-sm text-white">{budget == null ? "—" : fmtCurrency(budget)}</span>
+              <span className="text-sm text-white/50">{rotuloValor}</span>
+              <span className="font-mono text-sm text-white">{valor.tipo === 'nenhum' ? '—' : fmtCurrency(valor.valor)}</span>
             </div>
             <div className="flex justify-between items-center py-2.5 border-b border-white/[0.06]">
               <span className="text-sm text-white/50">Total medido</span>
@@ -114,7 +136,7 @@ export function DashboardTab({ obra_id, budget }: Props) {
               <span className="font-mono text-sm text-red-400">{fmtCurrency(despesas)}</span>
             </div>
             <div className="flex justify-between items-center py-2.5">
-              <span className="text-sm font-semibold text-white">Saldo atual</span>
+              <span className="text-sm font-semibold text-white">Saldo de caixa</span>
               <span className={`font-mono text-sm font-semibold ${saldo >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                 {fmtCurrency(saldo)}
               </span>

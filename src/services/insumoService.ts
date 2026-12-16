@@ -1,19 +1,25 @@
 import { supabase } from '@/lib/supabaseClient'
+import { lerTudo } from '@/lib/lerTudo'
 import { Insumo } from '@/types/insumo'
 
 export type InsumoPayload = Omit<Insumo, 'id' | 'created_at' | 'updated_at'>
 
 export async function getInsumos(): Promise<Insumo[]> {
-  const { data, error } = await supabase
-    .from('insumos')
-    .select('*')
-    .order('codigo', { ascending: true })
+  // Em páginas (lerTudo): o catálogo pode passar de 1000 insumos (OB0.09).
+  const { data, error } = await lerTudo((de, ate) =>
+    supabase
+      .from('insumos')
+      .select('*', { count: 'exact' })
+      .order('codigo', { ascending: true })
+      .order('id', { ascending: true })
+      .range(de, ate)
+  )
 
   if (error) {
     console.error('getInsumos error:', error)
     return []
   }
-  return data ?? []
+  return data as Insumo[]
 }
 
 export async function createInsumo(

@@ -330,9 +330,15 @@ export function PlanilhaTab({
     setSaving(prev => ({ ...prev, [item.id]: false }))
   }
 
-  async function handleDeleteItem(categoriaId: string, itemId: string) {
+  async function handleDeleteItem(categoriaId: string, item: PlanilhaItem) {
     if (!editavel) return
-    await deleteItem(itemId)
+    const nome = item.descricao?.trim() || item.codigo?.trim() || 'este item'
+    if (!confirm(`Excluir "${nome}" da planilha?`)) return
+    const itemId = item.id
+    if (!(await deleteItem(itemId))) {
+      toast.error('Não foi possível excluir o item')
+      return
+    }
     setCategorias(prev =>
       prev.map(c =>
         c.id === categoriaId
@@ -599,8 +605,10 @@ export function PlanilhaTab({
                             <td className="px-3 py-1.5 w-8">
                               {editavel && (
                                 <button
-                                  onClick={() => handleDeleteItem(cat.id, item.id)}
-                                  className="text-red-400/0 group-hover:text-red-400/50 hover:!text-red-400 transition-colors text-xs"
+                                  onClick={() => handleDeleteItem(cat.id, item)}
+                                  title="Excluir item"
+                                  aria-label="Excluir item"
+                                  className="text-red-400/0 group-hover:text-red-400/50 hover:!text-red-400 focus-visible:text-red-400 transition-colors text-xs"
                                 >
                                   ✕
                                 </button>

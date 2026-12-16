@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { sincronizarFonte } from '@/lib/coletasComplementares'
+import { gerarAlertasDaColeta } from '@/lib/licitacaoGerarAlertas'
 import { filtroParaBanco, lerFiltro } from '@/lib/licitacaoFiltros'
 import { createSupabaseServer } from '@/lib/supabaseServer'
 import { COLUNAS_SITUACAO } from '@/components/licitacoes/SituacaoColetas'
@@ -19,12 +20,16 @@ export async function GET(request: Request) {
       auth: { persistSession: false, autoRefreshToken: false },
     })
     const referencia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+    let coleta: Awaited<ReturnType<typeof sincronizarFonte>> | null = null
     try {
-      return Response.json(await sincronizarFonte(db, 'PNCP', referencia))
+      coleta = await sincronizarFonte(db, 'PNCP', referencia)
     } catch (error) {
       console.error('Falha na coleta do PNCP', error)
-      return Response.json({ erro: 'A coleta do PNCP falhou.' }, { status: 502 })
     }
+    // 2.090 · Avisos de oportunidade nova e prazo próximo, mesmo se a coleta falhou (os prazos não dependem dela).
+    const alertas = await gerarAlertasDaColeta(db)
+    return coleta ? Response.json({ ...coleta, alertas })
+      : Response.json({ erro: 'A coleta do PNCP falhou.', alertas }, { status: 502 })
   }
 
   const supabase = await createSupabaseServer()

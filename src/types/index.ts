@@ -87,23 +87,6 @@ export type CustoRealPagamento = {
   created_at?: string
 }
 
-// ─── MEDIÇÃO ─────────────────────────────────────────────────────────────────
-
-export type MedicaoStatus = 'aprovado' | 'em_analise' | 'pendente' | 'rejeitado'
-
-export type Medicao = {
-  id: string
-  obra_id: string
-  numero: string
-  description: string
-  percentage: number
-  value: number
-  date: string
-  periodo?: string
-  status: MedicaoStatus
-  created_at?: string
-}
-
 // ─── MEDIÇÃO — BOLETINS (vinculados à Planilha de Venda + Aditivos fechados) ───
 // Modelo correto de medição de obra: cada boletim mede, por item do contrato,
 // a quantidade executada no período. Acumulado de todos os boletins = medido;
@@ -212,22 +195,6 @@ export type PlanilhaItem = {
   etapa_id?: string | null
   // Vínculo Venda → Custo: item da venda re-precificado a partir deste do custo.
   origem_custo_item_id?: string | null
-  created_at?: string
-}
-
-// ─── EQUIPE ───────────────────────────────────────────────────────────────────
-
-export type MembroRole = 'engenheiro' | 'arquiteto' | 'mestre' | 'tecnico' | 'outro'
-
-export type Membro = {
-  id: string
-  obra_id: string
-  nome: string
-  cargo: string
-  registro?: string
-  especialidade?: string
-  telefone?: string
-  email?: string
   created_at?: string
 }
 

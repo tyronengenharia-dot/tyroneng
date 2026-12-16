@@ -5,11 +5,11 @@ import { Button } from '@/components/brand/Button'
 import { Container } from '@/components/brand/Container'
 import { LinhaDeCota } from '@/components/brand/LinhaDeCota'
 import { Section } from '@/components/brand/Section'
-import { CASES } from '@/content/cases'
 import { EMPRESA } from '@/content/empresa'
 import { CTA_ORCAMENTO } from '@/content/navegacao'
 import { ESCRITORIOS_PARCEIROS, porExtenso } from '@/content/parceiros'
 import { SERVICOS, type Servico } from '@/content/servicos'
+import { listarCases } from '@/lib/siteObrasDados'
 import { CartaoCase } from './CartaoCase'
 import { Valor } from './Pendente'
 import { TextoQueAcende } from './TextoQueAcende'
@@ -26,9 +26,10 @@ function hrefOrcamento(s: Servico) {
   return s.tipoFormulario ? `${CTA_ORCAMENTO.href}?tipo=${s.tipoFormulario}` : CTA_ORCAMENTO.href
 }
 
-export function PaginaServico({ s }: { s: Servico }) {
+export async function PaginaServico({ s }: { s: Servico }) {
   const e = EMPRESA
-  const cases = CASES.filter(c => s.tiposCase.includes(c.tipo))
+  // Obras publicadas do tipo do serviço (banco, lidas no build)
+  const cases = (await listarCases()).filter(c => s.tiposCase.includes(c.tipo))
   const outros = SERVICOS.filter(x => x.slug !== s.slug)
 
   const garantias: { t: string; v: React.ReactNode; link?: { href: string; rotulo: string } }[] = [

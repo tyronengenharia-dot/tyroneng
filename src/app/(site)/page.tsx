@@ -13,12 +13,12 @@ import { ObraAberta } from '@/components/site/ObraAberta'
 import { Parceiros } from '@/components/site/Parceiros'
 import { Valor } from '@/components/site/Pendente'
 import { TextoQueAcende } from '@/components/site/TextoQueAcende'
-import { CASES, DEPOIMENTOS } from '@/content/cases'
 import { EMPRESA } from '@/content/empresa'
 import { FOTOS } from '@/content/fotos'
 import { CTA_ORCAMENTO } from '@/content/navegacao'
 import { ESCRITORIOS_PARCEIROS, porExtenso } from '@/content/parceiros'
 import { ehPendente } from '@/content/pendente'
+import { depoimentosDaHome, listarCases } from '@/lib/siteObrasDados'
 
 // Copy: brief, Apêndice A, com as adaptações registradas no PLANO.obra-aberta.md.
 // 2ª revisão visual (11/12/2026), "minimalista, que dê curiosidade e prenda":
@@ -36,9 +36,11 @@ export const metadata: Metadata = seo({
 const MANIFESTO =
   'Obra de alto padrão não precisa ser um ato de fé. Na Tyron, quem desenha conversa todo dia com quem executa, e você vê tudo: cada etapa, cada medição, cada foto, do primeiro traço à entrega das chaves.'
 
-export default function Home() {
+export default async function Home() {
   const e = EMPRESA
-  const magari = CASES[0]
+  // Obras do banco, lidas no build. A primeira da lista do admin é o destaque.
+  const [destaque] = await listarCases()
+  const depoimentos = await depoimentosDaHome()
 
   return (
     <>
@@ -273,22 +275,22 @@ export default function Home() {
             </Button>
           </div>
 
-          {magari && (
+          {destaque && (
             <Link
-              href={`/obras/${magari.slug}`}
+              href={`/obras/${destaque.slug}`}
               data-revelar
               className="group mt-20 block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-papel md:mt-28"
             >
               <div className="relative aspect-[4/5] overflow-hidden bg-grafite-2 sm:aspect-[16/9]">
-                <FotoFundo foto={magari.foto} veu="nenhum" sizes="(min-width: 1280px) 1200px, 100vw" />
+                <FotoFundo foto={destaque.foto} veu="nenhum" sizes="(min-width: 1280px) 1200px, 100vw" />
               </div>
               <div className="mt-8 grid gap-8 md:grid-cols-[1fr_auto] md:items-end">
                 <div>
                   <p className="sobrelinha text-texto-escuro-2">
-                    {magari.categoria} · {magari.cidade} · {magari.ano}
+                    {destaque.categoria} · {destaque.cidade} · {destaque.ano}
                   </p>
                   <h3 className="mt-3 flex items-center gap-4 text-[clamp(34px,4vw,60px)] font-extralight tracking-[-0.03em]">
-                    {magari.nome}
+                    {destaque.nome}
                     <ArrowUpRight
                       aria-hidden="true"
                       className="size-8 flex-none transition-transform duration-500 group-hover:-translate-y-1.5 group-hover:translate-x-1.5"
@@ -302,16 +304,16 @@ export default function Home() {
                       t: 'Prazo',
                       v: (
                         <>
-                          <Valor v={magari.prazoPrevisto} /> → <Valor v={magari.prazoRealizado} />
+                          <Valor v={destaque.prazoPrevisto} /> → <Valor v={destaque.prazoRealizado} />
                         </>
                       ),
                     },
-                    { t: 'Aditivos', v: <Valor v={magari.aditivosPct} /> },
+                    { t: 'Aditivos', v: <Valor v={destaque.aditivosPct} /> },
                     {
                       t: 'Área',
                       v: (
                         <>
-                          <Valor v={magari.areaM2} /> m²
+                          <Valor v={destaque.areaM2} /> m²
                         </>
                       ),
                     },
@@ -442,13 +444,13 @@ export default function Home() {
       </section>
 
       {/* ── Depoimentos (só reais) ───────────────────────────── */}
-      {DEPOIMENTOS.length > 0 && (
+      {depoimentos.length > 0 && (
         <Section aria-labelledby="titulo-depoimentos" className="py-28 md:py-44">
           <h2 id="titulo-depoimentos" className="sr-only">
             Depoimentos
           </h2>
-          <ul className={DEPOIMENTOS.length > 1 ? 'grid gap-16 md:grid-cols-2' : 'max-w-[46em]'}>
-            {DEPOIMENTOS.map(d => (
+          <ul className={depoimentos.length > 1 ? 'grid gap-16 md:grid-cols-2' : 'max-w-[46em]'}>
+            {depoimentos.map(d => (
               <li key={d.autor} data-revelar>
                 <blockquote className="text-[clamp(22px,2.4vw,34px)] font-extralight leading-[1.4] tracking-[-0.015em]">
                   “{d.texto}”
