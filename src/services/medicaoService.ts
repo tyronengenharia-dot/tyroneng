@@ -1,68 +1,13 @@
 import { supabase } from '@/lib/supabaseClient'
-import { Medicao, MedicaoBoletim, MedicaoItem, PlanilhaItem } from '@/types'
+import { MedicaoBoletim, MedicaoItem, PlanilhaItem } from '@/types'
 import { getCategoriasByObra, getItensByObra } from '@/services/planilhaService'
 import { getPlanilhasStatus } from '@/services/planilhaEstadoService'
+import { linkArquivo } from '@/lib/arquivos'
+import { totalDoContrato } from '@/lib/indicadoresObra'
+import { lerTudo } from '@/lib/lerTudo'
 
-export async function getMedicoesByObra(obra_id: string): Promise<Medicao[]> {
-  const { data, error } = await supabase
-    .from('medicoes')
-    .select('*')
-    .eq('obra_id', obra_id)
-    .order('date', { ascending: false })
-
-  if (error) {
-    console.error('getMedicoesByObra error:', error)
-    return []
-  }
-  return data ?? []
-}
-
-export async function createMedicao(
-  payload: Omit<Medicao, 'id' | 'created_at'>
-): Promise<Medicao | null> {
-  const { data, error } = await supabase
-    .from('medicoes')
-    .insert(payload)
-    .select()
-    .single()
-
-  if (error) {
-    console.error('createMedicao error:', error)
-    return null
-  }
-  return data
-}
-
-export async function updateMedicao(
-  id: string,
-  payload: Partial<Omit<Medicao, 'id' | 'created_at'>>
-): Promise<Medicao | null> {
-  const { data, error } = await supabase
-    .from('medicoes')
-    .update(payload)
-    .eq('id', id)
-    .select()
-    .single()
-
-  if (error) {
-    console.error('updateMedicao error:', error)
-    return null
-  }
-  return data
-}
-
-export async function deleteMedicao(id: string): Promise<boolean> {
-  const { error } = await supabase
-    .from('medicoes')
-    .delete()
-    .eq('id', id)
-
-  if (error) {
-    console.error('deleteMedicao error:', error)
-    return false
-  }
-  return true
-}
+// As funções da tabela antiga `medicoes` (medição por % da obra) saíram em
+// 15/12/2026 (OB0.06): nenhuma tela as usava. A tabela continua no banco.
 
 // =============================================================================
 // MEDIÇÃO VINCULADA À VENDA — Boletins de Medição (tabelas medicao_boletins /
@@ -108,13 +53,18 @@ export async function getBoletinsComTotais(
   if (boletins.length === 0) return []
 
   const ids = boletins.map(b => b.id)
-  const { data, error } = await supabase
-    .from('medicao_itens')
-    .select('boletim_id, quantidade, valor_unitario')
-    .in('boletim_id', ids)
+  const { data, error } = await lerTudo((de, ate) =>
+    supabase
+      .from('medicao_itens')
+      .select('boletim_id, quantidade, valor_unitario', { count: 'exact' })
+      .in('boletim_id', ids)
+      .order('id', { ascending: true })
+      .range(de, ate)
+  )
 
   const totals: Record<string, number> = {}
-  if (!error && data)
+  if (error) console.error('getBoletinsComTotais error:', error)
+  else
     for (const r of data)
       totals[r.boletim_id] = (totals[r.boletim_id] ?? 0) + Number(r.quantidade) * Number(r.valor_unitario)
 
@@ -165,8 +115,8 @@ export async function uploadComprovante(
 
   if (error) throw new Error(`Erro no upload do comprovante: ${error.message}`)
 
-  const { data } = supabase.storage.from('comprovantes').getPublicUrl(path)
-  return { url: data.publicUrl, path }
+  // Bucket privado (1.5.03): o link passa pela rota que confere a sessão
+  return { url: linkArquivo('comprovantes', path), path }
 }
 
 export async function removeComprovante(path: string): Promise<void> {
@@ -176,13 +126,17 @@ export async function removeComprovante(path: string): Promise<void> {
 // ── Itens de um boletim ──────────────────────────────────────────────────────
 
 export async function getMedicaoItens(boletim_id: string): Promise<MedicaoItem[]> {
-  const { data, error } = await supabase
-    .from('medicao_itens')
-    .select('*')
-    .eq('boletim_id', boletim_id)
+  const { data, error } = await lerTudo((de, ate) =>
+    supabase
+      .from('medicao_itens')
+      .select('*', { count: 'exact' })
+      .eq('boletim_id', boletim_id)
+      .order('id', { ascending: true })
+      .range(de, ate)
+  )
 
   if (error) { console.error('getMedicaoItens error:', error); return [] }
-  return (data ?? []) as MedicaoItem[]
+  return data as MedicaoItem[]
 }
 
 /**
@@ -266,12 +220,16 @@ export async function getMedidoPorItem(
   const ids = boletins.map(b => b.id).filter(id => id !== excludeBoletimId)
   if (ids.length === 0) return {}
 
-  const { data, error } = await supabase
-    .from('medicao_itens')
-    .select('planilha_item_id, quantidade, valor_unitario')
-    .in('boletim_id', ids)
+  const { data, error } = await lerTudo((de, ate) =>
+    supabase
+      .from('medicao_itens')
+      .select('planilha_item_id, quantidade, valor_unitario', { count: 'exact' })
+      .in('boletim_id', ids)
+      .order('id', { ascending: true })
+      .range(de, ate)
+  )
 
-  if (error || !data) { if (error) console.error('getMedidoPorItem error:', error); return {} }
+  if (error) { console.error('getMedidoPorItem error:', error); return {} }
 
   const map: MedidoPorItem = {}
   for (const r of data) {
@@ -291,6 +249,10 @@ export type MedicaoResumo = {
   saldo: number
   pct: number
   nBoletins: number
+  /** A Venda já foi fechada (só então há contrato). */
+  vendaFechada: boolean
+  /** Aditivos fechados somados ao contrato. */
+  aditivos: number
 }
 
 export async function getMedicaoResumo(obra_id: string): Promise<MedicaoResumo> {
@@ -300,16 +262,21 @@ export async function getMedicaoResumo(obra_id: string): Promise<MedicaoResumo> 
     getBoletins(obra_id),
   ])
 
-  let totalContratado = 0
+  const totalContratado = totalDoContrato(contrato.blocos)
   let totalMedido = 0
   for (const b of contrato.blocos)
     for (const c of b.categorias)
-      for (const it of c.itens) {
-        totalContratado += it.quantidade * it.valor_unitario
-        totalMedido += medido[it.id]?.valor ?? 0
-      }
+      for (const it of c.itens) totalMedido += medido[it.id]?.valor ?? 0
 
   const saldo = totalContratado - totalMedido
   const pct = totalContratado > 0 ? (totalMedido / totalContratado) * 100 : 0
-  return { totalContratado, totalMedido, saldo, pct, nBoletins: boletins.length }
+  return {
+    totalContratado,
+    totalMedido,
+    saldo,
+    pct,
+    nBoletins: boletins.length,
+    vendaFechada: contrato.vendaFechada,
+    aditivos: contrato.blocos.filter(b => b.tipo === 'aditivo').length,
+  }
 }

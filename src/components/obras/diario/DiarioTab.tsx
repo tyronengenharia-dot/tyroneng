@@ -16,6 +16,13 @@ import {
 } from '@/types/diario-riscos'
 import { Btn, EmptyState, LoadingSpinner, Modal, Input, Select } from '@/components/ui'
 import { fmtDate, cn } from '@/lib/utils'
+import { supabase } from '@/lib/supabaseClient'
+import { apagarArquivos, caminhosDe, enviarFoto, urlFoto } from '@/lib/obraFotos'
+import type { DiarioFoto } from '@/types/diario-riscos'
+
+/** Miniatura: a prévia leve quando a foto foi enviada pelo sistema. */
+const miniatura = (f: DiarioFoto) => (f.previa ? urlFoto(f.previa) : f.url)
+const escHtml = (t: string) => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -73,8 +80,8 @@ function exportDiarioPDF(diario: DiarioObra, obraName: string) {
        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
          ${diario.fotos.map(f => `
            <div>
-             <img src="${f.url}" style="width:100%;height:120px;object-fit:cover;border-radius:4px" />
-             ${f.legenda ? `<p style="font-size:10px;color:#666;margin:2px 0 0">${f.legenda}</p>` : ''}
+             <img src="${escHtml(new URL(miniatura(f), window.location.origin).href)}" style="width:100%;height:120px;object-fit:cover;border-radius:4px" />
+             ${f.legenda ? `<p style="font-size:10px;color:#666;margin:2px 0 0">${escHtml(f.legenda)}</p>` : ''}
            </div>`).join('')}
        </div>`
     : ''
@@ -216,17 +223,53 @@ function DiarioModal({ obra_id, inicial, numero, onClose, onSuccess }: ModalProp
     setF('servicos', form.servicos.filter((_, i) => i !== idx))
   }
 
-  // ── Fotos (URL simples) ────────────────────────────────────────────────────
-  // Para produção: integrar com Supabase Storage e usar signed upload URLs
+  // ── Fotos (bucket privado obra-fotos, migration 0054) ─────────────────────
+  // O id do diário existe desde a abertura (novo diário ganha um id já aqui),
+  // porque o caminho da foto é <obra>/<diario>/<foto>.jpg. Arquivos enviados e não
+  // salvos são apagados ao cancelar; removidos do diário, ao salvar.
 
-  function addFoto() {
-    const url = prompt('Cole a URL da foto (ou use Supabase Storage):')
+  const [diarioId] = useState(() => inicial?.id ?? crypto.randomUUID())
+  const enviadasAgora = useRef<string[]>([])
+  const originais = useRef(caminhosDe(inicial?.fotos ?? []))
+  const seletor = useRef<HTMLInputElement>(null)
+  const [enviando, setEnviando] = useState<{ feitas: number; total: number } | null>(null)
+
+  async function enviarFotos(lista: FileList | null) {
+    const arquivos = Array.from(lista ?? [])
+    if (!arquivos.length) return
+    setEnviando({ feitas: 0, total: arquivos.length })
+    let erros = 0
+    for (const [i, arquivo] of arquivos.entries()) {
+      try {
+        const foto = await enviarFoto(supabase, obra_id, diarioId, arquivo)
+        enviadasAgora.current.push(...caminhosDe([foto]))
+        setForm(p => ({ ...p, fotos: [...p.fotos, foto] }))
+      } catch (e) {
+        erros++
+        toast.error(e instanceof Error ? e.message : `Falha ao enviar ${arquivo.name}`)
+      }
+      setEnviando({ feitas: i + 1, total: arquivos.length })
+    }
+    setEnviando(null)
+    if (seletor.current) seletor.current.value = ''
+    if (arquivos.length - erros > 0) toast.success(`${arquivos.length - erros} foto(s) enviada(s)`)
+  }
+  function addLink() {
+    const url = prompt('Cole o link (https://) da foto:')?.trim()
     if (!url) return
-    const legenda = prompt('Legenda (opcional):') ?? ''
-    setF('fotos', [...form.fotos, { url, legenda }])
+    if (!/^https:\/\//.test(url)) { toast.error('O link precisa começar com https://'); return }
+    setF('fotos', [...form.fotos, { url, legenda: '' }])
+  }
+  function legendar(idx: number, legenda: string) {
+    setF('fotos', form.fotos.map((f, i) => (i === idx ? { ...f, legenda } : f)))
   }
   function removeFoto(idx: number) {
     setF('fotos', form.fotos.filter((_, i) => i !== idx))
+  }
+  function cancelar() {
+    if (enviando) { toast.error('Aguarde o envio das fotos terminar'); return }
+    void apagarArquivos(supabase, enviadasAgora.current)
+    onClose()
   }
 
   // ── Save ───────────────────────────────────────────────────────────────────
@@ -234,12 +277,18 @@ function DiarioModal({ obra_id, inicial, numero, onClose, onSuccess }: ModalProp
   async function handleSave() {
     if (!form.data) { toast.error('Informe a data'); return }
     if (!form.responsavel_nome.trim()) { toast.error('Informe o responsável'); return }
+    if (enviando) { toast.error('Aguarde o envio das fotos terminar'); return }
     setSaving(true)
     const ok = inicial
       ? await updateDiario(inicial.id, form)
-      : await createDiario(form)
+      : await createDiario({ ...form, id: diarioId } as typeof form)
     setSaving(false)
-    if (ok) { toast.success('Diário salvo!'); onSuccess(); onClose() }
+    if (ok) {
+      // Arquivos que saíram do diário (removidos nesta edição) deixam o bucket.
+      const ficam = new Set(caminhosDe(form.fotos))
+      void apagarArquivos(supabase, [...originais.current, ...enviadasAgora.current].filter(c => !ficam.has(c)))
+      toast.success('Diário salvo!'); onSuccess(); onClose()
+    }
     else toast.error('Erro ao salvar diário')
   }
 
@@ -260,7 +309,7 @@ function DiarioModal({ obra_id, inicial, numero, onClose, onSuccess }: ModalProp
               RDO #{ String(form.numero).padStart(4, '0') }
             </p>
           </div>
-          <button onClick={onClose} className="text-white/30 hover:text-white p-1.5 rounded-lg hover:bg-white/5 transition-colors">
+          <button onClick={cancelar} className="text-white/30 hover:text-white p-1.5 rounded-lg hover:bg-white/5 transition-colors">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
               <path d="M12 4L4 12M4 4l8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
             </svg>
@@ -451,21 +500,29 @@ function DiarioModal({ obra_id, inicial, numero, onClose, onSuccess }: ModalProp
               <p className="text-[10px] font-semibold text-white/30 uppercase tracking-wider">
                 Registro Fotográfico · {form.fotos.length} fotos
               </p>
-              <button onClick={addFoto}
-                className="text-xs text-blue-400 hover:text-blue-300 transition-colors">
-                + Foto (URL)
-              </button>
+              <div className="flex items-center gap-3">
+                <button onClick={addLink} type="button"
+                  className="text-xs text-white/30 hover:text-white/60 transition-colors">
+                  colar link
+                </button>
+                <button onClick={() => seletor.current?.click()} type="button" disabled={!!enviando}
+                  className="text-xs text-blue-400 hover:text-blue-300 transition-colors disabled:opacity-40">
+                  {enviando ? `Enviando ${enviando.feitas}/${enviando.total}…` : '+ Enviar fotos'}
+                </button>
+                <input ref={seletor} type="file" accept="image/*" multiple hidden
+                  onChange={e => enviarFotos(e.target.files)} />
+              </div>
             </div>
 
             {form.fotos.length > 0 && (
               <div className="grid grid-cols-3 gap-2">
                 {form.fotos.map((foto, i) => (
                   <div key={i} className="relative group">
-                    <img src={foto.url} alt={foto.legenda}
+                    <img src={miniatura(foto)} alt={foto.legenda ?? ''}
                       className="w-full h-24 object-cover rounded-lg border border-white/10" />
-                    {foto.legenda && (
-                      <p className="text-[10px] text-white/40 mt-1 truncate">{foto.legenda}</p>
-                    )}
+                    <input value={foto.legenda ?? ''} onChange={e => legendar(i, e.target.value)}
+                      placeholder="Legenda (o cliente vê)" maxLength={140}
+                      className="mt-1 w-full bg-transparent text-[11px] text-white/60 placeholder:text-white/20 focus:outline-none border-b border-white/10 focus:border-white/30" />
                     <button onClick={() => removeFoto(i)}
                       className="absolute top-1 right-1 w-5 h-5 bg-black/70 text-red-400 rounded text-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                       ✕
@@ -477,7 +534,7 @@ function DiarioModal({ obra_id, inicial, numero, onClose, onSuccess }: ModalProp
 
             {form.fotos.length === 0 && (
               <p className="text-xs text-white/20 text-center py-3">
-                Nenhuma foto adicionada · Cole URLs de imagens
+                Nenhuma foto · Envie do computador ou do celular. A foto é reduzida e perde a localização (GPS) antes de subir.
               </p>
             )}
           </div>
@@ -485,7 +542,7 @@ function DiarioModal({ obra_id, inicial, numero, onClose, onSuccess }: ModalProp
 
         {/* Footer */}
         <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-white/[0.08]">
-          <Btn onClick={onClose}>Cancelar</Btn>
+          <Btn onClick={cancelar}>Cancelar</Btn>
           <Btn variant="primary" size="md" onClick={handleSave} disabled={saving}>
             {saving ? 'Salvando...' : 'Salvar RDO'}
           </Btn>
@@ -582,7 +639,7 @@ function DiarioCard({
       {diario.fotos.length > 0 && (
         <div className="flex gap-1.5 mb-4">
           {diario.fotos.slice(0, 4).map((f, i) => (
-            <img key={i} src={f.url} alt={f.legenda}
+            <img key={i} src={miniatura(f)} alt={f.legenda ?? ''}
               className="w-12 h-12 rounded object-cover border border-white/10" />
           ))}
           {diario.fotos.length > 4 && (
@@ -638,8 +695,9 @@ export function DiarioTab({ obra_id, obra_name = 'Obra' }: Props) {
 
   async function handleDelete(id: string) {
     if (!confirm('Excluir este diário? Esta ação não pode ser desfeita.')) return
+    const fotos = diarios.find(d => d.id === id)?.fotos ?? []
     const ok = await deleteDiario(id)
-    if (ok) { toast.success('Diário excluído'); load() }
+    if (ok) { void apagarArquivos(supabase, caminhosDe(fotos)); toast.success('Diário excluído'); load() }
     else toast.error('Erro ao excluir')
   }
 

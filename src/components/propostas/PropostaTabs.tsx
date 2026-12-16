@@ -4,24 +4,24 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
 const TABS = [
-  { label: 'Propostas',     href: '/propostas' },
-  { label: 'Nova Proposta', href: '/propostas/nova' },
-  { label: 'Contratos',     href: '/propostas/contratos' },
+  { label: 'Propostas',     href: '/admin/propostas' },
+  { label: 'Nova Proposta', href: '/admin/propostas/nova' },
+  { label: 'Contratos',     href: '/admin/propostas/contratos' },
 ]
 
 export function PropostaTabs() {
   const pathname = usePathname()
 
-  const isRaiz      = pathname === '/propostas'
-  const isNova      = pathname.startsWith('/propostas/nova')
-  const isContratos = pathname.startsWith('/propostas/contratos')
+  const isRaiz      = pathname === '/admin/propostas'
+  const isNova      = pathname.startsWith('/admin/propostas/nova')
+  const isContratos = pathname.startsWith('/admin/propostas/contratos')
   const isDetalhe   = !isRaiz && !isNova && !isContratos
   const isEditar    = pathname.includes('/editar')
 
   function isActive(href: string) {
-    if (href === '/propostas')           return isRaiz
-    if (href === '/propostas/nova')      return isNova
-    if (href === '/propostas/contratos') return isContratos
+    if (href === '/admin/propostas')           return isRaiz
+    if (href === '/admin/propostas/nova')      return isNova
+    if (href === '/admin/propostas/contratos') return isContratos
     return false
   }
 

@@ -1,0 +1,786 @@
+# Plano de trabalho — Obras (estudo de melhoria e plano de ataque)
+
+Fonte: pedido do Rodrigo em 15/12/2026: estudo da área de Obras, seção por seção, com foco em (1) achar as coisas mais rápido (menu e abas longos demais), (2) um Dashboard mais completo e "premium", (3) um checklist dentro de cada obra e (4) orçamento montado só com insumos e serviços cadastrados, mostrando custo de material, mão de obra e equipamento, com cadastro fácil e rápido.
+
+Este plano é separado do `PLANO.central-licitacoes.md` e do `PLANO.obra-aberta.md`; não misturar. Onde um item daqui encosta no painel do cliente (Obra Aberta), vale a regra de lá: **o cliente nunca vê custo, margem, BDI ou preço de fornecedor**.
+
+## Ponto de retomada — 16/12/2026 (Fase OB0 no código: OB0.01 a OB0.09)
+
+**Estado:** as 9 correções da Fase OB0 estão no código (sem migration, sem commit: o Rodrigo commita). Testes `scripts/testes-obras/teste-indicadores.ts` (21 OK) e `scripts/testes-obras/teste-ler-tudo.ts` (20 OK), `tsc --noEmit` e `eslint` limpos. OB0.01 a OB0.08 conferidas com dados reais (Diário de 15/12). **A OB0.09 ainda não foi conferida na tela:** em 16/12 o navegador do app pediu login de novo, e o Claude não digita senha. **Próximo:** o Rodrigo entra em `localhost:3101` no navegador do app e o Claude segue o roteiro do Diário de 16/12 (uns 5 minutos); depois as respostas às decisões D1 a D10 e a **OB1.01**. Contagem: **9 de 78** itens feitos.
+
+## Como usar este plano
+
+- Cada item tem ID (`OB<fase>.<nº>`), caixa, **O que muda**, **Como**, **Pronto quando** e **Teste**. Esforço: **P** (parte de uma sessão), **M** (uma sessão), **G** (duas ou mais).
+- Migration: o número só se define na hora de criar. Conferir o próximo livre com `ls supabase/migrations` (outras frentes criam migrations em paralelo: em 15/12 a Central usou a 0068 e a 0070, e o site a 0069; o próximo livre era 0071). Toda migration tem `.down.sql`, teste no PGlite (padrão `scripts/testes-empreendimentos/teste-0065.mjs`) e é aplicada pelo Rodrigo no SQL Editor do projeto TyronGestão. **Nunca** pelo conector MCP da sessão (ele aponta para outro projeto).
+- Contas novas ficam em funções puras em `src/lib/` com teste em `scripts/testes-obras/` (padrão `scripts/testes-empreendimentos/teste-viabilidade.ts`).
+- Conferir telas com dados reais: o Rodrigo entra uma vez no navegador do app (a sessão fica guardada). O Claude não digita senha.
+- Depois de cada entrega: marcar a caixa, escrever no Diário (o que mudou, testes, erros, pendências), atualizar a contagem e o ponto de retomada. `tsc --noEmit` e `eslint` limpos antes de dar como pronto.
+
+## Resumo para o Rodrigo
+
+**O que encontrei**
+
+1. **Muita coisa para procurar.** O menu lateral tem 18 itens soltos. A obra tem 17 abas numa barra que rola para o lado. Não existe busca. A aba aberta não fica no endereço: ao voltar de outra tela, a obra reabre no Dashboard.
+2. **O Dashboard da obra mostra pouco, e parte está errada.** O "Progresso físico" do topo fica sempre em 0% (o número nunca chega ao cabeçalho). O avanço é a média simples das etapas: uma etapa de R$ 5 mil pesa igual a uma de R$ 200 mil. A "margem" é saldo de caixa ÷ recebido, não a margem da obra. Não há gráfico, prazo, alerta nem planejado × real.
+3. **Três coisas quebradas.** A aba Equipe grava numa tabela que não existe no banco (`membros`). O Início consulta nomes de tabela e de coluna que não existem e mostra quadros vazios (0 obras ativas). O botão "Relatório PDF" da obra não faz nada.
+4. **Digitação dupla e dados soltos.** Equipe, funcionários e serviços do Diário são texto livre: não vêm da Gestão de Pessoas nem do cronograma. Valor e % de cada etapa são digitados à mão, sem ligação com a planilha. "Atrasada" é marcada à mão. O valor do contrato existe em dois lugares (campo da obra e total da Venda).
+5. **Orçamento.** A regra "só item do catálogo" existe e funciona, mas o custo de cada serviço sai como um número só: a conta do banco soma tudo e não separa material, mão de obra e equipamento (a Lista de Compras já sabe fazer essa conta). O item entra um por vez, com quantidade zero. O catálogo pede código inventado à mão, e se o serviço não existe é preciso sair da obra para cadastrar. Item escolhido da aba Insumos entra sem origem e fica com código e descrição editáveis: é uma brecha na regra "sem digitação livre".
+6. **Permissões.** Quem tem papel "funcionário" vê custo, margem e pagamentos de todas as obras, na tela e no banco.
+
+**O que proponho** (desenho nas seções A a D; tarefas no checklist)
+
+- **Navegação:** menu em 5 grupos recolhíveis, busca rápida (Ctrl+K) e "obras recentes". Insumos, Serviços e Referências viram um só **Catálogo**. A obra passa de 17 abas para **6 áreas** (Resumo, Orçamento, Planejamento, Execução, Financeiro, Cliente) com subabas. A aba fica no endereço. O topo da obra ganha ações rápidas: **+ Diário de hoje**, **+ Pagamento**, **+ Medição**, **+ Decisão**.
+- **Painel da obra:** faixa de saúde (Prazo, Custo, Margem, Caixa, Cliente) com semáforo; números do contrato; curva S (planejado × executado × medido); fluxo de caixa mês a mês; desvio por categoria; alertas com link para resolver; próximos 14 dias; checklist da fase.
+- **Checklist da obra:** 5 fases (Comercial → Pré-obra → Execução → Entrega → Pós-obra). Parte dos itens o sistema confere sozinho (ex.: Venda fechada, ART anexada, diário em dia). A outra parte vem de um modelo Tyron editável (ex.: alvará, seguro, reunião de início). Cada item tem responsável, prazo, evidência e um botão que leva à tela onde se resolve.
+- **Orçamento:** colunas de Material, Mão de obra e Equipamento em cada item e no total; nova janela de adicionar itens com busca, quantidade e vários itens de uma vez; criar insumo ou serviço sem sair da planilha; código automático; grupos (Alvenaria, Pintura…); aviso de preço desatualizado; começar copiando de outra obra.
+
+**Ordem sugerida:** OB0 correções → OB1 navegação → OB2 painel → OB3 checklist → OB4 orçamento → OB5 ligações → OB6 carteira de obras e Início → OB7 refinos por aba → OB8 permissões no banco. Se o orçamento for a dor mais urgente do dia a dia, a OB4 pode vir logo depois da OB1: ela não depende do painel nem do checklist.
+
+## Decisões pendentes (perguntar antes da parte afetada)
+
+| # | Pergunta | Recomendação | Afeta |
+| --- | --- | --- | --- |
+| D1 | Agrupar as abas da obra em 6 áreas como na proposta A3? | Sim. Mudar nome ou lugar de uma subaba depois é barato. | OB1.05 |
+| D2 | Checklist: **bloquear** a mudança de situação da obra quando faltam itens obrigatórios, ou só **avisar**? | Só avisar, com "Avançar mesmo assim" registrado (quem, quando, o que faltava). | OB3.06 |
+| D3 | O funcionário (equipe de campo) deve ver custo, margem, BDI, pagamentos e medições? | Não. Vê Painel sem valores, Checklist, Cronograma, Lista de Compras sem preço, Diário, Equipe, Riscos e Documentos. Esconder na tela (OB1.08) e travar no banco (OB8.01). | OB1.08, OB8.01 |
+| D4 | Código automático de insumo e serviço: sequencial (`INS-00001`, `SRV-00001`) ou por grupo (`ALV-001`)? | Sequencial: o código nunca muda se o grupo mudar. O grupo vira campo próprio. | OB4.01 |
+| D5 | Itens do SINAPI/EMOP não trazem a divisão material/mão de obra/equipamento. Aceitar "sem detalhamento" ou importar o relatório analítico? | Começar com "sem detalhamento", com opção de informar os % na importação. Analítico fica no backlog (OB4.15). | OB4.03 |
+| D6 | Linha de base do cronograma: congelar as datas planejadas num momento? | Botão "Aprovar cronograma" (igual ao Custo Planejado). Sem isso, a curva "planejada" muda toda vez que alguém mexe numa data. | OB2.02 |
+| D7 | Manter a ordem OB0 → OB8 ou trazer o Orçamento (OB4) para logo depois da navegação? | O Rodrigo decide pela dor do dia a dia. | ordem |
+| D8 | Hoje o papel "gestor" não vê **Obras** no menu (só admin e funcionário). É de propósito? | Conferir. | OB1.02 |
+| D9 | O painel novo e o menu novo já usam a cara da marca (destaque laranja `#FF5A1F` e as fontes do site), adiantando a Fase 6 do brief, ou mantêm o visual atual do admin? | Usar a marca nas peças novas, respeitando o contraste AA já decidido no `PLANO.obra-aberta.md`. | OB1, OB2 |
+| D10 | Peso de cada etapa no avanço físico: a **duração** (regra de hoje, a mesma do app do cliente e do PDF do cronograma) ou o **valor** da etapa (o "peso financeiro" da migration 0013, padrão do cronograma físico-financeiro)? | Valor quando todas as etapas têm valor; duração quando falta. Trocar nos três lugares de uma vez: o app do cliente precisa receber o peso relativo (não o R$) por função do banco, então é migration. | OB2.01 |
+
+## Decisões tomadas
+
+| Data | Decisão |
+| --- | --- |
+| 15/12/2026 | Estudo e plano em `PLANO.obras.md`, separado dos planos da Central e do Obra Aberta. |
+| 15/12/2026 | Avanço físico com **uma regra só**, em `src/lib/indicadoresObra.ts`: média ponderada pela duração das etapas (sem duração, as datas; sem nada, média simples com aviso). É a regra que o app do cliente e o PDF já usavam; o app do cliente passou a chamar a mesma função, e o resultado é igual ao de antes (teste com 2000 casos). O peso pelo valor ficou para a D10, porque mudar só no sistema deixaria o cliente vendo outro número. |
+| 15/12/2026 | Topo da obra: "Contratado" só com a Venda fechada (Venda + aditivos fechados, a mesma soma da aba Medições). Venda com itens e ainda aberta aparece como "Venda em aberto"; sem Venda, vale o valor do cadastro, marcado "Valor estimado". |
+| 16/12/2026 | Leituras de lista em páginas por um ajudante só, `src/lib/lerTudo.ts`: pede a contagem junto com a 1ª página e busca o resto em paralelo, com a ordem sempre terminada em `id`. Se uma página falha, a leitura inteira volta vazia com o erro, **nunca um total pela metade**: um "—" ou uma lista vazia avisam que algo deu errado; um total menor passaria por certo. |
+| 15/12/2026 | Princípios do plano: (1) nada digitado duas vezes: o dado nasce num lugar e os outros leem; (2) todo número do painel diz de onde vem e leva até lá com um clique; (3) as 4 regras das planilhas continuam valendo (Custo Real travado até aprovar o Custo Planejado; aditivo só depois da Venda fechada; serviço só de insumos; planilha sem digitação livre); (4) o cliente nunca vê custo, margem ou BDI. |
+
+## Diagnóstico geral
+
+| O que | Hoje |
+| --- | --- |
+| Itens no menu lateral | 18, numa lista só, sem grupos e sem busca (`src/components/layout/Sidebar.tsx:13`) |
+| Abas dentro da obra | 17, numa barra que rola para o lado (`src/components/obras/ObraTabs.tsx:24`) |
+| Abas que abrem por link | 3: Obra Aberta, Entrega e Briefing (`src/app/admin/obras/[id]/page.tsx:50`) |
+| Telas quebradas | 3: Equipe, quadros do Início, botão Relatório PDF |
+| Arquivos mortos em `src/components/obras` | 14 (lista na OB0.06) |
+| Dados digitados duas vezes | equipe e funcionários do Diário; serviços do Diário × etapas; valor da etapa × planilha; valor do contrato (obra × Venda) |
+| Situações marcadas à mão que o sistema poderia calcular | etapa atrasada, obra atrasada, % financeiro da etapa |
+
+Problemas que atravessam várias telas:
+
+- **T1 — Navegação plana.** Menu e abas sem hierarquia. Sem busca, sem atalho para as obras do dia a dia, sem ações rápidas. A aba não vai para o endereço (não dá para mandar o link de "Custo Real da obra X" nem usar o voltar do navegador).
+- **T2 — Indicadores pobres ou errados.** Progresso do topo sempre 0%, média simples de etapas, "margem" de caixa. Nenhum indicador de prazo, nenhuma projeção, nenhum alerta.
+- **T3 — Dados soltos.** Diário, Equipe e Cronograma não conversam entre si nem com a planilha. O avanço físico depende de alguém lembrar de atualizar a etapa.
+- **T4 — Duas fontes para o mesmo número.** Valor do contrato no campo da obra × Venda + aditivos. O cabeçalho mostra o campo; as medições usam a Venda.
+- **T5 — Catálogo lento de alimentar.** Código manual, unidade em texto livre ("m2", "m²" e "M2" viram unidades diferentes), sem grupo, sem data do preço, sem importação em lote, sem criar insumo de dentro do serviço.
+- **T6 — Permissões.** A regra de acesso do banco (migration 0027) libera planilhas, pagamentos, medições e BDI para `is_staff()` = admin, gestor e funcionário. A tela também não esconde nada da obra por papel.
+- **T7 — Visual.** Ícones emoji no menu, cartões todos iguais, spinner em vez de esqueleto de carregamento, estados vazios sem indicar o próximo passo. O admin rola para o lado em janela estreita (achado da Fase 0 do `PLANO.obra-aberta.md`).
+
+## Estudo seção por seção
+
+### 1. Menu lateral (`src/components/layout/Sidebar.tsx`)
+
+- **Hoje:** 18 links numa lista, ícones emoji, botão para recolher (não lembra o estado), visibilidade por papel item a item.
+- **Problemas:** lista longa sem agrupamento; Insumos, Serviços e Referências são o mesmo assunto em 3 links; sem busca; sem atalho para as obras em andamento; o gestor não vê Obras (D8).
+- **Proposta:** A1, A2 → OB1.02, OB1.03, OB1.04, OB1.10.
+
+### 2. Início (`src/app/admin/page.tsx`)
+
+- **Hoje:** agenda da semana, obras ativas com progresso, contas a pagar da semana, licitações com prazo, documentos vencendo, compras pendentes, contratos ativos.
+- **Problemas:** a consulta de obras pede `nome, progresso, cidade` (`:167`), mas a tabela usa `name` e `location`, e `progresso` não existe: o quadro fica vazio e o "progresso médio" é 0%. Consulta `licitacao` (`:185`; o certo é `licitacoes`), `acervotecnico` (`:194`) e `compras` (`:203`), nomes que nenhuma outra parte do sistema usa (o acervo lê `acervo_documentos`; Compras grava em `solicitacoes_compra`). Por isso o Início parece "básico": metade dos quadros não carrega.
+- **Proposta:** OB0.02 (corrigir agora) e OB6.03 ("Hoje na Tyron", com alertas de todas as obras).
+
+### 3. Lista de obras (`src/app/admin/obras/page.tsx`)
+
+- **Hoje:** 5 contadores, 8 botões de filtro por situação, tabela (obra, cliente, local, orçamento, prazo, situação).
+- **Problemas:** sem busca por nome ou cliente; sem ordenar; não mostra avanço, saúde, fase, próximo marco nem margem; "Atrasadas" só conta o que alguém marcou à mão; nenhum total da carteira (contratado, a medir, a receber).
+- **Proposta:** OB6.01, OB6.02.
+
+### 4. Nova obra e Editar obra (`src/app/admin/obras/nova`, `[id]/editar`)
+
+- **Hoje:** cadastro leve (nome e cliente obrigatórios; valor, datas e situação opcionais; depende da `0067`).
+- **Problemas:** depois de criar, a obra abre sem dizer o próximo passo; não há "tipo de obra" (reforma de apartamento, construção, comercial), então não dá para aplicar modelos de checklist, de cronograma e de riscos; o valor contratado digitado aqui pode divergir da Venda.
+- **Proposta:** tipo de obra e modelos (OB3.01, OB3.04, OB5.06); abrir no Checklist com os próximos passos (OB3.09); valor com uma fonte só (OB5.05).
+
+### 5. Cabeçalho da obra e barra de abas (`ObraHeader.tsx`, `ObraTabs.tsx`, `[id]/page.tsx`)
+
+- **Hoje:** cartão grande com selo, `#id`, nome, cliente, local, início e prazo; botões Editar e Relatório PDF; 4 números (Orçamento Venda, Custo Planejado, Custo Real, Progresso Físico); 17 abas.
+- **Problemas:** `progressoFisico` nunca é passado (`[id]/page.tsx:126`), então fica sempre 0%. "Relatório PDF" não tem ação (`ObraHeader.tsx:49`). O `#id` (`:21`) não serve para quem usa. Não diz quantos dias faltam nem quanto atrasou. "Orçamento Venda" mostra o campo da obra, não Venda + aditivos. Os totais de custo são consultados de novo a cada troca de aba e ignoram aditivos.
+- **Proposta:** OB0.01, OB0.03, OB0.04, OB1.05 a OB1.07.
+
+### 6. Dashboard da obra (`dashboard/DashboardTab.tsx`)
+
+- **Hoje:** 4 números (Receitas, Despesas, Saldo, Medido), progresso por etapa (6 primeiras), quadro financeiro e as 5 últimas movimentações.
+- **Problemas:** "margem" = saldo ÷ receitas (`:40`), que é sobra de caixa e não margem da obra; avanço = média simples (`:48`); nenhum gráfico, prazo, projeção, alerta ou próximo passo; nada clicável; riscos críticos, decisões do cliente pendentes e diário atrasado não aparecem.
+- **Proposta:** seção B → OB2.
+
+### 7. Financeiro da obra (`financeiro/FinanceiroTab.tsx`)
+
+- **Hoje:** só leitura. 5 números (recebido, pago, saldo, a receber, a pagar) e a lista de movimentações com comprovante. Fonte única: parcelas do Custo Real, boletins de Medição e rateio de empréstimos. **Bem resolvido** (sem digitação dupla).
+- **Problemas:** sem visão no tempo (mês a mês) e sem projeção ("quanto de caixa vou precisar e quando"); sem filtro por período ou situação; vencidos sem destaque.
+- **Proposta:** OB2.07 (gráfico no painel) e OB7.04 (fluxo, projeção, filtros).
+
+### 8. Planejamento — cronograma (`planejamento/PlanejamentoTab.tsx`)
+
+- **Hoje:** etapas com datas, % físico, % financeiro, valor, situação, ordem e predecessora; Gantt; contadores; PDF premium do cronograma.
+- **Problemas:** situação escolhida à mão (etapa vencida continua "Em andamento"); % físico digitado sem ligação com o Diário; valor digitado sem ligação com a planilha (a Lista de Compras já liga item → etapa); % financeiro digitado, embora as Medições saibam o medido; sem linha de base; sem histórico do avanço (não dá para desenhar a curva executada no tempo); sem modelo de etapas por tipo de obra; ordem digitada à mão.
+- **Proposta:** OB2.02 (linha de base e histórico), OB5.03, OB5.04, OB5.06, OB5.07, OB7.10.
+
+### 9. Medições (`medicao/MedicoesTab.tsx`)
+
+- **Hoje:** boletins sobre a Venda + aditivos fechados; espelho por item (contratado, medido, saldo); rascunho → aprovado → pago com conta e comprovante.
+- **Problemas:** o boletim é preenchido item a item, do zero; não sugere o que medir pelo avanço físico; não existe PDF do boletim para o cliente; o painel não mostra quando cabe a próxima medição.
+- **Proposta:** OB7.02; alerta "medição do mês" (OB2.09).
+
+### 10. Planilha de Venda e BDI (`planilhas/PlanilhaTab.tsx`, `BdiModal.tsx`)
+
+- **Hoje:** categorias e itens só do catálogo (Serviços, Insumos, SINAPI, EMOP); BDI pela fórmula do TCU aplicado sobre o Custo Planejado; Fechar Venda trava a planilha; PDF resumo e completo.
+- **Problemas:** custo sem divisão material/mão de obra/equipamento; adicionar é um item por vez, com quantidade 0 (`:281`), e a janela fecha a cada item (`:297`); item da aba Insumos entra com `origem` vazia e fica com código e descrição editáveis (o banco aceita `origem` vazia por causa de linhas antigas); excluir item não pede confirmação (`:333`); campos numéricos em formato americano (`type=number`, `:75`), sem "salvando/salvo"; sem busca dentro da planilha; sem margem por item (venda × custo).
+- **Proposta:** seção D → OB4.
+
+### 11. Custo Planejado
+
+- **Hoje:** mesma planilha, com Aprovar (trava e libera o Custo Real) e Reabrir (com dupla confirmação se o Custo Real já tem dados).
+- **Problemas:** os mesmos da Venda; e nenhuma visão "para onde vai o dinheiro" (material × mão de obra × equipamento, curva ABC dos itens mais caros).
+- **Proposta:** OB4.
+
+### 12. Custo Real e pagamentos (`planilhas/CustoRealTab.tsx`, `PagamentosModal.tsx`)
+
+- **Hoje:** planilha + coluna "Pago / Total" + parcelas com conta e comprovante obrigatórios para "pago"; aviso quando a soma das parcelas não bate com o item.
+- **Problemas:** não mostra o planejado ao lado, embora o vínculo exista (`origem_custo_item_id`, migration 0002); sem desvio por item e categoria; sem filtro "pendentes / vencendo"; para lançar um pagamento é preciso achar o item na planilha.
+- **Proposta:** OB7.01 e a ação rápida "+ Pagamento" (OB1.07).
+
+### 13. Lista de Compras (`compras-obra/ListaComprasTab.tsx`)
+
+- **Hoje:** explode os serviços do Custo Planejado em insumos (consolidada, por serviço, por cronograma), já separa material, mão de obra e equipamento, gera solicitação de compra (depósito ou obra → Custo Real), PDF e CSV.
+- **Problemas:** não mostra a situação das solicitações geradas; "comprar até" vencendo não vira alerta.
+- **Proposta:** OB7.05 e alerta no painel (OB2.09).
+
+### 14. Aditivos (`planilhas/AditivosTab.tsx`)
+
+- **Hoje:** cria aditivo depois da Venda fechada; cada aditivo é uma planilha própria; Fechar Aditivo.
+- **Problemas:** sem motivo e sem prazo (dias) do aditivo; a aprovação pelo cliente já existe no Obra Aberta (decisão ligada ao aditivo, `obra_decisoes.aditivo_planilha_id`), mas não aparece aqui: é preciso ir a outra aba para mandar e para ver a resposta; não mostra o impacto no contrato (% do contratado).
+- **Proposta:** OB7.03.
+
+### 15. Memória de Cálculo (`memoria/MemoriaCalculoTab.tsx`)
+
+- **Hoje:** escolhe a planilha; cada item tem linhas com fórmula; compara a soma com a quantidade da planilha; "Aplicar à planilha"; PDF.
+- **Problemas:** fica longe da planilha (outra aba); sem fórmulas prontas (parede descontando vãos, piso, rodapé, volume).
+- **Proposta:** abrir pela linha da planilha (OB4.12) e modelos de fórmula (OB7.08).
+
+### 16. Equipe (`equipe/EquipeTab.tsx`, `services/equipeService.ts`)
+
+- **Hoje:** cadastro de membros por obra (nome, cargo, CREA/CAU, especialidade, telefone, e-mail) na tabela `membros` (`equipeService.ts:18`).
+- **Problemas:** a tabela `membros` não existe no banco (achado da Fase 0 do `PLANO.obra-aberta.md`; nenhuma migration a cria), então a aba não lista nem grava. Mesmo funcionando, seria digitação dupla de quem já está na Gestão de Pessoas e de empreiteiros que já estão em Fornecedores.
+- **Proposta:** OB0.05 (esconder até refazer) e OB5.01 (equipe ligada a Pessoas e Fornecedores, alimentando o Diário).
+
+### 17. Docs & Contratos (`documentos/DocumentosTab.tsx`)
+
+- **Hoje:** envio de arquivo (armazenamento privado) ou link; tipos contrato, projeto, ART/RRT, foto, planilha, outro; marcar visível ao cliente.
+- **Problemas:** não diz quais documentos obrigatórios faltam; sem validade (seguro, alvará) nem aviso de vencimento; faltam tipos (alvará, autorização do condomínio, seguro, laudo de vizinhança, as built, nota fiscal).
+- **Proposta:** OB7.06 e itens automáticos no Checklist (OB3.02).
+
+### 18. Diário de Obra — RDO (`diario/DiarioTab.tsx`)
+
+- **Hoje:** RDO numerado com responsável, clima de manhã e de tarde, temperatura, efetivo, horas, funcionários (texto), serviços executados (texto + %), ocorrências, observações, fotos com legenda (o cliente vê), impressão em PDF.
+- **Problemas:** tudo digitado do zero a cada dia; funcionários não vêm da equipe; serviços não vêm do cronograma, então o % do diário não atualiza a etapa; sem "copiar do dia anterior"; formulário longo para o celular; sem aviso de diário atrasado.
+- **Proposta:** OB5.02.
+
+### 19. Riscos (`riscos/RiscosTab.tsx`)
+
+- **Hoje:** matriz probabilidade × impacto (1 a 25), categorias, situação, plano de mitigação, responsável, prazo, custo estimado, filtros. **Bem feita.**
+- **Problemas:** isolada: riscos críticos não aparecem no Dashboard; ocorrência do Diário não vira risco; sem riscos-modelo por tipo de obra.
+- **Proposta:** alertas no painel (OB2.09), "virar risco" (OB5.02), modelos (OB7.07).
+
+### 20. Briefing (`briefing/BriefingTab.tsx`)
+
+- **Hoje:** libera o briefing ao cliente, mostra as respostas e o diagnóstico de projetos e documentos (tenho / em elaboração / vou contratar / quero apoio Tyron…).
+- **Problemas:** o diagnóstico não vira tarefa: "vou contratar projeto elétrico" fica só como resposta.
+- **Proposta:** OB3.03.
+
+### 21. Obra Aberta (`obra-aberta/ObraAbertaTab.tsx`)
+
+- **Hoje:** capa e mensagem, pessoas com acesso, decisões, diário no painel, documentos no painel, avisos por e-mail, fotos guardadas.
+- **Problemas:** página longa sem índice; decisões pendentes e acessos não aparecem no Dashboard da obra; não há prévia "como o cliente vê".
+- **Proposta:** OB7.09; decisões no painel (OB2.05, OB2.09).
+
+### 22. Entrega (`entrega/EntregaTab.tsx`)
+
+- **Hoje:** situação, vistoria final, data da entrega, termo assinado, manual, sistemas com garantias e manutenções (modelo Tyron), pendências da vistoria, publicar para o cliente. **Bem resolvida.**
+- **Problemas:** pendências, termo e recebimento não alimentam um "o que falta para entregar".
+- **Proposta:** fase Entrega do Checklist (OB3.02).
+
+### 23. Catálogo — Insumos (`app/admin/insumos`, `components/insumos/InsumoModal.tsx`)
+
+- **Hoje:** lista com filtro por tipo e busca; cadastro com código digitado (`InsumoModal.tsx:91`), tipo, descrição, unidade (texto livre), valor e situação. Compras atualiza o preço quando a entrega é confirmada (migration 0011).
+- **Problemas:** código inventado à mão; unidade livre; sem grupo; sem data do último preço nem histórico; sem importação em lote; sem aviso de duplicado.
+- **Proposta:** OB4.01, OB4.05, OB4.07, OB4.08, OB4.10, OB4.11.
+
+### 24. Catálogo — Serviços (`app/admin/servicos`, `components/servicos/ServicoModal.tsx`)
+
+- **Hoje:** composição de insumos e de outros serviços (subserviço, migration 0017), custo derivado pela view `servicos_custo`.
+- **Problemas:** o custo sai como um número só (a view soma tudo: `0017_servico_dentro_de_servico.sql:81`); código digitado (`ServicoModal.tsx:162`); para usar um insumo que não existe é preciso sair, cadastrar e voltar; sem duplicar serviço; sem grupo; sem "usado em N obras".
+- **Proposta:** OB4.01, OB4.05, OB4.06, OB4.09.
+
+### 25. Catálogo — Referências SINAPI/EMOP (`app/admin/referencias`)
+
+- **Hoje:** importação colando do Excel/CSV (código, descrição, unidade, valor), por mês, ano, UF e rótulo.
+- **Problemas:** só o valor total, sem divisão material/mão de obra/equipamento; a janela de escolha carrega a versão inteira no navegador para buscar.
+- **Proposta:** D5; busca no servidor dentro da OB4.04.
+
+## A. Navegação: menos procura
+
+### A1. Menu lateral em grupos
+
+| Grupo | Itens | Antes |
+| --- | --- | --- |
+| (topo) | Início · Buscar (Ctrl+K) · Obras recentes (as 3 últimas abertas) | Início |
+| Obras | Obras · Empreendimentos · Catálogo (Insumos, Serviços, Referências) | 5 links |
+| Suprimentos | Compras · Estoque | 2 |
+| Financeiro | Financeiro · Bancos · Empréstimos | 3 |
+| Comercial | Pedidos do site · Propostas e Contratos · Licitações | 3 |
+| Empresa | Agenda · Gestão de Pessoas · Documentos Gerais · Configurações | 4 |
+
+18 links viram 15, em 5 grupos recolhíveis. Só o grupo da página atual fica aberto. Ícones da biblioteca `lucide-react` (já instalada) no lugar dos emojis. O menu lembra se estava recolhido.
+
+### A2. Busca rápida (Ctrl+K ou "/")
+
+Uma caixa no meio da tela que acha:
+
+- obra pelo nome ou pelo cliente;
+- aba de uma obra ("joá custo real" abre o Custo Real da Casa Joá);
+- insumo ou serviço pelo código ou pela descrição;
+- ações: "nova obra", "novo insumo", "diário de hoje — Casa Joá".
+
+Setas ↑ ↓, Enter abre, Esc fecha.
+
+### A3. A obra em 6 áreas
+
+| Área | Subabas | Para quê | Funcionário vê (D3) |
+| --- | --- | --- | --- |
+| **Resumo** | Painel · Checklist | onde estou, o que falta | Painel sem valores · Checklist |
+| **Orçamento** | Venda · Custo Planejado · Memória de Cálculo | montar e travar o orçamento | não |
+| **Planejamento** | Cronograma · Lista de Compras | quando fazer e o que comprar | Cronograma · Lista sem preços |
+| **Execução** | Diário · Equipe · Riscos · Documentos | o dia a dia no canteiro | sim |
+| **Financeiro** | Resumo · Custo Real · Medições · Aditivos | dinheiro que entra e que sai | não |
+| **Cliente** | Briefing · Obra Aberta · Entrega | o que o cliente vê e responde | não |
+
+Regras:
+
+- O endereço guarda a subaba: `/admin/obras/<id>?aba=custo-real`. Os ids de hoje continuam (só `dashboard` vira `painel`, com o antigo redirecionando). Assim os links que já existem (`?aba=obra-aberta`, `?aba=briefing` dos e-mails, `?aba=entrega`) seguem funcionando.
+- Voltar do navegador volta para a subaba anterior. F5 mantém a aba.
+- Ao abrir a obra: a última subaba usada naquela obra; na primeira vez, o Painel.
+- A área que importa na fase atual ganha um ponto de destaque (Em orçamento → Orçamento; A iniciar → Planejamento; Em andamento → Execução; Concluída → Cliente).
+- Cabeçalho compacto e barra de áreas fixos no topo ao rolar.
+
+### A4. Cabeçalho compacto e ações rápidas
+
+Uma linha: nome · situação · fase do checklist · cliente · local · "faltam 42 dias" ou "atrasada 9 dias" · avanço físico real. Botões: **+ Diário de hoje**, **+ Pagamento**, **+ Medição**, **+ Decisão para o cliente**, **Relatório PDF**, **Editar**. Cada ação abre o formulário que já existe, sem trocar de aba (ex.: "+ Pagamento" pede o item do Custo Real numa busca e abre o `PagamentosModal`).
+
+## B. Painel da obra (Dashboard premium)
+
+### B1. Desenho
+
+```
+┌ SAÚDE ────────────────────────────────────────────────────────────────────────────────┐
+│ PRAZO ● −6 p.p.     CUSTO ● +4,2%      MARGEM ● 18% → 15%   CAIXA ● −R$ 38 mil   CLIENTE ● 2 decisões │
+└───────────────────────────────────────────────────────────────────────────────────────┘
+┌ Contratado ─────┐ ┌ Medido ─────────┐ ┌ Recebido ───────┐ ┌ Custo pago ──────┐ ┌ Comprometido ─┐
+│ R$ 1.240.000    │ │ 46% · R$ 570 mil │ │ R$ 498 mil       │ │ R$ 402 mil        │ │ R$ 61 mil      │
+│ venda + 2 adit. │ │ falta R$ 670 mil │ │ a receber 72 mil │ │ de 1,02 mi plan.  │ │ vence em 30 d  │
+└─────────────────┘ └──────────────────┘ └──────────────────┘ └───────────────────┘ └────────────────┘
+┌ Curva S ──────────────────────────────────────────┐ ┌ Fase e checklist ──────────────┐
+│ planejado (linha de base) · executado · medido      │ │ Execução · 14 de 19 feitos     │
+│ · custo pago, com a linha de "hoje"                 │ │ faltam: medição de dezembro…   │
+└─────────────────────────────────────────────────────┘ └────────────────────────────────┘
+┌ Fluxo de caixa mês a mês ─────────────────────────┐ ┌ Custo por categoria ───────────┐
+│ entradas × saídas + saldo acumulado;               │ │ planejado × real, maior        │
+│ previsto em tracejado                              │ │ estouro primeiro               │
+└─────────────────────────────────────────────────────┘ └────────────────────────────────┘
+┌ Alertas ───────────────────┐ ┌ Próximos 14 dias ──────────┐ ┌ Atividade recente ─────────┐
+│ ● Revestimento 6 dias       │ │ 18/12 começa Pintura        │ │ ontem: RDO nº 41            │
+│   atrasada        [ver →]   │ │ 20/12 comprar porcelanato   │ │ 12/12: pagamento R$ 8 mil   │
+└─────────────────────────────┘ └─────────────────────────────┘ └─────────────────────────────┘
+```
+
+Tudo é clicável e leva à tela de origem. Para o funcionário (D3), o painel mostra só prazo, avanço, alertas de campo, próximos 14 dias e checklist, sem valores.
+
+### B2. Indicadores: conta e fonte
+
+| Indicador | Conta | De onde vem | Já existe? |
+| --- | --- | --- | --- |
+| Contratado | Venda fechada + aditivos fechados. Sem Venda: valor da obra, marcado "estimado" | `getContratoMedicao` | sim |
+| Medido / a medir | Σ boletins aprovados e pagos; % do contratado | `getMedicaoResumo` | sim |
+| Recebido / a receber | boletins pagos / aprovados + rateio de empréstimos | `getResumoFinanceiroObra` | sim |
+| Custo orçado | total do Custo Planejado aprovado | planilha | sim |
+| Custo pago / comprometido | parcelas pagas / pendentes e atrasadas | `getResumoFinanceiroObra` | sim |
+| Avanço físico executado | Σ(valor da etapa × % físico) ÷ Σ valor. Sem valores nas etapas: média simples, com aviso | etapas | conta nova |
+| Avanço planejado para hoje | Σ(valor × parte do prazo da etapa já decorrida, pela linha de base) ÷ Σ valor | etapas + linha de base | conta nova |
+| Desvio de prazo | executado − planejado (pontos percentuais) e término projetado no ritmo atual | idem | conta nova |
+| Projeção do custo final | "no ritmo atual a obra custa R$ X": custo orçado ÷ índice de custo, com índice = (avanço × custo orçado) ÷ (pago + comprometido). Só aparece depois de 10% de avanço | idem | conta nova |
+| Margem prevista × projetada | (contratado − custo orçado) ÷ contratado; e o mesmo com a projeção | idem | conta nova |
+| Caixa da obra | recebido − pago; pior ponto do saldo acumulado (necessidade de caixa) | movimentações com data | conta nova |
+| Cliente | decisões pendentes e vencidas, último aviso enviado, briefing respondido | `obra_decisoes`, `obra_avisos`, `obra_briefing` | dados sim |
+| Diário | dias desde o último RDO | `diarios_obra` | dados sim |
+
+### B3. Semáforos (ajustáveis depois em Configurações)
+
+| Sinal | Verde | Amarelo | Vermelho |
+| --- | --- | --- | --- |
+| Prazo | desvio ≥ −5 p.p. | −5 a −15 p.p. | < −15 p.p. ou prazo vencido |
+| Custo | projeção ≤ orçado | até +5% | acima de +5% |
+| Margem | projetada ≥ prevista − 2 p.p. | até −5 p.p. | abaixo disso |
+| Caixa | saldo ≥ 0 e o que entra em 30 dias cobre o que sai | não cobre | saldo < 0 sem recebimento previsto |
+| Cliente | nenhuma decisão vencida | decisões pendentes | decisões vencidas |
+
+### B4. Alertas (um motor só, usado pelo Painel, pelo Início e pelo Checklist)
+
+Etapa atrasada (fim passou e % < 100) · etapa que já devia ter começado · item do Custo Real 10% acima do planejado · parcela vencida · boletim aprovado e não pago há mais de 30 dias · compra com "comprar até" em 7 dias e sem solicitação · decisão do cliente vencida · risco crítico sem plano · último RDO há mais de 3 dias úteis (obra em andamento) · documento obrigatório da fase faltando · obra em andamento com Venda aberta ou Custo Planejado não aprovado · valor da obra ≠ total da Venda.
+
+### B5. Direção visual
+
+Coerente com o admin escuro de hoje, ou com a marca (D9). Números grandes em fonte mono. Uma cor por significado: verde = bom/entrada, vermelho = ruim/saída, âmbar = atenção, azul = medido/neutro. Gráficos com `recharts` (já instalado), seguindo o guia de visualização (skill `dataviz`): eixos limpos, valores em R$ no formato brasileiro, contraste AA. Esqueleto de carregamento no lugar do spinner. Estados vazios com o próximo passo ("Sem etapas ainda — montar cronograma →"). Antes de codar os gráficos: protótipo com os dados de uma obra real para o OK do Rodrigo (OB2.04).
+
+## C. Checklist da obra
+
+### C1. Fases
+
+| Fase | Situação da obra | Objetivo |
+| --- | --- | --- |
+| 1. Comercial | Em orçamento | sair com contrato assinado e orçamento travado |
+| 2. Pré-obra | A iniciar | começar sem susto: documentos, compras, equipe, cliente com acesso |
+| 3. Execução | Em andamento, Atrasada, Paralisada | rotina sob controle: diário, medição, pagamentos, decisões |
+| 4. Entrega | Em andamento → Concluída | entregar sem pendência, com termo e garantias |
+| 5. Pós-obra | Concluída | contas fechadas, garantias acompanhadas, reputação |
+
+### C2. Tipos de item
+
+- **Automático:** o sistema confere sozinho. Não dá para marcar à mão; só "não se aplica", com motivo.
+- **Modelo Tyron:** vem do modelo do tipo de obra; marca-se feito, com evidência opcional.
+- **Avulso:** criado só nesta obra (ex.: vindo do briefing).
+
+Cada item tem: título, fase, obrigatório (sim/não), responsável, prazo (data ou "X dias antes do início"), situação (pendente / feito / não se aplica), evidência (documento da obra ou foto), observação, quem marcou e quando, e o botão **Resolver →**.
+
+### C3. Itens automáticos (primeira versão)
+
+| Fase | Item | Como o sistema confere | Resolver em |
+| --- | --- | --- | --- |
+| Comercial | Briefing liberado ao cliente | existe linha em `obra_briefing` | Cliente › Briefing |
+| Comercial | Briefing respondido | `obra_briefing.enviado_em` preenchido | Cliente › Briefing |
+| Comercial | Custo Planejado montado | Custo Planejado com itens e total > 0 | Orçamento › Custo Planejado |
+| Comercial | BDI definido | existe `venda_bdi` da obra | Orçamento › Venda |
+| Comercial | Venda fechada | planilha `venda` com situação `fechada` | Orçamento › Venda |
+| Comercial | Contrato anexado | documento tipo `contrato` em `documentos_obras` | Execução › Documentos |
+| Comercial | Valor da obra igual à Venda | diferença menor que 1% | Editar obra |
+| Pré-obra | Custo Planejado aprovado | planilha `custo_planejado` com situação `aprovada` | Orçamento › Custo Planejado |
+| Pré-obra | Cronograma montado | etapas com datas e valor | Planejamento › Cronograma |
+| Pré-obra | Cronograma aprovado | linha de base gravada (OB2.02) | Planejamento › Cronograma |
+| Pré-obra | Etapas somam o contratado | diferença menor que 1% | Planejamento › Cronograma |
+| Pré-obra | ART anexada | documento tipo `art` | Execução › Documentos |
+| Pré-obra | Custo Real espelhado | `obras.custo_real_espelho` preenchido ou Custo Real com itens | Financeiro › Custo Real |
+| Pré-obra | Serviços ligados às etapas | itens do Custo Planejado com `etapa_id` | Planejamento › Lista de Compras |
+| Pré-obra | Primeiras compras geradas | solicitação de compra gerada pela lista | Planejamento › Lista de Compras |
+| Pré-obra | Equipe definida | pessoas na Equipe (depois da OB5.01) | Execução › Equipe |
+| Pré-obra | Cliente com acesso ao painel | `obra_acessos` ativo com `convite_enviado_em` | Cliente › Obra Aberta |
+| Pré-obra | Painel do cliente ligado | `obra_painel.ativo` | Cliente › Obra Aberta |
+| Execução | Diário em dia | último RDO há no máximo 3 dias úteis | Execução › Diário |
+| Execução | Nenhuma etapa atrasada | regra de etapa atrasada | Planejamento › Cronograma |
+| Execução | Medição do mês emitida | boletim no mês corrente (a partir do 2º mês) | Financeiro › Medições |
+| Execução | Nenhuma parcela vencida | parcelas `atrasado` = 0 | Financeiro › Custo Real |
+| Execução | Recebimentos em dia | boletim aprovado não pago há mais de 30 dias = 0 | Financeiro › Medições |
+| Execução | Decisões do cliente em dia | decisões vencidas = 0 | Cliente › Obra Aberta |
+| Execução | Riscos críticos com plano | nível ≥ 15 com plano de mitigação | Execução › Riscos |
+| Execução | Custo dentro do plano | desvio ≤ 5% | Financeiro › Custo Real |
+| Entrega | Entrega iniciada | existe `obra_entrega` | Cliente › Entrega |
+| Entrega | Vistoria final marcada | `obra_entrega.vistoria_em` | Cliente › Entrega |
+| Entrega | Pendências resolvidas | `obra_vistoria_pendencias` todas com `resolvida_em` | Cliente › Entrega |
+| Entrega | Manual e garantias publicados | `obra_entrega.manual_publicado_em` | Cliente › Entrega |
+| Entrega | Termo assinado anexado | `obra_entrega.termo_documento_id` | Cliente › Entrega |
+| Entrega | Cliente confirmou o recebimento | `obra_entrega.recebido_em` | Cliente › Entrega |
+| Entrega | Todas as etapas a 100% | % físico de todas = 100 | Planejamento › Cronograma |
+| Entrega | Última medição emitida | medido = contratado | Financeiro › Medições |
+| Pós-obra | Tudo recebido | a receber = 0 | Financeiro › Resumo |
+| Pós-obra | Tudo pago | a pagar = 0 | Financeiro › Custo Real |
+
+### C4. Modelo Tyron (itens manuais sugeridos; o Rodrigo revisa antes de semear)
+
+- **Comercial:** visita técnica feita · levantamento/medidas do local · proposta enviada · reunião de apresentação da proposta · contrato assinado pelas duas partes · sinal recebido.
+- **Pré-obra:** autorização do condomínio e plano de reforma entregue ao síndico (reforma em apartamento; NBR 16280 — conferir) · alvará/licença da prefeitura (construção) · seguro da obra · vistoria cautelar dos vizinhos · reunião de início com o cliente · proteção de áreas comuns e elevador · ligações provisórias de água e luz · empreiteiros contratados · placa da obra (construção).
+- **Execução:** testes antes de fechar (estanqueidade da impermeabilização, pressão da hidráulica, elétrica e quadro) · conferência de projetos atualizados com o cliente.
+- **Entrega:** limpeza fina · projetos atualizados (as built) · baixa da ART · devolução de chaves e controles · encerramento com o condomínio.
+- **Pós-obra:** pesquisa de satisfação · depoimento e fotos para o site (com autorização) · lições aprendidas (custo final × planejado, prazo) · arquivo dos documentos.
+
+### C5. Banco (migration nova)
+
+- `obras.tipo_obra` (reforma de apartamento, reforma de casa, construção, comercial, outro).
+- `checklist_modelos` (nome, tipo de obra, ativo) e `checklist_modelo_itens` (fase, título, descrição, obrigatório, regra automática ou vazio, prazo relativo, papel responsável, ordem).
+- `obra_checklist_itens` (obra, fase, título, descrição, obrigatório, regra, situação, motivo, responsável, prazo, feito em/por, documento de evidência, observação, origem modelo/avulso, ordem).
+- Situação dos automáticos é **calculada na leitura**; só "não se aplica" e o motivo ficam gravados. Acesso: equipe (`is_staff`). Nenhuma função `painel_*` expõe o checklist ao cliente.
+
+### C6. Tela (Resumo › Checklist)
+
+Linha de fases no topo (Comercial ✓ → **Pré-obra 7/12** → Execução → Entrega → Pós-obra). Fase atual aberta, as outras recolhidas. Filtros: pendentes, obrigatórios, meus, atrasados. Cada linha: ícone (automático ⚙ / manual ☐), título, responsável, prazo, 📎 evidência, **Resolver →**. Botão "Avançar para Execução" muda a situação da obra, com aviso se faltar obrigatório (D2).
+
+## D. Orçamento: custo por material, mão de obra e equipamento, e cadastro rápido
+
+### D1. Banco (migration nova)
+
+1. `servicos_custo` ganha 3 colunas no fim: `custo_material`, `custo_mao_de_obra`, `custo_equipamento`. É a mesma explosão recursiva de hoje, somando por `insumos.tipo`. `custo_unitario` continua (= soma dos três). O Postgres aceita `create or replace view` com colunas novas no fim, então as telas atuais não mudam.
+2. `planilha_itens` ganha `custo_material`, `custo_mao_de_obra` e `custo_equipamento`: valores unitários congelados na hora da escolha, como o `valor_unitario` de hoje. Insumo direto: 100% no seu tipo. SINAPI/EMOP: vazio ("sem detalhamento") até a D5.
+3. Se alguém muda o valor unitário na planilha (margem, negociação), as 3 partes são reescaladas na mesma proporção: material + mão de obra + equipamento = valor unitário, sempre.
+4. Fecha a brecha da aba Insumos: `planilha_itens.insumo_id` + origem `insumo` no CHECK. Assim o item de insumo também fica com código e descrição travados. Os itens já gravados sem origem continuam como estão.
+5. `insumos.grupo`, `insumos.preco_atualizado_em` (gatilho: muda quando o preço muda), `servicos.grupo`.
+6. Código automático (D4): sequência por tabela e valor padrão no `codigo`, começando acima do maior código numérico atual. Continua editável para quem quiser.
+7. Itens antigos: sem preenchimento retroativo nas planilhas travadas. A tela mostra a divisão "pelo catálogo atual" (marcada assim) para itens com `servico_id`, usando a explosão de `src/lib/listaCompras.ts`.
+
+### D2. Planilha (Venda, Custo Planejado, Custo Real, Aditivo)
+
+- Botão **Detalhar custo**: 3 colunas por item (total da linha) e por categoria, com % no rodapé. Faixa no topo: Total · Material x% · Mão de obra y% · Equipamento z% (mesmo visual da Lista de Compras).
+- Ícone "preço mudou" quando o catálogo mudou desde a escolha. Botão **Atualizar preços do catálogo** (só em rascunho), com prévia antes/depois.
+- Campos numéricos no formato brasileiro (1.234,56); Enter e Tab descem para a próxima linha; indicação "salvando… / salvo".
+- Excluir item com "Desfazer" em vez de sumir na hora.
+- Busca dentro da planilha; recolher e expandir todas as categorias.
+- Arrastar para reordenar e mudar de categoria (`@dnd-kit/core` já instalado).
+- Na Venda (só admin): coluna Margem (preço de venda × custo do item de origem).
+- Ícone **ƒ** na linha abre a Memória de Cálculo daquele item ao lado.
+
+### D3. Nova janela "Adicionar itens"
+
+- Abre com a busca focada. Sem busca, mostra "Usados nesta obra" e "Mais usados".
+- Filtros: Serviços · Insumos · SINAPI · EMOP · Grupo.
+- Cada resultado: código, descrição, unidade, custo unitário e uma barrinha material/mão de obra/equipamento.
+- Clique ou Enter põe o item numa **cesta** à direita, com campo de quantidade. ↑ ↓ navegam. "Adicionar 6 itens" grava todos de uma vez (inserção em lote).
+- Não achou? **+ Criar serviço "texto buscado"** ou **+ Criar insumo** abre o cadastro rápido ao lado, já com o texto. Ao salvar, o item novo cai na cesta.
+- A Regra 4 continua: a planilha só recebe item de catálogo. O cadastro rápido grava no catálogo (com código) antes de ir para a planilha.
+
+### D4. Cadastro rápido
+
+- **Insumo:** descrição, tipo (3 botões), unidade (lista padrão com busca), preço, grupo. Código automático. Enter salva.
+- **Serviço:** descrição, unidade, grupo. Composição digitando o nome do insumo (busca), ou criando o insumo na mesma linha ("+ criar 'Argamassa AC-III' como material"). Custo por material, mão de obra e equipamento ao vivo. **Salvar e usar.**
+- **Duplicar serviço** (ex.: "Porcelanato 60×60" → "Porcelanato 90×90", trocando um insumo).
+- **Importar colando do Excel:** insumos (código opcional, descrição, tipo, unidade, preço, grupo) e composições (código do serviço, código do insumo, coeficiente), com prévia e aviso de duplicados. Mesmo padrão do importador de Referências (`src/lib/parseReferencia.ts`).
+- **Aviso de parecido** ao cadastrar: "Já existe 'Cimento CP II 50 kg' — usar esse?" (ignora acentos, espaços, caixa e escrita da unidade).
+- **Página Catálogo** única com abas Insumos | Serviços | Referências; colunas de material, mão de obra e equipamento nos serviços; "preço de X dias" (âmbar acima de 90); "usado em N obras"; inativar em vez de excluir quando usado.
+
+### D5. Começar rápido
+
+Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra anterior, com ou sem quantidades; preços do catálogo de hoje ou os da obra de origem). Depois, **Modelos de orçamento** ("Banheiro completo", "Cozinha") salvos a partir de uma planilha.
+
+## Plano de ataque — checklist item a item
+
+### Fase OB0 — Correções e limpeza (sem migration, risco baixo)
+
+- [x] **OB0.01 — Progresso físico real no topo da obra.** Hoje fica sempre em 0%.
+  *Como:* criar `src/lib/indicadoresObra.ts` com `avancoFisico(etapas)` ponderado pelo valor (sem valores: média simples, com aviso) e usar no `ObraHeader`, no Dashboard e no PDF do cronograma (hoje cada um faz a sua conta).
+  *Feito 15/12:* ponderado pela **duração**, não pelo valor: é a regra que o app do cliente e o PDF já usavam, e os três agora chamam a mesma função (troca para valor = D10). O topo se refaz na hora quando uma etapa é salva ou excluída no Planejamento.
+  *Pronto quando:* o número do topo é igual ao do Dashboard e muda ao editar uma etapa.
+  *Teste:* `scripts/testes-obras/teste-indicadores.ts` (sem etapas; etapas sem valor; valores diferentes; 100%). · *Esforço:* P
+- [x] **OB0.02 — Início sem quadros vazios.**
+  *Como:* antes, o Rodrigo confirma no SQL Editor: `select to_regclass('public.licitacao'), to_regclass('public.compras'), to_regclass('public.acervotecnico');`. Trocar a consulta de obras para `id, name, location, status` + avanço calculado (OB0.01); `licitacoes` com os campos certos; compras pendentes de `solicitacoes_compra`; documentos vencendo da fonte que o acervo usa.
+  *Pronto quando:* cada quadro mostra dados reais ou um vazio verdadeiro, sem erro no console.
+  *Teste:* abrir o Início logado, conferir 2 números com as telas de origem. · *Esforço:* M
+  *Feito 15/12:* as tabelas e colunas foram conferidas direto no banco (pela API, só leitura), sem precisar do SQL Editor. Além das tabelas, estavam erradas as colunas de obras (`nome`, `progresso`, `cidade`), agenda (`data_inicio`, `responsavel`), licitações (`numero`, `prazo`), documentos (`vencimento`) e compras (`valor_estimado`). Corrigido também: "dias restantes" contava um dia a menos nas datas sem hora, e os totais de documentos e obras eram cortados pelo limite da lista.
+- [x] **OB0.03 — Botão "Relatório PDF" sem ação.**
+  *Como:* esconder até a OB2.11 (ou, enquanto isso, abrir a exportação do cronograma que já existe).
+  *Pronto quando:* nenhum botão da obra fica sem ação. · *Esforço:* P
+  *Feito 15/12:* virou "Cronograma PDF" e abre a exportação que já existia; sem etapas fica desligado, com o motivo no título.
+- [x] **OB0.04 — Cabeçalho com o contrato certo e sem consultas repetidas.**
+  *Como:* "Orçamento Venda" vira "Contratado" (Venda + aditivos fechados, via `getContratoMedicao`; o campo da obra só antes da Venda, marcado "estimado"). Totais de custo numa consulta só, ao abrir a obra e ao voltar de uma planilha.
+  *Pronto quando:* o Contratado do topo bate com o da aba Medições. · *Esforço:* P
+  *Feito 15/12:* soma do contrato em `totalDoContrato` (a mesma usada no resumo de Medições); custos numa consulta só, lida em páginas; o topo só relê ao sair de Venda, Custo Planejado, Custo Real ou Aditivos (antes relia a cada troca de aba, em dobro). Se a leitura falha, o topo mostra "—" em vez de R$ 0,00.
+- [x] **OB0.05 — Equipe quebrada.**
+  *Como:* o Rodrigo confirma `select to_regclass('public.membros');`. Se vier vazio, a aba mostra "Em reconstrução — ver OB5.01" no lugar do formulário que não grava.
+  *Pronto quando:* ninguém perde tempo cadastrando o que não salva. · *Esforço:* P
+  *Feito 15/12:* `membros` não existe (conferido no banco). A aba mostra o aviso; as funções da equipe e o tipo `Membro` saíram do código. Os documentos da obra, que ficam no mesmo arquivo de serviço, não mudaram.
+- [x] **OB0.06 — Apagar os 14 arquivos mortos.**
+  *Como:* conferir de novo que ninguém importa e apagar: `dashboard/DashboardKPIs.tsx`, `dashboard/DashboardChartFinanceiro.tsx`, `dashboard/DashboardChartPlanejamento.tsx`, `ObraOverview.tsx`, `ObraFuncionarios.tsx`, `ObrasTable.tsx`, `ObrasFilters.tsx`, `medicao/MedicaoTab.tsx`, `medicao/MedicaoTable.tsx`, `medicao/MedicaoModal.tsx`, `medicao/MedicaoResumo.tsx`, `planejamento/PlanejamentoModal.tsx`, `planejamento/PlanejamentoResumo.tsx`, `planejamento/PlanejamentoTable.tsx` (todos em `src/components/obras/`). Ver se as funções antigas de `medicaoService.ts` (tabela `medicoes`) ficam sem uso e apagar também.
+  *Pronto quando:* `tsc --noEmit` e `eslint` limpos. · *Esforço:* P
+  *Feito 15/12:* os 14 apagados (estão no git). Saíram também as 4 funções da tabela antiga `medicoes`, os tipos `Medicao` e `MedicaoStatus` e o arquivo `src/types/medicao.ts`, todos sem uso. A tabela `medicoes` continua no banco (ver Diário).
+- [x] **OB0.07 — Excluir item da planilha pede confirmação.**
+  *Como:* confirmação simples agora; "Desfazer" vem na OB4.12.
+  *Pronto quando:* clique sem querer no ✕ não apaga. · *Esforço:* P
+  *Feito 15/12:* pergunta `Excluir "<descrição>" da planilha?`; se o banco recusar, avisa e o item continua na tela (antes sumia da tela mesmo sem apagar).
+- [x] **OB0.08 — Dashboard sem números enganosos.**
+  *Como:* "margem" vira "sobra de caixa" (o que a conta realmente mostra) até o painel novo; avanço ponderado (OB0.01).
+  *Pronto quando:* nenhum rótulo diz uma coisa e mostra outra. · *Esforço:* P
+  *Feito 15/12:* "Saldo" virou "Saldo de caixa · sobra X% do que entrou"; o avanço usa a regra da OB0.01; "Orçamento contratado" mostra o mesmo valor do topo, com o mesmo rótulo.
+- [x] **OB0.09 — Planilhas grandes lidas por inteiro.** (achado em 15/12)
+  *O que muda:* o banco devolve no máximo 1000 linhas por consulta, e `getItensByObra`, `getCategoriasByObra` e as leituras do contrato não leem em páginas. Uma Venda ou um Custo com mais de 1000 itens apareceria cortada, sem aviso, e o total contratado das Medições sairia menor.
+  *Como:* um ajudante `lerTudo(consulta)` em `src/services/` que lê de 1000 em 1000 com ordem estável (`ordem`, depois `id`), usado nas leituras de planilha, contrato e medição. Os totais do topo já leem em páginas (`getTotaisCusto`).
+  *Pronto quando:* uma planilha com 2500 itens de teste mostra os 2500 e o total certo.
+  *Teste:* contar os itens de uma obra pela tela e pelo banco (`select count(*) from planilha_itens where obra_id = …`). · *Esforço:* P
+  *Feito 16/12:* o ajudante ficou em `src/lib/lerTudo.ts` (e não em `src/services/`), para ser testado sem o banco. O tamanho da página segue a 1ª resposta, então a leitura continua certa se o limite do banco mudar. Passou a ler em páginas:
+  - planilha: `getItensByObra`, `getItensByCategoria`, `getCategoriasByObra`, `getTotaisCusto`;
+  - Medições: `getBoletinsComTotais`, `getMedidoPorItem`, `getMedicaoItens`;
+  - pagamentos do Custo Real (`getPagamentosByObra`, que alimenta o Financeiro);
+  - Lista de Compras: itens, composições e espelho do Custo Real;
+  - catálogo: `getInsumos`, `getServicos` e o custo de cada serviço;
+  - referências: `getItens`. Uma versão do SINAPI/EMOP costuma ter milhares de itens; acima de 1000, a busca do seletor só achava os 1000 primeiros códigos;
+  - etapas e orçamento de várias obras juntas (Início e Empreendimentos).
+
+  Teste: `scripts/testes-obras/teste-ler-tudo.ts`, 20 OK. Cobre 2500 linhas com o banco limitado a 1000 (3 consultas) e a 500 (5 consultas); 0, 1, 999, 1000, 1001 e 12.345 linhas; leitura sem contagem; erro na 1ª página e numa do meio; mais de 200 mil linhas; e páginas sem sobreposição nem buraco. **Falta** conferir as telas logado (roteiro no Diário de 16/12).
+
+### Fase OB1 — Navegação (sem migration)
+
+- [ ] **OB1.01 — Mostrar antes de trocar.**
+  *Como:* menu novo e obra em áreas convivem com os antigos atrás da chave `NAV_V2` (variável de ambiente ou preferência do usuário) até o OK do Rodrigo (D1, D9).
+  *Pronto quando:* o Rodrigo usou e aprovou ou pediu ajustes. · *Esforço:* P
+- [ ] **OB1.02 — Menu lateral em grupos (A1).**
+  *Como:* `Sidebar.tsx` passa a ter `grupos[]`; abre o grupo da página atual; lembra o recolhido (localStorage: é preferência de tela, não dado da empresa); ícones `lucide-react`; papéis por item mantidos (e D8 resolvida).
+  *Pronto quando:* 15 links em 5 grupos; admin, gestor e funcionário veem o mesmo que hoje (tabela de conferência no Diário). · *Esforço:* M
+- [ ] **OB1.03 — Catálogo único.**
+  *Como:* `/admin/catalogo` com abas Insumos | Serviços | Referências, reaproveitando as 3 páginas como componentes; `/admin/insumos`, `/admin/servicos` e `/admin/referencias` redirecionam para a aba certa.
+  *Pronto quando:* links antigos funcionam e o menu tem 1 item no lugar de 3. · *Esforço:* P
+- [ ] **OB1.04 — Busca rápida Ctrl+K (A2).**
+  *Como:* componente `BuscaRapida` no layout do admin; obras e subabas na memória; catálogo buscado no servidor (`ilike`, limite 20); ações. Sem biblioteca nova, a não ser que a feita à mão fique pior que `cmdk` (decidir na hora e registrar).
+  *Pronto quando:* "joá custo" abre o Custo Real da obra certa em 3 teclas; funciona só com teclado.
+  *Teste:* função de ranqueamento pura testada (nome exato > começo > contém). · *Esforço:* M
+- [ ] **OB1.05 — Obra em 6 áreas com subabas (A3).**
+  *Como:* `ObraTabs.tsx` vira `ObraNav` com `AREAS`; `?aba=<subaba>` com `router.replace`; última subaba por obra lembrada; `dashboard` → `painel` com redirecionamento.
+  *Pronto quando:* os 17 destinos abrem por link; voltar e F5 funcionam; os links `?aba=obra-aberta`, `?aba=briefing` (e-mail) e `?aba=entrega` continuam abrindo a subaba certa. · *Esforço:* M
+- [ ] **OB1.06 — Cabeçalho compacto e fixo (A4).**
+  *Como:* uma linha com nome, situação, cliente, local, "faltam X dias / atrasada X dias" e avanço; sem `#id`; fixo ao rolar junto com as áreas.
+  *Pronto quando:* a página ganha espaço vertical e o prazo aparece em dias. · *Esforço:* P
+- [ ] **OB1.07 — Ações rápidas no topo da obra.**
+  *Como:* + Diário de hoje (modal do RDO com a data de hoje); + Pagamento (busca o item do Custo Real e abre o `PagamentosModal`); + Medição (desabilitado com explicação se a Venda não está fechada); + Decisão para o cliente (modal do Obra Aberta).
+  *Pronto quando:* as 4 ações funcionam de qualquer subaba e a tela atualiza depois. · *Esforço:* M
+- [ ] **OB1.08 — O que cada papel vê dentro da obra (D3).**
+  *Como:* `AREAS[].papeis` com `useRole`; funcionário sem Orçamento, Financeiro e Cliente e sem valores no Painel; Lista de Compras sem preços.
+  *Pronto quando:* entrando como funcionário, nenhum R$ de custo, margem ou pagamento aparece. Aviso no Diário: o banco ainda libera até a OB8.01. · *Esforço:* M
+- [ ] **OB1.09 — Área da fase em destaque.**
+  *Como:* ponto na área recomendada pela situação da obra (A3).
+  *Pronto quando:* obra em orçamento aponta Orçamento; em andamento aponta Execução. · *Esforço:* P
+- [ ] **OB1.10 — Obras recentes no menu.**
+  *Como:* as 3 últimas obras abertas (localStorage) com o ponto de situação.
+  *Pronto quando:* a obra do dia a dia está a um clique de qualquer tela. · *Esforço:* P
+
+### Fase OB2 — Painel da obra (Dashboard premium)
+
+- [ ] **OB2.01 — Contas do painel em funções puras e testadas.**
+  *Como:* `src/lib/indicadoresObra.ts`: contratado, avanço executado e planejado, desvio, término projetado, projeção de custo, margens, caixa, semáforos (B2, B3).
+  *Pronto quando:* testes passam e as contas batem com 2 obras reais conferidas à mão.
+  *Teste:* `scripts/testes-obras/teste-indicadores.ts` (obra sem Venda, sem etapas, sem valores, antes de 10% de avanço, depois do prazo, com aditivo). · *Esforço:* M
+- [ ] **OB2.02 — Linha de base e histórico do cronograma (D6).**
+  *Como:* migration com `etapas.inicio_base`, `fim_base`, `valor_base`, `obras.cronograma_aprovado_em` e tabela `etapa_avancos` (etapa, data, % físico), gravada por gatilho sempre que o % muda. Botões "Aprovar cronograma" e "Refazer linha de base" (com confirmação e registro).
+  *Pronto quando:* a curva planejada não muda quando alguém edita uma data, e a curva executada tem pontos no tempo.
+  *Teste:* PGlite (gatilho grava histórico; base não muda ao editar a etapa; `down` limpo). · *Esforço:* M
+- [ ] **OB2.03 — Um serviço que junta tudo.**
+  *Como:* `src/services/painelObraService.ts` com `getPainelObra(obra_id)`: busca em paralelo financeiro, medições, planilhas, etapas e histórico, diário, riscos, decisões, lista de compras e checklist (depois da OB3), reaproveitando `getResumoFinanceiroObra`, `getMedicaoResumo` e `getEtapasByObra`. Devolve o "retrato" da obra que o painel, os alertas e o checklist usam.
+  *Pronto quando:* o painel faz uma chamada só. · *Esforço:* M
+- [ ] **OB2.04 — Protótipo visual com dados reais.**
+  *Como:* ler a skill `dataviz` antes; montar o painel com os dados de uma obra real (Rodrigo logado no navegador do app); prints para aprovação da direção visual (D9).
+  *Pronto quando:* o Rodrigo aprova ou pede ajustes. · *Esforço:* M
+- [ ] **OB2.05 — Faixa de saúde e números do contrato (B1, B3).**
+  *Pronto quando:* 5 sinais e 5 números, todos clicáveis, levando à tela de origem. · *Esforço:* M
+- [ ] **OB2.06 — Curva S.**
+  *Como:* planejado (linha de base), executado (histórico da OB2.02), medido acumulado (datas dos boletins) e custo pago acumulado (datas das parcelas), com a linha de "hoje".
+  *Pronto quando:* as 4 curvas aparecem e o último ponto bate com os números do topo. · *Esforço:* M
+- [ ] **OB2.07 — Fluxo de caixa mês a mês.**
+  *Como:* barras de entradas × saídas, linha do saldo acumulado; o previsto (parcelas pendentes e boletins aprovados) tracejado.
+  *Pronto quando:* a soma das barras bate com a aba Financeiro. · *Esforço:* M
+- [ ] **OB2.08 — Custo por categoria.**
+  *Como:* planejado × real por categoria (casando pelo vínculo do espelhamento `origem_custo_cat_id`; sem vínculo, pelo nome), maior estouro primeiro.
+  *Pronto quando:* a categoria que mais estourou aparece no topo com R$ e %. · *Esforço:* P
+- [ ] **OB2.09 — Alertas (B4).**
+  *Como:* motor puro `src/lib/alertasObra.ts` sobre o retrato da OB2.03; cada alerta com gravidade, texto, data e link.
+  *Pronto quando:* cada regra tem teste; o mesmo motor serve ao Início (OB6.03).
+  *Teste:* `scripts/testes-obras/teste-alertas.ts`. · *Esforço:* M
+- [ ] **OB2.10 — Próximos 14 dias e atividade recente.**
+  *Como:* etapas que começam ou terminam, "comprar até", parcelas a vencer, vistoria; timeline de RDOs, pagamentos, boletins, decisões e documentos.
+  *Pronto quando:* tudo com data e link. · *Esforço:* P
+- [ ] **OB2.11 — Relatório PDF executivo da obra.**
+  *Como:* 1 a 2 páginas (saúde, números, curva S, alertas, próximos passos), no padrão jsPDF de `src/lib/exportPlanejamentoPdf.ts` e com o logo de `empresa_config`. Liga o botão do topo (fecha a OB0.03). Versão "para o cliente" sem custo, margem e BDI.
+  *Pronto quando:* o PDF sai em menos de 5 s e os números batem com o painel. · *Esforço:* M
+- [ ] **OB2.12 — Carregamento e estados vazios.**
+  *Como:* esqueleto no lugar do spinner; vazio com o próximo passo e o botão.
+  *Pronto quando:* obra recém-criada mostra o caminho em vez de zeros. · *Esforço:* P
+
+### Fase OB3 — Checklist da obra
+
+- [ ] **OB3.01 — Banco do checklist (C5).**
+  *Como:* migration com `obras.tipo_obra`, `checklist_modelos`, `checklist_modelo_itens` e `obra_checklist_itens`, acesso só da equipe; semeia o "Modelo Tyron" revisado pelo Rodrigo (C4).
+  *Teste:* PGlite (equipe lê e grava; cliente e anônimo não leem; `down` limpo). · *Esforço:* M
+- [ ] **OB3.02 — Regras automáticas (C3).**
+  *Como:* `src/lib/obraChecklist.ts`, funções puras sobre o retrato da OB2.03.
+  *Pronto quando:* cada regra tem teste com caso feito, pendente e "não se aplica".
+  *Teste:* `scripts/testes-obras/teste-checklist.ts`. · *Esforço:* M
+- [ ] **OB3.03 — Briefing vira tarefa.**
+  *Como:* no diagnóstico do Briefing, "vou contratar", "em elaboração" e "quero apoio Tyron" ganham "Criar item no checklist" (avulso, fase Pré-obra, com prazo).
+  *Pronto quando:* um clique cria a pendência ligada à resposta. · *Esforço:* P
+- [ ] **OB3.04 — Aplicar modelo.**
+  *Como:* tipo de obra no cadastro aplica o modelo; obra existente tem "Aplicar / atualizar modelo" (só acrescenta o que falta, nunca apaga).
+  *Pronto quando:* obra nova já nasce com o checklist. · *Esforço:* P
+- [ ] **OB3.05 — Tela Resumo › Checklist (C6).**
+  *Pronto quando:* fases, filtros, responsável, prazo, evidência (documento de Docs & Contratos ou foto), "Resolver →", "não se aplica" com motivo e histórico funcionam. · *Esforço:* G
+- [ ] **OB3.06 — Avançar de fase.**
+  *Como:* botão que muda a situação da obra; aviso ou bloqueio conforme D2; registro de quem avançou e do que faltava.
+  *Pronto quando:* mudar a situação pelo checklist ou pelo Editar dá o mesmo resultado. · *Esforço:* P
+- [ ] **OB3.07 — Checklist no painel e na lista de obras.**
+  *Pronto quando:* cartão "Fase · X de Y" no Painel e mini-barra na lista. · *Esforço:* P
+- [ ] **OB3.08 — Configurações › Modelos de checklist.**
+  *Pronto quando:* o Rodrigo edita itens, fases, obrigatórios e prazos sem programador. · *Esforço:* M
+- [ ] **OB3.09 — Próximos passos ao criar a obra.**
+  *Pronto quando:* depois de "Salvar" na obra nova, a tela abre no Checklist com os 3 primeiros pendentes. · *Esforço:* P
+
+### Fase OB4 — Orçamento: material, mão de obra e equipamento, e cadastro rápido
+
+- [ ] **OB4.01 — Banco do orçamento (D1).**
+  *Como:* uma migration com: view `servicos_custo` com as 3 colunas; `planilha_itens` com as 3 colunas, `insumo_id` e origem `insumo` no CHECK; `insumos.grupo`, `insumos.preco_atualizado_em` + gatilho; `servicos.grupo`; sequências de código (D4).
+  *Teste:* PGlite (serviço com subserviço soma certo por tipo; soma das 3 = `custo_unitario`; código padrão não colide com os existentes; item de insumo exige `insumo_id`; `down` limpo). · *Esforço:* M
+- [ ] **OB4.02 — Congelar a divisão na escolha e reescalar.**
+  *Como:* a janela de adicionar grava as 3 partes; alterar o valor unitário reescala as 3 na mesma proporção.
+  *Pronto quando:* em qualquer item, material + mão de obra + equipamento = valor unitário.
+  *Teste:* função `reescalarDivisao` testada. · *Esforço:* P
+- [ ] **OB4.03 — "Detalhar custo" na planilha (D2).**
+  *Como:* colunas, faixa de totais e % no rodapé; itens antigos com a divisão "pelo catálogo atual" (explosão de `src/lib/listaCompras.ts`); SINAPI/EMOP como "sem detalhamento" (D5).
+  *Pronto quando:* o total por tipo do Custo Planejado bate com o da Lista de Compras. · *Esforço:* M
+- [ ] **OB4.04 — Nova janela "Adicionar itens" (D3).**
+  *Como:* busca, recentes e mais usados, filtros, barra de divisão, cesta com quantidades, teclado, gravação em lote (`createItens` numa chamada); SINAPI/EMOP buscados no servidor.
+  *Pronto quando:* adicionar 10 serviços com quantidade leva menos de 1 minuto. · *Esforço:* G
+- [ ] **OB4.05 — Criar insumo sem sair (D4).**
+  *Pronto quando:* dentro da janela de adicionar e dentro do serviço, "+ Criar insumo" cadastra com código automático e já usa. · *Esforço:* M
+- [ ] **OB4.06 — Criar serviço sem sair (D4).**
+  *Pronto quando:* "Salvar e usar" cadastra o serviço com a composição e põe na cesta. · *Esforço:* M
+- [ ] **OB4.07 — Unidades padronizadas.**
+  *Como:* lista com busca (m, m², m³, un, kg, t, l, h, dia, mês, vb, cj, pç, sc, gl, rolo…); relatório das unidades "parecidas" já cadastradas para o Rodrigo decidir a troca.
+  *Pronto quando:* não dá mais para criar "m2" ao lado de "m²". · *Esforço:* P
+- [ ] **OB4.08 — Aviso de parecido.**
+  *Como:* comparar descrição normalizada (sem acento, sem espaço duplo, minúsculas, unidade padronizada).
+  *Pronto quando:* cadastrar "cimento cp-ii 50kg" sugere o que já existe.
+  *Teste:* função `normalizarDescricao` testada. · *Esforço:* P
+- [ ] **OB4.09 — Duplicar, inativar e "usado em".**
+  *Pronto quando:* serviço se duplica com a composição; serviço ou insumo usado em planilha só pode ser inativado; a lista mostra "usado em N obras". · *Esforço:* P
+- [ ] **OB4.10 — Importar em lote colando do Excel.**
+  *Como:* insumos e composições, com prévia e duplicados, reaproveitando `parseReferencia.ts`.
+  *Pronto quando:* 200 insumos entram de uma vez com relatório do que foi ignorado. · *Esforço:* M
+- [ ] **OB4.11 — Preço desatualizado.**
+  *Como:* catálogo mostra "preço de X dias" (âmbar acima de 90); planilha em rascunho mostra "preço mudou" e "Atualizar preços do catálogo" com prévia.
+  *Pronto quando:* o orçamento não sai com preço velho sem ninguém perceber. · *Esforço:* M
+- [ ] **OB4.12 — Planilha mais rápida (D2).**
+  *Como:* números no formato brasileiro, Enter/Tab, "salvando/salvo", busca, recolher todas, "Desfazer" ao excluir, arrastar itens, ícone ƒ da memória.
+  *Pronto quando:* dá para montar uma categoria inteira sem tirar a mão do teclado. · *Esforço:* G
+- [ ] **OB4.13 — Começar copiando de outra obra (D5).**
+  *Pronto quando:* planilha vazia copia o Custo Planejado de outra obra (com ou sem quantidades; preços de hoje ou da obra de origem). · *Esforço:* M
+- [ ] **OB4.14 — Margem na Venda.**
+  *Pronto quando:* admin vê a margem por item e por categoria (venda × custo de origem); funcionário e cliente nunca. · *Esforço:* P
+- [ ] **OB4.15 — Depois (backlog).**
+  Modelos de orçamento salvos; histórico de preço do insumo (`insumo_precos`, alimentado por Compras e pelas edições); importar o SINAPI analítico para ter a divisão (D5).
+
+### Fase OB5 — Ligações: acabar com a digitação dupla
+
+- [ ] **OB5.01 — Equipe ligada a Pessoas e Fornecedores.**
+  *Como:* migration com `obra_equipe` (obra, funcionário **ou** fornecedor **ou** nome avulso, função, início, fim, ativo); escolher das listas de Gestão de Pessoas e de Fornecedores (empreiteiros), sem redigitar contato. Substitui `membros`.
+  *Pronto quando:* a aba Equipe lista e grava; o contato vem do cadastro de origem.
+  *Teste:* PGlite. · *Esforço:* M
+- [ ] **OB5.02 — Diário rápido.**
+  *Como:* "Novo RDO" já vem com a data de hoje, o clima do dia anterior, a equipe ativa para marcar (presente, quantidade) e as etapas em andamento com o % atual (`etapa_id` dentro do JSON de serviços, que já é `jsonb`: sem migration; conferir a função do painel do cliente que lê esse JSON). Ao salvar: "Atualizar o avanço das etapas?". Também: "Copiar do dia anterior", "Virar risco" numa ocorrência e layout confortável no celular.
+  *Pronto quando:* um RDO comum sai em menos de 2 minutos e atualiza o cronograma.
+  *Teste:* no celular (janela estreita), com dados reais. · *Esforço:* G
+- [ ] **OB5.03 — Situação automática.**
+  *Como:* etapa planejada / em andamento / concluída / atrasada pela data e pelo % ("paralisada" continua manual); obra com selo "atrasada" calculado, sem sobrescrever a situação escolhida.
+  *Pronto quando:* nenhuma etapa vencida aparece como "Em andamento" sem aviso. · *Esforço:* P
+- [ ] **OB5.04 — Valor da etapa a partir da planilha.**
+  *Como:* estender o vínculo item → etapa (hoje só no Custo Planejado, migration 0015) para a Venda; botão "Puxar valores da planilha"; aviso quando a soma das etapas ≠ contratado.
+  *Pronto quando:* o peso de cada etapa vem do orçamento, sem conta à mão. · *Esforço:* M
+- [ ] **OB5.05 — Valor do contrato com uma fonte só.**
+  *Como:* o campo da obra vira "valor estimado" (antes da Venda); depois da Venda fechada, todas as telas usam Venda + aditivos; aviso se divergirem.
+  *Pronto quando:* cabeçalho, painel, lista de obras e medições mostram o mesmo contratado. · *Esforço:* P
+- [ ] **OB5.06 — Modelos de cronograma por tipo de obra.**
+  *Como:* etapas padrão com ordem e duração típica (ex.: reforma de apartamento: demolição, instalações, alvenaria/drywall, impermeabilização, revestimentos, forro, pintura, marcenaria, louças e metais, limpeza, entrega), aplicadas a partir da data de início.
+  *Pronto quando:* o cronograma de uma reforma nasce pronto para ajustar. · *Esforço:* M
+- [ ] **OB5.07 — % financeiro da etapa calculado.**
+  *Como:* medido dos itens ligados à etapa ÷ valor da etapa, no lugar do campo digitado.
+  *Pronto quando:* o % financeiro bate com as Medições. · *Esforço:* P
+
+### Fase OB6 — Carteira de obras e Início
+
+- [ ] **OB6.01 — Lista de obras útil.**
+  *Como:* busca, ordenar, colunas (fase do checklist, avanço × planejado, margem projetada só para admin, próximo marco, saúde), contadores clicáveis, filtros num menu, "Atrasadas" calculado.
+  *Pronto quando:* dá para responder "qual obra está pior?" em 5 segundos. · *Esforço:* M
+- [ ] **OB6.02 — Cartões e totais da carteira.**
+  *Como:* visão em cartões com a capa do Obra Aberta; totais (contratado, a medir, a receber, a pagar em 30 dias).
+  *Pronto quando:* a carteira cabe numa tela. · *Esforço:* M
+- [ ] **OB6.03 — Início "Hoje na Tyron".**
+  *Como:* alertas de todas as obras (motor da OB2.09), caixa (saldo das contas, a pagar e a receber em 7 e 30 dias), obras em andamento com saúde, agenda, licitações com prazo, compras pendentes. Tudo clicável.
+  *Pronto quando:* o Rodrigo abre o sistema e sabe o que fazer primeiro. · *Esforço:* G
+
+### Fase OB7 — Refinos por aba (backlog, na ordem de valor)
+
+- [ ] **OB7.01 — Custo Real com planejado e desvio** por item e categoria; filtro "pendentes / vencendo". · *M*
+- [ ] **OB7.02 — Medições:** "Preencher pelo avanço físico" (sugere a quantidade pelo % da etapa ligada) e PDF do boletim para o cliente. · *M*
+- [ ] **OB7.03 — Aditivos:** motivo, prazo em dias, % do contrato, "Enviar ao cliente para aprovação" daqui (cria a decisão ligada, que já existe no Obra Aberta) e situação da decisão na lista. · *M*
+- [ ] **OB7.04 — Financeiro:** fluxo mês a mês, projeção e necessidade de caixa, filtros por período e situação, exportar. · *M*
+- [ ] **OB7.05 — Lista de Compras:** situação das solicitações geradas (pendente, cotada, pedida, entregue) dentro da aba; "comprar até" vencendo vira alerta. · *M*
+- [ ] **OB7.06 — Docs & Contratos:** tipos novos (alvará, autorização do condomínio, seguro, laudo de vizinhança, as built, nota fiscal), validade com aviso, "obrigatório na fase" ligado ao checklist. · *M*
+- [ ] **OB7.07 — Riscos:** modelos por tipo de obra; críticos no painel e no Início. · *P*
+- [ ] **OB7.08 — Memória de Cálculo:** fórmulas prontas (parede descontando vãos, piso, rodapé, volume). · *P*
+- [ ] **OB7.09 — Obra Aberta:** índice da página (âncoras) e prévia "como o cliente vê" (investigar se o painel aceita a equipe em modo leitura). · *M*
+- [ ] **OB7.10 — Cronograma:** arrastar barras no Gantt; caminho crítico simples pelas predecessoras. · *G*
+- [ ] **OB7.11 — Inspeções por serviço:** fichas de verificação por tipo de serviço (ex.: impermeabilização com teste de estanqueidade; hidráulica com teste de pressão) ligadas às etapas e ao Diário. · *G*
+- [ ] **OB7.12 — Telas estreitas:** admin sem rolagem lateral em janela estreita (achado da Fase 0 do `PLANO.obra-aberta.md`). · *M*
+
+### Fase OB8 — Permissões no banco
+
+- [ ] **OB8.01 — Funcionário sem acesso a custo e margem no banco (D3).**
+  *Como:* função `is_gestao()` (admin e gestor) nas regras de `planilhas`, `planilha_categorias`, `planilha_itens`, `venda_bdi`, `custo_real_pagamentos`, `medicao_boletins`, `medicao_itens` e no que o Financeiro lê; o funcionário continua com etapas, diário, riscos, documentos e checklist. A Lista de Compras ganha uma leitura sem preço para ele.
+  *Pronto quando:* entrando como funcionário, o banco não devolve valores de custo nem pela API.
+  *Teste:* PGlite com os 3 papéis (padrão `teste-0065.mjs`). · *Esforço:* G
+
+## Diário
+
+### 15/12/2026 — Estudo da área de Obras (sem código)
+
+- **Lido:** `Sidebar.tsx`; Início (`src/app/admin/page.tsx`); lista, nova e editar obra; página da obra e as 17 abas com os seus serviços; catálogo (Insumos, Serviços, Referências, `parseReferencia.ts`); `src/lib/listaCompras.ts`; migrations 0001, 0002, 0013, 0015, 0016, 0017, 0027, 0048, 0056 e 0066; achados da Fase 0 do `PLANO.obra-aberta.md`.
+- **Não feito:** abrir as telas com dados reais. O admin (`tyronengenharia.com/admin/obras`) pediu login, e o Claude não digita senha. Repetir com o Rodrigo logado no navegador do app para conferir números e tirar prints antes da OB2.04.
+- **Confirmado no código:** progresso do topo sempre 0% (`[id]/page.tsx:126` não passa `progressoFisico`); "Relatório PDF" sem ação (`ObraHeader.tsx:49`); margem = saldo ÷ receitas (`DashboardTab.tsx:40`); avanço por média simples (`DashboardTab.tsx:48`); Início consulta `nome, progresso, cidade` (`admin/page.tsx:167`), `licitacao`, `acervotecnico` e `compras`; Equipe usa `membros` (`equipeService.ts:18`), que nenhuma migration cria; item entra com quantidade 0 e a janela fecha a cada item (`PlanilhaTab.tsx:281`, `:297`); excluir item sem confirmação (`PlanilhaTab.tsx:333`); `servicos_custo` só devolve o total (`0017:81`); item de insumo entra com `origem` vazia e fica editável (CHECK tolerante, `0001:182`); funcionário lê planilhas, pagamentos, medições e BDI (`0027`, lista de tabelas com `is_staff`); 14 componentes sem uso (OB0.06).
+- **Nada alterado** no código nem no banco.
+- **Próximo:** respostas do Rodrigo às decisões D1 a D9; depois, OB0.01.
+
+### 15/12/2026 — OB0: correções e limpeza (código, sem migration)
+
+- **Mudou:** `src/lib/indicadoresObra.ts` (novo: avanço físico, peso da etapa, soma do contrato, valor da obra); `src/lib/painel/calculos.ts` e `src/lib/exportPlanejamentoPdf.ts` (passam a usar a mesma conta); `src/app/admin/obras/[id]/page.tsx`, `ObraHeader.tsx`, `DashboardTab.tsx`, `PlanejamentoTab.tsx` (aviso de etapa alterada); `src/app/admin/page.tsx` (Início); `planilhaService.ts` (`getTotaisCusto`); `medicaoService.ts` (resumo com `vendaFechada` e `aditivos`; funções de `medicoes` retiradas); `equipeService.ts`, `types/index.ts`, `EquipeTab.tsx` (aviso); `PlanilhaTab.tsx` (confirmação). Apagados os 14 componentes mortos e `src/types/medicao.ts`.
+- **Testes:** `teste-indicadores.ts` 21 OK, incluindo 2000 casos aleatórios em que o app do cliente dá o mesmo número de antes. `tsc --noEmit` limpo (num momento acusou só `src/app/(site)/obras/previa`, que outra conversa estava criando; na rodada final, limpo). `eslint` sem erro nos arquivos tocados; os avisos que sobram são antigos, em arquivos que não mexi.
+- **Conferido com dados reais** (navegador do app, `localhost:3101`, sessão do Rodrigo já aberta):
+  - Início: 8 obras em execução, igual à lista de Obras (7 em andamento + 1 atrasada; antes aparecia 0), com o avanço de cada uma. 2 solicitações de compra em aberto, igual a Compras (2 em cotação). Sem erro de consulta no console.
+  - Piscina Vitor e Thays: avanço 22% no topo e no Dashboard; "Valor estimado R$ 1,00 · do cadastro; sem Venda ainda".
+  - Pavimentação Marapoã: "Venda em aberto R$ 615.891,93" no topo e "Total contratado R$ 615.891,93" em Medições (antes o topo mostrava os R$ 631.215,84 do cadastro); Custo Planejado R$ 371.474,39.
+  - Galpão Seconserv (sem etapas): avanço "—, sem etapas no cronograma" e botão do PDF desligado. A janela do PDF abre e fecha (não gerei: gerar grava os dados do contrato). A aba Equipe mostra o aviso.
+- **Não conferido:**
+  - O clique no ✕ com "Cancelar". O sistema de segurança do Claude bloqueou o clique num item real da Venda, mesmo com a confirmação respondendo "Cancelar". Testar à mão: clicar no ✕ de um item e escolher Cancelar; o item deve continuar.
+  - O quadro de licitações do Início mostrou "Nenhuma licitação ativa". A tela "Minhas licitações", que outra conversa estava mexendo, caiu em "Tentar de novo", então não deu para comparar.
+  - Agenda, contas e documentos vieram vazios: não comparei com as telas de origem.
+- **Achados para depois:**
+  - OB0.09: planilhas com mais de 1000 itens são cortadas.
+  - Sobraram sem uso `src/types/obra.ts` e o tipo `Financeiro` em `src/types/index.ts`; vão na limpeza da OB7.
+  - A tabela antiga `medicoes` continua no banco: antes de apagar, conferir se tem dados (`select count(*) from medicoes;`).
+  - O Dashboard e a página leem as etapas cada um por si (2 leituras); fica até a OB2.
+  - Fora deste plano: o painel de Compras mostra números de exemplo fixos no código ("Jan–Abr 2026", "Estrutura 38%", "▲ 12% vs mês anterior" em `ComprasDashboard.tsx` e `ComprasMetrics.tsx`).
+- **Próximo:** OB0.09; depois as decisões D1 a D10 e a OB1.01.
+
+### 16/12/2026 — OB0.09: planilhas lidas por inteiro (código, sem migration)
+
+- **Mudou:**
+  - `src/lib/lerTudo.ts` (novo).
+  - Passaram a ler em páginas: `planilhaService.ts`, `medicaoService.ts`, `custoRealPagamentoService.ts`, `listaComprasService.ts`, `insumoService.ts`, `servicoService.ts`, `referenciaService.ts`, `empreendimentoService.ts` e `src/app/admin/page.tsx`. A lista completa está na OB0.09.
+  - Ficaram de fora, de propósito: as leituras de uma obra só, que não chegam perto de 1000 linhas (etapas da obra, composição de um serviço); e a contagem de itens do Custo Real, que já usa `count`.
+- **Testes:** `teste-ler-tudo.ts` 20 OK (novo); `teste-indicadores.ts` 21 OK; `tsc --noEmit` limpo; `eslint` sem aviso nos arquivos tocados.
+- **Não conferido com dados reais:**
+  - O navegador do app pediu login em `localhost:3101` (a sessão de 15/12 não estava mais lá), e o Claude não digita senha.
+  - Uma sonda só de leitura, com a chave pública do site, recebeu "permission denied" nas 14 consultas. As tabelas não abrem para quem não está logado (bom), mas por isso a sonda não confere nada.
+  - As colunas de ordem (`id`, `ordem`, `codigo`, `servico_id`) existem nas migrations e já eram usadas no código.
+- **Roteiro da conferência (logado):**
+  1. Pavimentação Marapoã: o topo mostra "Venda em aberto R$ 615.891,93" e a Venda, os mesmos itens de antes. Medições mostra "Total contratado R$ 615.891,93" e o Custo Planejado, R$ 371.474,39.
+  2. Financeiro da mesma obra: as mesmas entradas e saídas de antes.
+  3. Lista de Compras da mesma obra: abre com os serviços e os insumos.
+  4. Insumos, Serviços e Referências: a busca do seletor de itens acha um código do fim da lista de uma versão grande.
+  5. Início: as 8 obras em execução, com o mesmo avanço de antes.
+
+  Em todas, o console deve ficar sem erro.
+- **Próximo:** essa conferência; depois as decisões D1 a D10 e a OB1.01.

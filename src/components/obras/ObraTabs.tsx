@@ -17,6 +17,10 @@ export type ObraTab =
   | 'documentos'
   | 'diario'
   | 'riscos'
+  | 'briefing'
+  | 'obra-aberta'
+  | 'chamados'
+  | 'entrega'
 
 const TABS: { id: ObraTab; label: string }[] = [
   { id: 'dashboard',       label: 'Dashboard' },
@@ -33,6 +37,10 @@ const TABS: { id: ObraTab; label: string }[] = [
   { id: 'documentos',      label: 'Docs & Contratos' },
   { id: 'diario',          label: 'Diário de Obra' },
   { id: 'riscos',          label: 'Riscos' },
+  { id: 'briefing',        label: 'Briefing' },
+  { id: 'obra-aberta',     label: 'Obra Aberta' },
+  { id: 'chamados',        label: 'Chamados' },
+  { id: 'entrega',         label: 'Entrega' },
 ]
 
 type Props = {

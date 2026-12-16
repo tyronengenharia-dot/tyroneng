@@ -45,6 +45,18 @@ export interface Licitacao {
   horaDisputa: string
   responsavel: string
   observacoes: string
+  /** 2.018 · Valor da proposta que a Tyron apresentou. */
+  valorProposta: number | null
+  /** 2.019 · Valor assinado no contrato, quando ganha. */
+  valorContratado: number | null
+  /** Data do resultado (AAAA-MM-DD), quando ganha ou perdida. */
+  resultadoEm: string
+  /** 2.068 · Oportunidade da procura que originou o cadastro (migração 0044). */
+  oportunidadeChave: string | null
+  /** 2.069 · Etapa do Kanban (migração 0051); ausente antes dela. O status acima é derivado dela. */
+  etapa?: string | null
+  /** Desde quando está na etapa atual. */
+  etapaDesde?: string | null
   checklist: ChecklistItem[]
 }
 
@@ -62,4 +74,7 @@ export interface LicitacaoFormData {
   horaDisputa: string
   responsavel: string
   observacoes: string
+  valorProposta: number | null
+  valorContratado: number | null
+  resultadoEm: string
 }

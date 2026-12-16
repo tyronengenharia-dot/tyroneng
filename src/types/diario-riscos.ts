@@ -15,8 +15,15 @@ export type DiarioServico = {
 }
 
 export type DiarioFoto = {
+  /** Link da foto. Enviada pelo sistema: /api/obra-foto/<path> (bucket privado obra-fotos). */
   url: string
   legenda?: string
+  /** Caminho no bucket obra-fotos: <obra_id>/<diario_id>/<id>.jpg (só fotos enviadas pelo sistema). */
+  path?: string
+  /** Caminho da prévia leve (640 px) no mesmo bucket. */
+  previa?: string
+  /** Tamanho somado da foto e da prévia, em bytes. */
+  bytes?: number
 }
 
 export type DiarioObra = {

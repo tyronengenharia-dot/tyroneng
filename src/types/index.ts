@@ -1,6 +1,7 @@
 // ─── OBRA ────────────────────────────────────────────────────────────────────
 
-export type ObraStatus = 'andamento' | 'concluida' | 'atrasada'
+/** Situação da obra (mig 0067). Rótulos e cores em src/lib/obraStatus.ts. */
+export type ObraStatus = 'orcamento' | 'a_iniciar' | 'andamento' | 'pausada' | 'atrasada' | 'concluida' | 'cancelada'
 
 /** Dados do contrato da obra (persistidos em obras.contrato jsonb — mig 0014). Usados na capa do PDF de cronograma. */
 export type ObraContrato = {
@@ -18,10 +19,12 @@ export type Obra = {
   name: string
   client: string
   location: string
-  budget: number
+  /** Valor de venda. Opcional enquanto a obra está em orçamento (mig 0067). */
+  budget: number | null
   status: ObraStatus
-  start_date: string
-  end_date?: string
+  /** Opcional enquanto a obra está em orçamento (mig 0067). */
+  start_date: string | null
+  end_date?: string | null
   description?: string
   contrato?: ObraContrato
   /** Antecedência de compra em dias (lead time). Usado pela Lista de Compras. (mig 0015) */
@@ -81,23 +84,6 @@ export type CustoRealPagamento = {
   status: PagamentoStatus
   comprovante_url?: string | null
   comprovante_path?: string | null
-  created_at?: string
-}
-
-// ─── MEDIÇÃO ─────────────────────────────────────────────────────────────────
-
-export type MedicaoStatus = 'aprovado' | 'em_analise' | 'pendente' | 'rejeitado'
-
-export type Medicao = {
-  id: string
-  obra_id: string
-  numero: string
-  description: string
-  percentage: number
-  value: number
-  date: string
-  periodo?: string
-  status: MedicaoStatus
   created_at?: string
 }
 
@@ -209,22 +195,6 @@ export type PlanilhaItem = {
   etapa_id?: string | null
   // Vínculo Venda → Custo: item da venda re-precificado a partir deste do custo.
   origem_custo_item_id?: string | null
-  created_at?: string
-}
-
-// ─── EQUIPE ───────────────────────────────────────────────────────────────────
-
-export type MembroRole = 'engenheiro' | 'arquiteto' | 'mestre' | 'tecnico' | 'outro'
-
-export type Membro = {
-  id: string
-  obra_id: string
-  nome: string
-  cargo: string
-  registro?: string
-  especialidade?: string
-  telefone?: string
-  email?: string
   created_at?: string
 }
 

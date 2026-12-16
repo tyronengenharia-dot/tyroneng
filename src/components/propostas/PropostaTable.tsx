@@ -107,7 +107,7 @@ export function PropostaTable({ data }: Props) {
                 <td className="px-4 py-3.5 whitespace-nowrap"><PropostaStatusBadge status={p.status} /></td>
                 <td className="px-4 py-3.5">
                   <div className="flex gap-1.5 justify-end items-center">
-                    <Link href={`/propostas/${p.id}`}>
+                    <Link href={`/admin/propostas/${p.id}`}>
                       <button className="text-[11px] px-2.5 py-1.5 rounded-md border border-zinc-700 text-zinc-400 hover:border-amber-700/60 hover:text-amber-400 transition-all whitespace-nowrap">
                         Abrir
                       </button>

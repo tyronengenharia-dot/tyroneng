@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabaseClient'
+import { lerTudo } from '@/lib/lerTudo'
 import {
   ReferenciaFonte,
   ReferenciaVersaoComContagem,
@@ -33,17 +34,23 @@ export async function getVersoes(): Promise<ReferenciaVersaoComContagem[]> {
 }
 
 export async function getItens(versao_id: string): Promise<ReferenciaItem[]> {
-  const { data, error } = await supabase
-    .from('referencia_itens')
-    .select('*')
-    .eq('versao_id', versao_id)
-    .order('codigo', { ascending: true })
+  // Uma versão do SINAPI/EMOP tem milhares de itens; numa consulta só, a busca
+  // do seletor via só os 1000 primeiros códigos. Lê em páginas (OB0.09).
+  const { data, error } = await lerTudo((de, ate) =>
+    supabase
+      .from('referencia_itens')
+      .select('*', { count: 'exact' })
+      .eq('versao_id', versao_id)
+      .order('codigo', { ascending: true })
+      .order('id', { ascending: true })
+      .range(de, ate)
+  )
 
   if (error) {
     console.error('getItens error:', error)
     return []
   }
-  return data ?? []
+  return data as ReferenciaItem[]
 }
 
 export async function deleteVersao(id: string): Promise<{ error: string | null }> {

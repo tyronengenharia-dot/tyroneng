@@ -1,5 +1,9 @@
 import { supabase } from '@/lib/supabaseClient'
+import { lerTudo } from '@/lib/lerTudo'
 import { PlanilhaCategoria, PlanilhaItem, PlanilhaTipo } from '@/types'
+
+// As leituras de lista usam lerTudo: o banco devolve no máximo 1000 linhas por
+// consulta, e uma planilha maior apareceria cortada (OB0.09).
 
 // ── Categorias ──────────────────────────────────────────────────────────────
 
@@ -8,19 +12,20 @@ export async function getCategoriasByObra(
   tipo: PlanilhaTipo,
   planilhaId?: string
 ): Promise<PlanilhaCategoria[]> {
-  let query = supabase.from('planilha_categorias').select('*')
-  // Aditivos: escopo por planilha_id (vários compartilham tipo='aditivo').
-  query = planilhaId
-    ? query.eq('planilha_id', planilhaId)
-    : query.eq('obra_id', obra_id).eq('tipo', tipo)
-
-  const { data, error } = await query.order('ordem', { ascending: true })
+  const { data, error } = await lerTudo((de, ate) => {
+    let query = supabase.from('planilha_categorias').select('*', { count: 'exact' })
+    // Aditivos: escopo por planilha_id (vários compartilham tipo='aditivo').
+    query = planilhaId
+      ? query.eq('planilha_id', planilhaId)
+      : query.eq('obra_id', obra_id).eq('tipo', tipo)
+    return query.order('ordem', { ascending: true }).order('id', { ascending: true }).range(de, ate)
+  })
 
   if (error) {
     console.error('getCategoriasByObra error:', error)
     return []
   }
-  return data ?? []
+  return data as PlanilhaCategoria[]
 }
 
 export async function createCategoria(
@@ -72,17 +77,21 @@ export async function deleteCategoria(id: string): Promise<boolean> {
 export async function getItensByCategoria(
   categoria_id: string
 ): Promise<PlanilhaItem[]> {
-  const { data, error } = await supabase
-    .from('planilha_itens')
-    .select('*')
-    .eq('categoria_id', categoria_id)
-    .order('ordem', { ascending: true })
+  const { data, error } = await lerTudo((de, ate) =>
+    supabase
+      .from('planilha_itens')
+      .select('*', { count: 'exact' })
+      .eq('categoria_id', categoria_id)
+      .order('ordem', { ascending: true })
+      .order('id', { ascending: true })
+      .range(de, ate)
+  )
 
   if (error) {
     console.error('getItensByCategoria error:', error)
     return []
   }
-  return data ?? []
+  return data as PlanilhaItem[]
 }
 
 export async function getItensByObra(
@@ -90,18 +99,50 @@ export async function getItensByObra(
   tipo: PlanilhaTipo,
   planilhaId?: string
 ): Promise<PlanilhaItem[]> {
-  let query = supabase.from('planilha_itens').select('*')
-  query = planilhaId
-    ? query.eq('planilha_id', planilhaId)
-    : query.eq('obra_id', obra_id).eq('tipo', tipo)
-
-  const { data, error } = await query.order('ordem', { ascending: true })
+  const { data, error } = await lerTudo((de, ate) => {
+    let query = supabase.from('planilha_itens').select('*', { count: 'exact' })
+    query = planilhaId
+      ? query.eq('planilha_id', planilhaId)
+      : query.eq('obra_id', obra_id).eq('tipo', tipo)
+    return query.order('ordem', { ascending: true }).order('id', { ascending: true }).range(de, ate)
+  })
 
   if (error) {
     console.error('getItensByObra error:', error)
     return []
   }
-  return data ?? []
+  return data as PlanilhaItem[]
+}
+
+export type TotaisCusto = { custoPlanejado: number; custoReal: number }
+
+/**
+ * Totais de Custo Planejado e Custo Real da obra (quantidade × preço) numa
+ * leitura só, em páginas (lerTudo). Devolve null se a leitura falhar: o topo
+ * mostra "—" em vez de um número errado.
+ */
+export async function getTotaisCusto(obra_id: string): Promise<TotaisCusto | null> {
+  const { data, error } = await lerTudo((de, ate) =>
+    supabase
+      .from('planilha_itens')
+      .select('tipo, quantidade, valor_unitario', { count: 'exact' })
+      .eq('obra_id', obra_id)
+      .in('tipo', ['custo_planejado', 'custo_real'])
+      .order('id', { ascending: true })
+      .range(de, ate)
+  )
+
+  if (error) {
+    console.error('getTotaisCusto error:', error)
+    return null
+  }
+  const totais: TotaisCusto = { custoPlanejado: 0, custoReal: 0 }
+  for (const it of data) {
+    const valor = Number(it.quantidade) * Number(it.valor_unitario)
+    if (it.tipo === 'custo_planejado') totais.custoPlanejado += valor
+    else totais.custoReal += valor
+  }
+  return totais
 }
 
 export async function createItem(

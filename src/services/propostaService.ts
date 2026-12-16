@@ -3,6 +3,7 @@
 // Converte snake_case do banco ↔ camelCase do TypeScript automaticamente
 
 import { supabase } from '@/lib/supabaseClient'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { Proposta, PropostaStatus } from '@/types/proposta'
 
 // ── Row do banco (snake_case) ─────────────────────────────────────────────────
@@ -88,8 +89,8 @@ function propostaToInsert(p: Proposta): Omit<PropostaRow, 'updated_at'> {
 // ── Funções de serviço ────────────────────────────────────────────────────────
 
 /** Lista todas as propostas, ordenadas pela mais recente */
-export async function listarPropostas(): Promise<Proposta[]> {
-  const { data, error } = await supabase
+export async function listarPropostas(db: SupabaseClient = supabase): Promise<Proposta[]> {
+  const { data, error } = await db
     .from('propostas')
     .select('*')
     .order('created_at', { ascending: false })
@@ -99,8 +100,8 @@ export async function listarPropostas(): Promise<Proposta[]> {
 }
 
 /** Busca uma proposta pelo ID */
-export async function buscarProposta(id: string): Promise<Proposta | null> {
-  const { data, error } = await supabase
+export async function buscarProposta(id: string, db: SupabaseClient = supabase): Promise<Proposta | null> {
+  const { data, error } = await db
     .from('propostas')
     .select('*')
     .eq('id', id)
@@ -114,10 +115,10 @@ export async function buscarProposta(id: string): Promise<Proposta | null> {
 }
 
 /** Cria uma nova proposta no banco */
-export async function criarProposta(p: Proposta): Promise<Proposta> {
+export async function criarProposta(p: Proposta, db: SupabaseClient = supabase): Promise<Proposta> {
   const row = propostaToInsert(p)
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('propostas')
     .insert(row)
     .select()
@@ -130,7 +131,8 @@ export async function criarProposta(p: Proposta): Promise<Proposta> {
 /** Atualiza todos os campos editáveis de uma proposta */
 export async function atualizarProposta(
   id: string,
-  updates: Partial<Proposta>
+  updates: Partial<Proposta>,
+  db: SupabaseClient = supabase
 ): Promise<Proposta> {
   // Converte apenas os campos que chegaram
   const row: Partial<PropostaRow> = {}
@@ -154,7 +156,7 @@ export async function atualizarProposta(
   if (updates.crea               !== undefined) row.crea                = updates.crea
   if (updates.status             !== undefined) row.status              = updates.status
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('propostas')
     .update(row)
     .eq('id', id)
@@ -168,9 +170,10 @@ export async function atualizarProposta(
 /** Atualiza só o status (aprovada, enviada, rejeitada...) */
 export async function atualizarStatus(
   id: string,
-  status: PropostaStatus
+  status: PropostaStatus,
+  db: SupabaseClient = supabase
 ): Promise<void> {
-  const { error } = await supabase
+  const { error } = await db
     .from('propostas')
     .update({ status })
     .eq('id', id)
@@ -179,8 +182,8 @@ export async function atualizarStatus(
 }
 
 /** Exclui uma proposta permanentemente */
-export async function excluirProposta(id: string): Promise<void> {
-  const { error } = await supabase
+export async function excluirProposta(id: string, db: SupabaseClient = supabase): Promise<void> {
+  const { error } = await db
     .from('propostas')
     .delete()
     .eq('id', id)
