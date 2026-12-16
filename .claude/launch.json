@@ -26,6 +26,18 @@
       "port": 3101
     },
     {
+      "name": "tyron-dev-obras-site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3104"
+      ],
+      "port": 3104
+    },
+    {
       "name": "tyron-start-publico",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
