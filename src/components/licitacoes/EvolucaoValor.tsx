@@ -10,6 +10,7 @@ const ALTURA = 160
 const BARRA = '#338ced'
 const PARCIAL = `repeating-linear-gradient(135deg, ${BARRA} 0 3px, transparent 3px 6px)`
 const n = (v: number) => v.toLocaleString('pt-BR')
+const oportunidades = (q: number) => `${n(q)} ${q === 1 ? 'oportunidade' : 'oportunidades'}`
 const NOME: Record<Escala, [string, string, string]> = {
   dia: ['dia', 'o dia', 'último dia completo'], semana: ['semana', 'a semana', 'última semana completa'],
   mes: ['mês', 'o mês', 'último mês completo'], ano: ['ano', 'o ano', 'último ano completo'],
@@ -34,7 +35,7 @@ export function EvolucaoValor({ serie: s, comparacao, linkEscala, linkTabela }: 
     </div>
     <p className="mt-1 text-xs text-zinc-400">
       Soma do valor estimado das oportunidades publicadas em cada {nome}, pela data de publicação em Brasília, com os filtros acima.
-      {u && <> <strong className="font-medium text-zinc-200">{u.rotulo}</strong>{` (${ultimo})`}: {reaisCurtos(u.valor)} em {n(u.quantidade)}{antesDoUltimo ? `, ${formatarVariacao(u.variacao)} sobre ${antesDoUltimo.rotulo}` : ''}.</>}
+      {u && <> <strong className="font-medium text-zinc-200">{u.rotulo}</strong>{` (${ultimo})`}: {reaisCurtos(u.valor)} em {oportunidades(u.quantidade)}{antesDoUltimo ? `, ${formatarVariacao(u.variacao)} sobre ${antesDoUltimo.rotulo}` : ''}.</>}
     </p>
 
     {/* Comparação justa: mesmo número de dias desde o início de cada período. */}
@@ -44,7 +45,7 @@ export function EvolucaoValor({ serie: s, comparacao, linkEscala, linkTabela }: 
           <dt className="text-xs text-zinc-400">{c.titulo}<span className="block text-zinc-500">{c.nome}</span></dt>
           {c.total ? <>
             <dd className="mt-1 text-lg font-semibold tabular-nums text-zinc-50">{reaisCurtos(c.total.valor)}</dd>
-            <dd className="text-xs text-zinc-400">{n(c.total.quantidade)} {c.total.quantidade === 1 ? 'oportunidade' : 'oportunidades'}{c.total.semValor ? ` · ${n(c.total.semValor)} sem valor` : ''}</dd>
+            <dd className="text-xs text-zinc-400">{oportunidades(c.total.quantidade)}{c.total.semValor ? ` · ${n(c.total.semValor)} sem valor` : ''}</dd>
             {c.id !== 'atual' && <dd className="mt-1 text-xs text-zinc-300">{comparacao[0].titulo}: <strong className="tabular-nums">{formatarVariacao(c.variacaoValor)}</strong> no valor, <strong className="tabular-nums">{formatarVariacao(c.variacaoQuantidade)}</strong> em quantidade</dd>}
           </> : <dd className="mt-1 text-sm text-zinc-500">Fora do filtro de publicação.</dd>}
         </>
@@ -53,15 +54,17 @@ export function EvolucaoValor({ serie: s, comparacao, linkEscala, linkTabela }: 
         </div>
       })}
     </dl>
+    <p className="mt-2 text-xs text-zinc-500">Mesmo número de dias desde o início de cada período. A comparação só vale se as fontes já eram coletadas nos dois trechos: antes de uma coleta começar ou ser ampliada, o período parece menor do que foi.</p>
 
-    <div className="relative mt-4">
+    {s.vazia ? <p className="mt-4 text-sm text-zinc-400">Nenhuma oportunidade publicada nesses períodos com os filtros acima.</p> : <>
+    <div className="relative mt-7 [contain:inline-size]">
       <span aria-hidden className="absolute inset-x-0 top-0 border-t border-dashed border-zinc-800" />
       <span aria-hidden className="absolute left-0 top-0 -translate-y-full pb-0.5 text-[10px] text-zinc-500">{reaisCurtos(s.topo)}</span>
       <div className="flex items-end gap-0.5 border-b border-zinc-700 pt-4" style={{ height: ALTURA + 16 }}>
         {s.colunas.map((c, i) => {
           const cortada = c.inicio === s.cortada
           const altura = c.valor ? Math.max(2, Math.min(ALTURA, ALTURA * c.valor / s.topo)) : 0
-          const dica = `${c.rotulo}${c.parcial ? ' (em andamento)' : ''}: ${reaisCurtos(c.valor)} em ${n(c.quantidade)}${c.semValor ? `, ${n(c.semValor)} sem valor` : ''}${i ? ` · ${formatarVariacao(c.variacao)} sobre o anterior` : ''}`
+          const dica = `${c.rotulo}${c.parcial ? ' (em andamento)' : ''}: ${reaisCurtos(c.valor)} em ${oportunidades(c.quantidade)}${c.semValor ? `, ${n(c.semValor)} sem valor` : ''}${i ? ` · ${formatarVariacao(c.variacao)} sobre o anterior` : ''}`
           const coluna = <>
             {cortada && <span className="mb-0.5 whitespace-nowrap text-[10px] leading-none tabular-nums text-zinc-300">{reaisCurtos(c.valor)}</span>}
             <span className="relative block w-full max-w-6 rounded-t" style={{ height: altura, background: c.parcial ? PARCIAL : BARRA, boxShadow: c.parcial ? `inset 0 0 0 1px ${BARRA}` : undefined }}>
@@ -79,11 +82,11 @@ export function EvolucaoValor({ serie: s, comparacao, linkEscala, linkTabela }: 
         {s.colunas.map((c, i) => <span key={c.inicio} className="min-w-0 flex-1 text-center">{(s.colunas.length - 1 - i) % passo === 0 ? c.eixo : ''}</span>)}
       </div>
     </div>
-    <table className="sr-only">
+    <div className="sr-only"><table>
       <caption>Valor estimado por {nome}</caption>
       <thead><tr><th scope="col">Período</th><th scope="col">Valor estimado</th><th scope="col">Oportunidades</th><th scope="col">Sem valor</th><th scope="col">Variação sobre o anterior</th></tr></thead>
       <tbody>{s.colunas.map(c => <tr key={c.inicio}><th scope="row">{c.rotulo}{c.parcial ? ' (em andamento)' : ''}</th><td>{reaisCurtos(c.valor)}</td><td>{c.quantidade}</td><td>{c.semValor}</td><td>{formatarVariacao(c.variacao)}</td></tr>)}</tbody>
-    </table>
+    </table></div>
     <p className="mt-2 text-xs text-zinc-500">
       {parcial && `A última coluna (listrada) é ${oNome} em andamento. `}
       {s.cortada && 'A coluna mais alta está cortada (faixa inclinada) para não achatar as outras; o valor exato aparece em cima. '}
@@ -91,5 +94,6 @@ export function EvolucaoValor({ serie: s, comparacao, linkEscala, linkTabela }: 
       Um único edital grande pode mudar muito o valor de um período.{' '}
       <Link href={linkTabela} className="text-blue-300 hover:underline">Ver em tabela em Relatórios →</Link>
     </p>
+    </>}
   </section>
 }

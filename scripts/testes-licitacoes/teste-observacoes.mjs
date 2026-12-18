@@ -45,7 +45,7 @@ assert.equal((html.match(/data-corte="true"/g) ?? []).length, 1)              //
 assert.match(texto, /4\.894 /)                                               // número do dia cortado escrito
 assert.match(html, /style="height:140px"/)                                    // dia cortado na altura máxima
 assert.match(html, /style="height:42\.02[0-9]*px"/)                            // 13/12: 386/1286 de 140
-assert.match(html, /<table class="sr-only"><caption>Oportunidades vistas pela primeira vez por dia<\/caption>/)
+assert.match(html, /<div class="sr-only"><table><caption>Oportunidades vistas pela primeira vez por dia<\/caption>/)
 assert.match(texto, /A coleta começou em 11\/12: o primeiro dia traz tudo o que já estava publicado\. A coluna de 11\/12 \(início da coleta\) está cortada/)
 // Pilha: na coluna, a parte das publicadas na semana fica embaixo (primeira do flex-col-reverse).
 assert.match(html, /flex-col-reverse[^>]*>(<span data-corte[^>]*><\/span>)?<span class="block w-full shrink-0" style="height:[0-9.]+%;background:#338ced"/)

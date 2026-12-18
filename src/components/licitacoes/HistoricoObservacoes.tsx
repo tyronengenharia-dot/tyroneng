@@ -53,11 +53,11 @@ export function HistoricoObservacoes({ historico: h, linkSemana }: { historico: 
       <div aria-hidden className="mt-1 flex gap-0.5 text-[10px] text-zinc-500">
         {h.dias.map((d, i) => <span key={d.dia} className="min-w-0 flex-1 text-center">{(h.dias.length - 1 - i) % passo === 0 ? diaCurto(d.dia) : ''}</span>)}
       </div>
-      <table className="sr-only">
+      <div className="sr-only"><table>
         <caption>Oportunidades vistas pela primeira vez por dia</caption>
         <thead><tr><th scope="col">Dia</th>{partes.map(p => <th key={p.id} scope="col">{p.rotulo}</th>)}</tr></thead>
         <tbody>{h.dias.map(d => <tr key={d.dia}><th scope="row">{diaCurto(d.dia)}</th>{partes.map(p => <td key={p.id}>{d[p.id]}</td>)}</tr>)}</tbody>
-      </table>
+      </table></div>
       <p className="mt-2 text-xs text-zinc-500">
         {r.comecaNaColeta ? `A coleta começou em ${diaCurto(h.inicio!)}: o primeiro dia traz tudo o que já estava publicado.` : `De ${diaCurto(h.de)} a ${diaCurto(h.ate)}.`}
         {r.cortado && ` A coluna de ${diaCurto(h.inicio!)} (início da coleta) está cortada (faixa inclinada) para não achatar as outras; o número exato aparece em cima.`}</p>

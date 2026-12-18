@@ -74,6 +74,8 @@ export interface SerieEvolucao {
   cortada: string | null
   /** Último período completo e a variação sobre o anterior. */
   ultimoCompleto: ColunaEvolucao | null
+  /** Nenhuma publicação na janela. */
+  vazia: boolean
 }
 
 const numero = (v: number | string | null | undefined) => (v === null || v === undefined || v === '' ? 0 : Number(v))
@@ -83,9 +85,9 @@ export function serieEvolucao(banco: LinhaRelatorioBanco[], filtro: FiltroLicita
   const atual = inicioPeriodo(hoje, escala)
   let quantas = COLUNAS_EVOLUCAO[escala]
   // Ano: começa no primeiro ano com publicação, se for mais recente que a janela.
-  if (escala === 'ano' && porInicio.size) {
-    const primeiro = [...porInicio.keys()].sort()[0]
-    quantas = Math.min(quantas, Number(atual.slice(0, 4)) - Number(primeiro.slice(0, 4)) + 1)
+  if (escala === 'ano') {
+    const primeiro = [...porInicio.keys()].sort()[0] ?? atual
+    quantas = Math.max(1, Math.min(quantas, Number(atual.slice(0, 4)) - Number(primeiro.slice(0, 4)) + 1))
   }
   const colunas: ColunaEvolucao[] = []
   for (let i = quantas - 1; i >= 0; i--) {
@@ -106,11 +108,13 @@ export function serieEvolucao(banco: LinhaRelatorioBanco[], filtro: FiltroLicita
   // Uma coluna mais de 3× a segunda achataria as outras: corta e mostra o número em cima.
   const corta = segundo > 0 && maior > 3 * segundo
   const completos = colunas.filter(c => !c.parcial)
+  const vazia = colunas.every(c => !c.quantidade)
   return {
     escala, colunas,
     topo: corta ? segundo * 1.25 : Math.max(1, maior),
     cortada: corta ? colunas.find(c => c.valor === maior)!.inicio : null,
-    ultimoCompleto: completos.at(-1) ?? null,
+    ultimoCompleto: vazia ? null : completos.at(-1) ?? null,
+    vazia,
   }
 }
 

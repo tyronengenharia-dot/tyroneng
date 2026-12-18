@@ -38,11 +38,11 @@ export function ResultadosCartao({ serie, className = '', custos }: { serie: Ser
       <div aria-hidden className="mt-1 grid grid-cols-12 gap-1 text-center text-[10px] text-zinc-500">
         {serie.meses.map((m, i) => <span key={m.mes}>{(serie.meses.length - 1 - i) % 2 === 0 ? m.rotulo : ''}</span>)}
       </div>
-      <table className="sr-only">
+      <div className="sr-only"><table>
         <caption>Licitações ganhas e perdidas por mês do resultado</caption>
         <thead><tr><th scope="col">Mês</th><th scope="col">Ganhas</th><th scope="col">Perdidas</th></tr></thead>
         <tbody>{serie.meses.map(m => <tr key={m.mes}><th scope="row">{m.rotulo}</th><td>{m.ganhas}</td><td>{m.perdidas}</td></tr>)}</tbody>
-      </table>
+      </table></div>
       {serie.foraDaJanela > 0 && <p className="mt-2 text-xs text-zinc-500">
         Fora do gráfico: {[serie.semData && `${serie.semData} sem data do resultado`, serie.foraDaJanela - serie.semData && `${serie.foraDaJanela - serie.semData} com mais de 12 meses`].filter(Boolean).join(' e ')}.</p>}
 

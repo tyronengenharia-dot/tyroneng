@@ -21,6 +21,7 @@ import { linkKanban } from '@/lib/licitacaoKanban'
 import { MAX_LINHAS_CSV } from '@/lib/licitacaoCsv'
 import { MAX_LINHAS_PDF } from '@/lib/licitacaoPdf'
 import { ExportarPdf } from '@/components/licitacoes/ExportarPdf'
+import { CaixaSelecao, SelecaoOportunidades, SelecionarPagina } from '@/components/licitacoes/SelecaoOportunidades'
 
 // 2.037 · Uma só tela de procura: tudo o que as três fontes trouxeram, com o filtro comum (2.006)
 // aplicado no banco, em cards, tabela (2.035) ou lista compacta (2.036). Substitui "Oportunidades abertas" e "Catálogo".
@@ -103,8 +104,12 @@ function Cartao({ item, evento, favorito, execucao, evidencias, agora, minhas }:
 }) {
   return <li className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
     <div className="flex items-start justify-between gap-3">
-      <Selos item={item} evento={evento} agora={agora} />
-      <BotaoFavorito chave={item.chave} inicial={favorito} compacto />
+      <div className="flex min-w-0 items-start gap-2.5">
+        <CaixaSelecao chave={item.chave} rotulo={item.objeto ?? 'Objeto não informado'} />
+        <Selos item={item} evento={evento} agora={agora} />
+      </div>
+      {/* key: depois de favoritar em lote (2.053), a tela recarrega e a estrela volta ao que está no banco. */}
+      <BotaoFavorito key={String(favorito)} chave={item.chave} inicial={favorito} compacto />
     </div>
     {minhas && <Link href={`/admin/licitacao/minhas?id=${encodeURIComponent(minhas)}`}
       className="-mt-1 inline-flex w-fit items-center gap-1 rounded border border-[#FF5A1F]/60 px-2 py-0.5 text-xs text-[#FF8A5B] hover:bg-[#FF5A1F]/10">Em Minhas licitações →</Link>}
@@ -165,6 +170,7 @@ function Tabela({ itens, vista, filtro, favoritos, agora, minhas }: {
     <table className="w-full min-w-[56rem] text-left text-xs">
       <thead className="bg-zinc-900 text-zinc-400">
         <tr>
+          <th className="w-8 py-2.5 pl-3"><SelecionarPagina compacto /></th>
           <th className="w-8 px-3 py-2.5"><span className="sr-only">Favorito</span></th>
           <th className="px-3 py-2.5 font-medium">Objeto</th>
           {vista.colunas.map(c => {
@@ -179,7 +185,8 @@ function Tabela({ itens, vista, filtro, favoritos, agora, minhas }: {
       </thead>
       <tbody className="divide-y divide-zinc-800">
         {itens.map(item => <tr key={item.chave} className="align-top hover:bg-zinc-900/60">
-          <td className="px-3 py-2.5"><BotaoFavorito chave={item.chave} inicial={favoritos.has(item.chave)} compacto /></td>
+          <td className="py-2.5 pl-3"><CaixaSelecao chave={item.chave} rotulo={item.objeto ?? 'Objeto não informado'} /></td>
+          <td className="px-3 py-2.5"><BotaoFavorito key={String(favoritos.has(item.chave))} chave={item.chave} inicial={favoritos.has(item.chave)} compacto /></td>
           <td className="max-w-md px-3 py-2.5">
             <Link href={paginaOportunidade(item.chave)} className="text-zinc-100 hover:underline">{item.objeto ?? 'Objeto não informado'}</Link>
             {minhas.has(item.chave) && <span className="ml-2 whitespace-nowrap text-[11px] text-[#FF8A5B]">em Minhas licitações</span>}
@@ -204,7 +211,8 @@ function Lista({ itens, ultimos, favoritos, agora, minhas }: {
       const local = item.municipio_unidade ?? item.ente_informante
       const prazo = rotuloPrazo(diasAte(item.encerramento_em, agora))
       return <li key={item.chave} data-chave={item.chave} className="flex items-start gap-2 px-3 py-2 hover:bg-zinc-900">
-        <BotaoFavorito chave={item.chave} inicial={favoritos.has(item.chave)} compacto />
+        <span className="flex shrink-0 items-center pt-1"><CaixaSelecao chave={item.chave} rotulo={item.objeto ?? 'Objeto não informado'} /></span>
+        <BotaoFavorito key={String(favoritos.has(item.chave))} chave={item.chave} inicial={favoritos.has(item.chave)} compacto />
         <div className="min-w-0 flex-1 sm:flex sm:items-start sm:gap-4">
           <div className="min-w-0 flex-1">
             <Link href={paginaOportunidade(item.chave)} title={item.objeto ?? undefined}
@@ -506,6 +514,9 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
         </form>
       </details>}
 
+      {/* 2.053: seleção de várias para agir de uma vez; vale para esta pesquisa, em qualquer página e forma de ver. */}
+      <SelecaoOportunidades consulta={paramsOportunidades(filtro).toString()} chavesDaPagina={chaves} total={total} filtroBanco={p_filtro}>
+      {itens.length > 0 && vista.vista !== 'tabela' && <SelecionarPagina />}
       {!itens.length ? <p className="rounded-xl border border-zinc-800 p-6 text-sm text-zinc-400">
         Nenhuma oportunidade com estes filtros{vista.pagina > 1 ? ' nesta página' : ''}.</p>
         : vista.vista === 'tabela'
@@ -521,6 +532,7 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
         <span className="text-zinc-400">Página {vista.pagina.toLocaleString('pt-BR')} de {paginas.toLocaleString('pt-BR')}</span>
         {vista.pagina < paginas ? <Link className={link} href={linkOportunidades(filtro, { ...vista, pagina: vista.pagina + 1 })}>Próxima →</Link> : <span className="text-zinc-600">Próxima →</span>}
       </nav>}
+      </SelecaoOportunidades>
     </>}
   </div>
 }

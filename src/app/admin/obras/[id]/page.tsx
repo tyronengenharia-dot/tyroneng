@@ -8,10 +8,16 @@ import { getEtapasByObra } from '@/services/etapaService'
 import { getContratoMedicao } from '@/services/medicaoService'
 import { getTotaisCusto, type TotaisCusto } from '@/services/planilhaService'
 import { avancoFisicoDetalhado, totalDoContrato, valorDaObra } from '@/lib/indicadoresObra'
+import { useNavV2 } from '@/lib/navV2'
+import { gravarPreferencia, lerPreferencia, usePreferencia } from '@/lib/preferenciaTela'
 import { Etapa, Obra } from '@/types'
 
 import { ObraHeader }       from '@/components/obras/ObraHeader'
-import { ObraTabs, ObraTab, abaDaObra } from '@/components/obras/ObraTabs'
+import { ObraTabs }         from '@/components/obras/ObraTabs'
+import { ObraNav }          from '@/components/obras/ObraNav'
+import {
+  CHAVE_ABAS_DA_OBRA, abaAberta, abaDaObra, comAba, gravarLembranca, lerLembranca, precisaReescrever, type ObraTab,
+} from '@/components/obras/areasObra'
 import { DashboardTab }     from '@/components/obras/dashboard/DashboardTab'
 import { FinanceiroTab }    from '@/components/obras/financeiro/FinanceiroTab'
 import { PlanejamentoTab }  from '@/components/obras/planejamento/PlanejamentoTab'
@@ -59,14 +65,17 @@ export default function ObraPage() {
   const busca    = useSearchParams()
   const id       = params?.id as string
 
+  const { ligada: navV2 }         = useNavV2()
   const [obra, setObra]           = useState<Obra | null>(null)
-  // ?aba=<id> abre direto em qualquer aba: ?aba=obra-aberta (link "Configurar no sistema" do
-  // painel do cliente), ?aba=briefing (e-mail de briefing), ?aba=chamados (aviso de chamado) e
-  // a busca rápida (OB1.04), que pode trocar a aba com a obra já aberta. Trocar de aba
-  // atualiza o endereço sem criar histórico: F5 fica na aba.
-  const abaDaUrl = abaDaObra(busca.get('aba'))
-  const [tab, setTab]             = useState<ObraTab>(abaDaUrl ?? 'dashboard')
-  const [abaVista, setAbaVista]   = useState(abaDaUrl)
+  // A subaba vem só do endereço (?aba=custo-real): clique, busca rápida (OB1.04) e "voltar"
+  // trocam o endereço, e a tela acompanha; o F5 fica na subaba. Links que já existem:
+  // ?aba=obra-aberta (painel do cliente), ?aba=briefing (e-mail), ?aba=chamados (aviso de
+  // chamado). Sem aba: no menu novo, a última subaba usada nesta obra (A3); senão, o Painel.
+  const abaBruta                  = busca.get('aba')
+  const lembrancaGuardada         = usePreferencia(CHAVE_ABAS_DA_OBRA)
+  const lembranca                 = lerLembranca(lembrancaGuardada, id)
+  const tab                       = abaAberta(abaDaObra(abaBruta), navV2, lembranca)
+  const [abaAnterior, setAbaAnterior] = useState(tab)
   const [versaoTopo, setVersaoTopo] = useState(0)
   const [loading, setLoading]     = useState(true)
   const [topo, setTopo]           = useState<Topo | null>(null)
@@ -92,18 +101,11 @@ export default function ObraPage() {
     }
   }, [id, router])
 
-  // Ao sair de uma planilha, o topo é relido (antes relia a cada troca de aba).
-  function trocarAba(nova: ObraTab) {
-    if (nova === tab) return
-    if (ABAS_DO_TOPO.has(tab)) setVersaoTopo(v => v + 1)
-    setTab(nova)
-  }
-
-  // O endereço mudou sem trocar de página: a busca rápida abriu outra aba desta obra (sem aba,
-  // é a própria obra: Dashboard), ou "voltar" desfez isso.
-  if (abaDaUrl !== abaVista) {
-    setAbaVista(abaDaUrl)
-    trocarAba(abaDaUrl ?? 'dashboard')
+  // Ao sair de uma planilha, o topo é relido (antes relia a cada troca de aba). Vale para
+  // qualquer troca: clique, busca rápida ou "voltar".
+  if (tab !== abaAnterior) {
+    setAbaAnterior(tab)
+    if (ABAS_DO_TOPO.has(abaAnterior)) setVersaoTopo(v => v + 1)
   }
 
   useEffect(() => {
@@ -115,11 +117,35 @@ export default function ObraPage() {
     }
   }, [id, versaoTopo])
 
+  // Endereço com nome antigo ou estranho (?aba=dashboard) ou, no menu novo, sem aba: passa a
+  // mostrar a subaba aberta, sem criar passo no histórico. Assim "voltar", depois de trocar de
+  // subaba, volta para esta, e não para a lembrança (que já mudou).
+  // O setTimeout espera o Next: na primeira carga, os efeitos desta página rodam antes do efeito
+  // em que o Next passa a acompanhar o histórico, e um replaceState feito antes apagaria o estado
+  // do roteador neste passo ("voltar" até ele deixaria a tela parada). Visto na OB1.05.
+  const reescrever = precisaReescrever(abaBruta, navV2)
+  useEffect(() => {
+    if (!reescrever) return
+    const espera = setTimeout(() => window.history.replaceState(null, '', comAba(window.location.search, tab)), 0)
+    return () => clearTimeout(espera)
+  }, [reescrever, tab])
+
+  // Menu novo: guarda a subaba desta obra (e a de cada área) para a próxima vez (A3).
+  const obraLida = obra?.id ?? null
+  useEffect(() => {
+    if (!navV2 || !obraLida) return
+    const antes = lerPreferencia(CHAVE_ABAS_DA_OBRA)
+    const depois = gravarLembranca(antes, obraLida, tab)
+    if (depois !== antes) gravarPreferencia(CHAVE_ABAS_DA_OBRA, depois)
+  }, [navV2, obraLida, tab])
+
+  // Trocar de subaba é trocar o endereço. No menu novo, cada troca é um passo no histórico
+  // ("voltar" volta à subaba anterior, A3); na barra antiga, não, como antes.
   function mudarAba(nova: ObraTab) {
-    trocarAba(nova)
-    const p = new URLSearchParams(window.location.search)
-    p.set('aba', nova)
-    window.history.replaceState(null, '', `?${p}`)
+    if (nova === tab) return
+    const url = comAba(window.location.search, nova)
+    if (navV2) window.history.pushState(null, '', url)
+    else window.history.replaceState(null, '', url)
   }
 
   // Etapa salva ou excluída no Planejamento: o avanço do topo acompanha na hora.
@@ -164,10 +190,12 @@ export default function ObraPage() {
         avanco={etapas ? avancoFisicoDetalhado(etapas) : null}
         onPdf={etapas && etapas.length > 0 ? () => setPdfAberto(true) : undefined}
       />
-      <ObraTabs tab={tab} setTab={mudarAba} />
+      {navV2
+        ? <ObraNav tab={tab} lembranca={lembranca} onTrocar={mudarAba} />
+        : <ObraTabs tab={tab} setTab={mudarAba} />}
 
       <div>
-        {tab === 'dashboard'       && <DashboardTab     obra_id={id} budget={obra.budget} />}
+        {tab === 'painel'          && <DashboardTab     obra_id={id} budget={obra.budget} />}
         {tab === 'financeiro'      && <FinanceiroTab     obra_id={id} />}
         {tab === 'planejamento'    && <PlanejamentoTab   obra_id={id} onAlterar={recarregarEtapas} />}
         {tab === 'medicoes'        && <MedicoesTab       obra_id={id} />}

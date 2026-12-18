@@ -17,6 +17,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { parseEnv } from 'node:util'
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PASTA = path.join(RAIZ, 'supabase', 'migrations')
@@ -30,13 +31,14 @@ async function main() {
 // --- configuração -------------------------------------------------------------------------
 const arqEnv = path.join(RAIZ, '.env.local')
 if (!existsSync(arqEnv)) sair('Falta o .env.local na raiz do projeto.')
-process.loadEnvFile(arqEnv)
+// só o .env.local deste projeto vale: variáveis do terminal podem ser de outro projeto
+const env = parseEnv(readFileSync(arqEnv, 'utf8'))
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''
+const url = env.NEXT_PUBLIC_SUPABASE_URL ?? ''
 const ref = /^https:\/\/([a-z0-9]{20})\.supabase\.co\/?$/.exec(url.trim())?.[1]
 if (!ref) sair('NEXT_PUBLIC_SUPABASE_URL do .env.local não tem o formato https://<ref>.supabase.co; nada foi feito.')
 
-const token = (process.env.SUPABASE_ACCESS_TOKEN ?? '').trim()
+const token = (env.SUPABASE_ACCESS_TOKEN ?? '').trim()
 const exigirToken = () => {
   if (!token) sair('Falta SUPABASE_ACCESS_TOKEN no .env.local (token pessoal sbp_..., em supabase.com → Account → Access Tokens).')
   if (!token.startsWith('sbp_')) sair('SUPABASE_ACCESS_TOKEN não parece um token pessoal (deveria começar com sbp_). Não use a service_role aqui.')

@@ -5,7 +5,7 @@ import {
   buscar, normalizar, qualidade, pontuar, permissoesDaBusca, paginasDaBusca, acoesDaBusca,
   PALAVRAS_DA_ABA, ORDEM_DE_USO, LIMITE_POR_TIPO, LIMITE_TOTAL, type DadosBusca, type ObraDaBusca,
 } from '@/lib/buscaRapida'
-import { ABAS_DA_OBRA, abaDaObra } from '@/components/obras/ObraTabs'
+import { IDS_DAS_ABAS } from '@/components/obras/areasObra'
 import { MENU, itensVisiveis } from '@/components/layout/menuAdmin'
 
 let falhas = 0
@@ -47,7 +47,7 @@ ok(rank.map(r => r.titulo).join(' > ') === 'Joá > Joá Residencial > Casa Joá 
 
 // ── 3. Obra e aba da obra ──
 const joaCusto = buscar('joá custo', dadosAdmin())
-ok(joaCusto[0]?.tipo === 'aba' && joaCusto[0]?.titulo === 'Custo Real' && joaCusto[0]?.detalhe === 'Casa Joá' && joaCusto[0]?.href === '/admin/obras/casa-joa?aba=custo-real',
+ok(joaCusto[0]?.tipo === 'aba' && joaCusto[0]?.titulo === 'Custo Real' && joaCusto[0]?.detalhe === 'Casa Joá · Financeiro' && joaCusto[0]?.href === '/admin/obras/casa-joa?aba=custo-real',
   `"joá custo" abre o Custo Real da Casa Joá primeiro (${titulos(joaCusto)})`)
 ok(joaCusto[1]?.titulo === 'Custo Planejado', '"joá custo": Custo Planejado logo depois')
 ok(buscar('joa custo plan', dadosAdmin())[0]?.href === '/admin/obras/casa-joa?aba=custo-planejado', '"joa custo plan" (sem acento) abre o Custo Planejado')
@@ -60,10 +60,26 @@ ok(soNome[0]?.href === '/admin/obras/magari' && !soNome.some(r => r.tipo === 'ab
 ok(buscar('casa xyz', dadosAdmin()).length === 0, 'termo que não existe: nenhum resultado')
 ok(!buscar('custo', dadosAdmin()).some(r => r.tipo === 'aba'), 'só o nome da aba, fora de uma obra: nenhuma aba')
 const naObra = buscar('custo', dadosAdmin({ obraAtual: 'magari' }))
-ok(naObra[0]?.href === '/admin/obras/magari?aba=custo-real' && naObra.filter(r => r.tipo === 'aba').every(r => r.detalhe === 'MAGARI CUCINA'),
+ok(naObra[0]?.href === '/admin/obras/magari?aba=custo-real' && naObra.filter(r => r.tipo === 'aba').every(r => r.detalhe.startsWith('MAGARI CUCINA · ')),
   'dentro da MAGARI, "custo" acha as abas dela, Custo Real primeiro')
 ok(buscar('diario', dadosAdmin({ obraAtual: 'magari' }))[0]?.href === '/admin/obras/magari?aba=diario', 'dentro da obra, "diario" abre o Diário dela')
 ok(buscar('pref caxias medic', dadosAdmin())[0]?.href === '/admin/obras/caxias?aba=medicoes', '"pref caxias medic": cliente + obra + começo da aba (Medições)')
+
+// ── 3b. Áreas da obra (OB1.05): o nome da área acha a 1ª subaba; nomes antigos continuam valendo ──
+const primeiro = (q: string, extra: Partial<DadosBusca> = {}) => buscar(q, dadosAdmin(extra))[0]
+ok(primeiro('magari financeiro')?.href === '/admin/obras/magari?aba=financeiro' && primeiro('magari financeiro')?.titulo === 'Resumo financeiro',
+  '"magari financeiro" abre o Resumo financeiro (1ª subaba da área)')
+ok(primeiro('magari resumo')?.href === '/admin/obras/magari?aba=painel', '"magari resumo" abre o Painel (área Resumo), não o Resumo financeiro')
+ok(primeiro('magari orcamento')?.href === '/admin/obras/magari?aba=venda', '"magari orcamento" abre a Venda (1ª subaba do Orçamento)')
+ok(primeiro('magari execucao')?.href === '/admin/obras/magari?aba=diario', '"magari execucao" abre o Diário')
+ok(primeiro('magari cliente')?.href === '/admin/obras/magari?aba=briefing', '"magari cliente" abre o Briefing')
+ok(primeiro('magari cronograma')?.href === '/admin/obras/magari?aba=planejamento' && primeiro('magari cronograma')?.titulo === 'Cronograma',
+  '"magari cronograma" abre o Cronograma (id planejamento)')
+ok(primeiro('magari dashboard')?.href === '/admin/obras/magari?aba=painel', 'nome antigo: "magari dashboard" abre o Painel')
+ok(primeiro('magari docs')?.href === '/admin/obras/magari?aba=documentos', 'nome antigo: "magari docs" abre Documentos')
+ok(primeiro('magari chamados')?.detalhe === 'MAGARI CUCINA · Cliente', 'Chamados mora na área Cliente')
+ok(primeiro('magari', { obraAtual: 'magari' })?.href === '/admin/obras/magari?aba=painel', 'na própria obra, escolher a obra volta ao Painel')
+ok(primeiro('magari', { obraAtual: 'casa-joa' })?.href === '/admin/obras/magari', 'outra obra abre sem aba (a última subaba usada nela)')
 
 // ── 4. Catálogo ──
 const abrac = buscar('abracadeira', dadosAdmin())
@@ -103,11 +119,10 @@ ok(muitos.length <= LIMITE_TOTAL && [...contagem].every(([t, n]) => n <= LIMITE_
 ok(new Set(muitos.map(r => r.chave)).size === muitos.length && new Set(joaCusto.map(r => r.chave)).size === joaCusto.length, 'chaves únicas')
 
 // ── 7. Abas da obra: listas certas ──
-const ids = ABAS_DA_OBRA.map(a => a.id)
-ok(Object.keys(PALAVRAS_DA_ABA).every(id => ids.includes(id as never)), 'todo sinônimo é de uma aba que existe')
+// (o endereço de cada aba e os nomes antigos são conferidos no teste-areas.ts)
+const ids: readonly string[] = IDS_DAS_ABAS
+ok(Object.keys(PALAVRAS_DA_ABA).every(id => ids.includes(id)), 'todo sinônimo é de uma aba que existe')
 ok(ORDEM_DE_USO.length === ids.length && new Set(ORDEM_DE_USO).size === ids.length && ids.every(id => ORDEM_DE_USO.includes(id)), `ordem de uso cobre as ${ids.length} abas, cada uma uma vez`)
-ok(ids.every(id => abaDaObra(id) === id) && abaDaObra('lixo') === null && abaDaObra(null) === null && abaDaObra('obra-aberta') === 'obra-aberta',
-  'endereço: as 18 abas abrem por ?aba=, inclusive os links de antes (?aba=obra-aberta); valor estranho é ignorado')
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo.')
 process.exit(falhas ? 1 : 0)

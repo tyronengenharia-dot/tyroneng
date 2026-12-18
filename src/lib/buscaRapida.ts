@@ -1,4 +1,4 @@
-import { ABAS_DA_OBRA } from '@/components/obras/ObraTabs'
+import { AREAS_DA_OBRA, type AreaObra } from '@/components/obras/areasObra'
 import { ABAS_CATALOGO, ENDERECO_CATALOGO, linkDaAba } from '@/components/catalogo/abas'
 import { montarMenuV2, type ItemMenu } from '@/components/layout/menuAdmin'
 import { rotuloStatusObra } from '@/lib/obraStatus'
@@ -14,6 +14,8 @@ import { rotuloStatusObra } from '@/lib/obraStatus'
 //
 // Quem vê o quê segue o menu: só entra o que o papel vê lá (`permissoesDaBusca`). Quando a
 // OB1.08 esconder abas da obra por papel, a lista de abas daqui segue a mesma regra.
+// As abas da obra vêm das 6 áreas (OB1.05, src/components/obras/areasObra.ts): o resultado
+// mostra a subaba e, no detalhe, a obra e a área. O nome da área acha a 1ª subaba dela.
 
 export type TipoResultado = 'acao' | 'pagina' | 'obra' | 'aba' | 'insumo' | 'servico'
 export type AcaoDaBusca = 'novo-insumo' | 'novo-servico'
@@ -79,24 +81,25 @@ export function acoesDaBusca(p: PermissoesDaBusca): AcaoDisponivel[] {
 
 // ── Abas da obra ─────────────────────────────────────────────────────────────────
 
-/** Outras palavras que acham cada aba, além do nome dela na tela. */
+/**
+ * Outras palavras que acham cada aba, além do nome dela, do nome antigo (`antes`, em
+ * areasObra.ts) e da área.
+ */
 export const PALAVRAS_DA_ABA: Readonly<Record<string, readonly string[]>> = {
-  dashboard: ['painel', 'resumo'],
-  planejamento: ['cronograma', 'etapas'],
+  planejamento: ['etapas'],
   medicoes: ['medicao', 'boletim'],
-  venda: ['planilha de venda', 'orcamento'],
+  venda: ['planilha de venda'],
   'custo-planejado': ['planilha de custo', 'orcamento de custo'],
   'custo-real': ['pagamentos', 'gastos'],
   'lista-compras': ['compras', 'materiais'],
-  memoria: ['memoria de calculo'],
-  documentos: ['documentos', 'contratos'],
+  documentos: ['contratos'],
   diario: ['rdo'],
-  'obra-aberta': ['cliente', 'app do cliente'],
+  'obra-aberta': ['app do cliente'],
 }
 
 /** Em empate, a aba mais usada no dia a dia vem antes: "joá custo" abre o Custo Real. */
 export const ORDEM_DE_USO: readonly string[] = [
-  'custo-real', 'diario', 'dashboard', 'medicoes', 'planejamento', 'financeiro', 'lista-compras',
+  'custo-real', 'diario', 'painel', 'medicoes', 'planejamento', 'financeiro', 'lista-compras',
   'custo-planejado', 'venda', 'aditivos', 'memoria', 'equipe', 'documentos', 'riscos', 'chamados',
   'obra-aberta', 'briefing', 'entrega',
 ]
@@ -143,17 +146,25 @@ export const LIMITE_TOTAL = 14
 const ORDEM_DO_TIPO: readonly TipoResultado[] = ['aba', 'obra', 'pagina', 'acao', 'servico', 'insumo']
 const STATUS_PRIMEIRO = ['andamento', 'atrasada', 'a_iniciar', 'pausada', 'orcamento', 'concluida', 'cancelada']
 
-const ABAS = ABAS_DA_OBRA.map(a => ({
-  id: a.id,
-  nome: a.label,
-  campo: normalizar(a.label),
-  apoio: (PALAVRAS_DA_ABA[a.id] ?? []).map(normalizar),
-  uso: ORDEM_DE_USO.indexOf(a.id),
-}))
+const ABAS = (AREAS_DA_OBRA as readonly AreaObra[]).flatMap(area =>
+  area.abas.map((aba, i) => {
+    const nome = aba.nomeNaBusca ?? aba.nome
+    return {
+      id: aba.id,
+      nome,
+      area: area.nome,
+      campos: [nome, ...(i === 0 ? [area.nome] : [])].map(normalizar),
+      apoio: [area.nome, aba.antes ?? '', ...(PALAVRAS_DA_ABA[aba.id] ?? [])].filter(Boolean).map(normalizar),
+      uso: ORDEM_DE_USO.indexOf(aba.id),
+    }
+  }),
+)
 
-function resultadoDaObra(o: ObraDaBusca, pontos: number): Resultado {
+/** A obra abre na última subaba usada nela; estando nela, escolher a obra volta ao Painel. */
+function resultadoDaObra(o: ObraDaBusca, pontos: number, atual: boolean): Resultado {
   const detalhe = [o.client, o.location, o.status ? rotuloStatusObra(o.status) : null].filter(Boolean).join(' · ')
-  return { chave: `obra:${o.id}`, tipo: 'obra', titulo: o.name, detalhe, href: `/admin/obras/${encodeURIComponent(o.id)}`, pontos }
+  const href = `/admin/obras/${encodeURIComponent(o.id)}${atual ? '?aba=painel' : ''}`
+  return { chave: `obra:${o.id}`, tipo: 'obra', titulo: o.name, detalhe, href, pontos }
 }
 
 function resultadoDaAcao(a: AcaoDisponivel, pontos: number): Resultado {
@@ -174,7 +185,10 @@ export function buscar(digitado: string, dados: DadosBusca): Resultado[] {
   const obras = [...dados.obras].sort((a, b) => posStatus(a.status) - posStatus(b.status) || a.name.localeCompare(b.name, 'pt-BR'))
 
   if (termos.length === 0)
-    return [...obras.slice(0, LIMITE_POR_TIPO.obra).map(o => resultadoDaObra(o, 0)), ...dados.acoes.map(a => resultadoDaAcao(a, 0))]
+    return [
+      ...obras.slice(0, LIMITE_POR_TIPO.obra).map(o => resultadoDaObra(o, 0, o.id === dados.obraAtual)),
+      ...dados.acoes.map(a => resultadoDaAcao(a, 0)),
+    ]
 
   const candidatos: { r: Resultado; desempate: number }[] = []
 
@@ -193,19 +207,20 @@ export function buscar(digitado: string, dados: DadosBusca): Resultado[] {
     const camposObra = [normalizar(o.name), normalizar(o.client)]
     const apoioObra = [normalizar(o.location)]
 
+    const atual = o.id === dados.obraAtual
     const pontos = pontuar(termos, consulta, camposObra, apoioObra)
-    if (pontos !== null) candidatos.push({ r: resultadoDaObra(o, pontos), desempate: io })
+    if (pontos !== null) candidatos.push({ r: resultadoDaObra(o, pontos, atual), desempate: io })
 
     // Aba da obra: algum termo fala da aba e outro da obra ("magari custo"). Na obra aberta na
     // tela, basta falar da aba ("custo"). Só o nome da obra não lista as 18 abas dela.
-    const atual = o.id === dados.obraAtual
     for (const a of ABAS) {
       let soma = 0
       let temAba = false
       let temObra = false
       let achou = true
       for (const t of termos) {
-        let qa = qualidade(t, a.campo)
+        let qa = 0
+        for (const c of a.campos) qa = Math.max(qa, qualidade(t, c))
         for (const c of a.apoio) qa = Math.max(qa, qualidade(t, c) * 0.9)
         let qo = 0
         for (const c of camposObra) qo = Math.max(qo, qualidade(t, c))
@@ -224,7 +239,7 @@ export function buscar(digitado: string, dados: DadosBusca): Resultado[] {
           chave: `aba:${o.id}:${a.id}`,
           tipo: 'aba',
           titulo: a.nome,
-          detalhe: o.name,
+          detalhe: `${o.name} · ${a.area}`,
           href: `/admin/obras/${encodeURIComponent(o.id)}?aba=${a.id}`,
           pontos: soma + (atual ? 0.5 : 0),
         },

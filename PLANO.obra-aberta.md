@@ -166,8 +166,8 @@ Pedido do Rodrigo (14/12/2026): "aplicativo para o cliente ver a sua obra; plane
 - [x] **5.04** O titular convida e remove pessoas sozinho. *Código pronto; falta aplicar a `0057_obra_pessoas.sql` (depois da 0055 e da 0056).*
 - [x] **5.05** Documentos e comprovantes em bucket privado com URL assinada (depende de 1.5.03). *Código pronto; comprovantes ficaram na 1.5.03 (0061). Documentos da obra: aplicar a `0062_obra_documentos.sql` depois da 0056 e do deploy.*
 - [x] **5.07** Briefing do cliente no painel: questionário padrão da Tyron para o primeiro atendimento, respondido em `/painel/obra/<id>/briefing` e gravado na obra; aba **Briefing** no admin com diagnóstico de projetos e documentos. *0066 aplicada e testada no banco real (15/12). v2 (15/12): perguntas de construtora, não de arquitetura.*
-- [x] **5.08** Cadastro de obra leve: só nome e cliente obrigatórios; valor e datas opcionais; situações orcamento · a_iniciar · andamento · pausada · atrasada · concluida · cancelada (`src/lib/obraStatus.ts`). Obra "Em orçamento" nasce com o briefing liberado. *Falta aplicar a `0067_obra_cadastro_flexivel.sql` (não depende de deploy).*
-- [x] **5.09** Chamados do cliente no painel: dúvida, pedido, problema ou outro, com conversa registrada (nome, data e hora), resposta da equipe na aba **Chamados** da obra, avisos por e-mail e no celular. *Código pronto (16/12); falta aplicar `0071_obra_chamados.sql` (não depende de deploy).*
+- [x] **5.08** Cadastro de obra leve: só nome e cliente obrigatórios; valor e datas opcionais; situações orcamento · a_iniciar · andamento · pausada · atrasada · concluida · cancelada (`src/lib/obraStatus.ts`). Obra "Em orçamento" nasce com o briefing liberado. *0067 aplicada (conferido no banco pela API em 16/12/2026).*
+- [x] **5.09** Chamados do cliente no painel: dúvida, pedido, problema ou outro, com conversa registrada (nome, data e hora), resposta da equipe na aba **Chamados** da obra, avisos por e-mail e no celular. *Código pronto (16/12); 0071 aplicada (conferido no banco pela API em 16/12/2026).*
 
 ### Fases 6 e 7
 

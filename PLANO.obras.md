@@ -534,7 +534,7 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
 
   Teste: `scripts/testes-obras/teste-ler-tudo.ts`, 20 OK. Cobre 2500 linhas com o banco limitado a 1000 (3 consultas) e a 500 (5 consultas); 0, 1, 999, 1000, 1001 e 12.345 linhas; leitura sem contagem; erro na 1ª página e numa do meio; mais de 200 mil linhas; e páginas sem sobreposição nem buraco. Conferida logado em 16/12 (Diário).
 
-- [x] **OB0.10 — Total igual à soma das linhas como aparecem (D11).** (achado em 16/12; feito em 16/12, migration 0073 pendente)
+- [x] **OB0.10 — Total igual à soma das linhas como aparecem (D11).** (achado em 16/12; feito em 16/12; migration 0073 aplicada, conferido no banco pela API em 16/12/2026: 8 pontos em `painel_obra`, 1 em `painel_avisos_pendentes`, 1 na view)
   *O que muda:* cada tela soma de um jeito. A planilha, o topo, Medições, os PDFs, o Financeiro, o caixa e o app do cliente somam quantidade × preço sem arredondar; a Lista de Compras soma as linhas já arredondadas. No mesmo orçamento, dois totais podem diferir em centavos (Custo Planejado da Pavimentação Marapoã: R$ 371.474,39 na planilha e R$ 371.474,38 na Lista de Compras).
   *Como:*
   - Uma função só em `src/lib/`: o total da linha arredondado a 2 casas como o banco faz (meio centavo para longe do zero, conta em decimal exato, sem erro de ponto flutuante) e a soma das linhas.

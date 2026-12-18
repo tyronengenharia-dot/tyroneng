@@ -1,29 +1,16 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
+import type { ObraTab } from './areasObra'
+import { mostrarAtivo } from './ObraNav'
 
-export type ObraTab =
-  | 'dashboard'
-  | 'financeiro'
-  | 'planejamento'
-  | 'medicoes'
-  | 'venda'
-  | 'custo-planejado'
-  | 'custo-real'
-  | 'lista-compras'
-  | 'aditivos'
-  | 'memoria'
-  | 'equipe'
-  | 'documentos'
-  | 'diario'
-  | 'riscos'
-  | 'briefing'
-  | 'obra-aberta'
-  | 'chamados'
-  | 'entrega'
+// Barra antiga, uma fila com as 18 abas. Com o menu novo (chave NAV_V2), a obra usa as 6 áreas
+// do ObraNav (OB1.05); esta fica até a troca definitiva. Os ids estão em areasObra.ts.
+export type { ObraTab }
 
 const TABS: { id: ObraTab; label: string }[] = [
-  { id: 'dashboard',       label: 'Dashboard' },
+  { id: 'painel',          label: 'Dashboard' },
   { id: 'financeiro',      label: 'Financeiro' },
   { id: 'planejamento',    label: 'Planejamento' },
   { id: 'medicoes',        label: 'Medições' },
@@ -43,13 +30,8 @@ const TABS: { id: ObraTab; label: string }[] = [
   { id: 'entrega',         label: 'Entrega' },
 ]
 
-// Para quem abre uma aba pelo id: o endereço (?aba=custo-real) e a busca rápida (OB1.04).
-export const ABAS_DA_OBRA: readonly { id: ObraTab; label: string }[] = TABS
-
-/** A aba pedida de fora (endereço, busca), se existir; senão, null. */
-export function abaDaObra(valor: string | null | undefined): ObraTab | null {
-  return TABS.find(t => t.id === valor)?.id ?? null
-}
+/** As abas da barra antiga (o teste confere que ela chega às mesmas 18 telas das áreas). */
+export const ABAS_DA_BARRA_ANTIGA: readonly { id: ObraTab; label: string }[] = TABS
 
 type Props = {
   tab: ObraTab
@@ -57,12 +39,20 @@ type Props = {
 }
 
 export function ObraTabs({ tab, setTab }: Props) {
+  // A fila rola sozinha, sem alargar a página (antes, em 1440 px, a página inteira rolava para o
+  // lado), e traz a aba aberta para a vista, como numa vinda por link (?aba=entrega). OB1.05.
+  const barra = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    mostrarAtivo(barra.current)
+  }, [tab])
+
   return (
-    <div className="flex gap-1 bg-[#0d0d0d] border border-white/[0.08] rounded-xl p-1 overflow-x-auto mb-5 scrollbar-hide">
+    <div ref={barra} className="flex gap-1 bg-[#0d0d0d] border border-white/[0.08] rounded-xl p-1 overflow-x-auto mb-5 contain-inline-size [scrollbar-width:none]">
       {TABS.map(t => (
         <button
           key={t.id}
           onClick={() => setTab(t.id)}
+          data-ativo={tab === t.id ? '' : undefined}
           className={cn(
             'px-3.5 py-1.5 rounded-lg text-[13px] font-medium whitespace-nowrap transition-all duration-150',
             tab === t.id
