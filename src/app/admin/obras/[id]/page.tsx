@@ -9,12 +9,21 @@ import { getContratoMedicao } from '@/services/medicaoService'
 import { getTotaisCusto, type TotaisCusto } from '@/services/planilhaService'
 import { avancoFisicoDetalhado, totalDoContrato, valorDaObra } from '@/lib/indicadoresObra'
 import { useNavV2 } from '@/lib/navV2'
+import { useRole } from '@/hooks/useRole'
+import { getPlanilhasStatus } from '@/services/planilhaEstadoService'
 import { gravarPreferencia, lerPreferencia, usePreferencia } from '@/lib/preferenciaTela'
 import { Etapa, Obra } from '@/types'
 
 import { ObraHeader }       from '@/components/obras/ObraHeader'
 import { ObraTabs }         from '@/components/obras/ObraTabs'
 import { ObraNav }          from '@/components/obras/ObraNav'
+import { CabecalhoObra }    from '@/components/obras/CabecalhoObra'
+import { MenuNovo }         from '@/components/obras/MenuNovo'
+import { FormulariosRapidos } from '@/components/obras/FormulariosRapidos'
+import {
+  PARAM_ABRIR, acaoDaUrl, acoesDoPapel, contextoDasPlanilhas, motivoParaDesligar, recarregaAba, semAbrir,
+  type AcaoRapida, type ContextoDasAcoes,
+} from '@/components/obras/acoesRapidas'
 import {
   CHAVE_ABAS_DA_OBRA, abaAberta, abaDaObra, comAba, gravarLembranca, lerLembranca, precisaReescrever, type ObraTab,
 } from '@/components/obras/areasObra'
@@ -81,6 +90,13 @@ export default function ObraPage() {
   const [topo, setTopo]           = useState<Topo | null>(null)
   const [etapas, setEtapas]       = useState<Etapa[] | null>(null)
   const [pdfAberto, setPdfAberto] = useState(false)
+  // Ações rápidas do topo (OB1.07): o formulário aberto, as condições do menu e a versão do
+  // conteúdo, que muda depois de gravar para a subaba aberta reler o que foi gravado.
+  const { role }                  = useRole()
+  const [acaoAberta, setAcaoAberta] = useState<AcaoRapida | null>(null)
+  const [pedidoVisto, setPedidoVisto] = useState<AcaoRapida | null>(null)
+  const [contexto, setContexto]   = useState<ContextoDasAcoes>({ vendaFechada: null, custoRealLiberado: null })
+  const [versaoConteudo, setVersaoConteudo] = useState(0)
 
   useEffect(() => {
     if (id === 'nova') { router.replace('/admin/obras/nova'); return }
@@ -95,6 +111,7 @@ export default function ObraPage() {
     })
     lerTopo(id).then(t => { if (active) setTopo(t) })
     getEtapasByObra(id).then(e => { if (active) setEtapas(e) })
+    getPlanilhasStatus(id).then(p => { if (active) setContexto(contextoDasPlanilhas(p)) })
 
     return () => {
       active = false
@@ -107,6 +124,27 @@ export default function ObraPage() {
     setAbaAnterior(tab)
     if (ABAS_DO_TOPO.has(abaAnterior)) setVersaoTopo(v => v + 1)
   }
+
+  // Ação pedida pelo endereço (?abrir=diario, da busca rápida): abre o formulário uma vez e
+  // sai do endereço, para o F5 e o "voltar" não abrirem de novo. Ação só do admin espera o
+  // papel ser lido; com outro papel, é ignorada.
+  const acoes       = acoesDoPapel(role)
+  const pedido      = acaoDaUrl(busca.get(PARAM_ABRIR))
+  const esperaPapel = pedido !== null && role === null && !acoes.some(a => a.id === pedido)
+  if (!esperaPapel && pedido !== pedidoVisto) {
+    setPedidoVisto(pedido)
+    if (pedido && acoes.some(a => a.id === pedido)) setAcaoAberta(pedido)
+  }
+  const tirarAbrir = busca.has(PARAM_ABRIR) && !esperaPapel
+  useEffect(() => {
+    if (!tirarAbrir) return
+    // Espera o Next, como o `reescrever` abaixo (visto na OB1.05).
+    const espera = setTimeout(() => {
+      const { pathname, search, hash } = window.location
+      window.history.replaceState(null, '', pathname + semAbrir(search) + hash)
+    }, 0)
+    return () => clearTimeout(espera)
+  }, [tirarAbrir])
 
   useEffect(() => {
     if (versaoTopo === 0) return
@@ -148,6 +186,18 @@ export default function ObraPage() {
     else window.history.replaceState(null, '', url)
   }
 
+  // Formulário fechado. Se gravou e a subaba aberta mostra o que foi gravado, ela é montada de
+  // novo e relê (A4: a tela atualiza depois).
+  function fecharAcao(mudou: boolean) {
+    if (mudou && acaoAberta && recarregaAba(acaoAberta, tab)) setVersaoConteudo(v => v + 1)
+    setAcaoAberta(null)
+  }
+
+  // O menu confere as planilhas ao abrir: a Venda pode ter sido fechada agora há pouco.
+  function conferirPlanilhas() {
+    getPlanilhasStatus(id).then(p => setContexto(contextoDasPlanilhas(p)))
+  }
+
   // Etapa salva ou excluída no Planejamento: o avanço do topo acompanha na hora.
   function recarregarEtapas() {
     getEtapasByObra(id).then(setEtapas)
@@ -175,27 +225,56 @@ export default function ObraPage() {
     )
   }
 
+  const avanco  = etapas ? avancoFisicoDetalhado(etapas) : null
+  const abrirPdf = etapas && etapas.length > 0 ? () => setPdfAberto(true) : undefined
+  // Com o menu novo, os custos saíram do topo e aparecem no Painel (OB1.06).
+  const custosNoPainel = navV2
+    ? { planejado: topo?.custos?.custoPlanejado ?? null, real: topo?.custos?.custoReal ?? null }
+    : undefined
+
   return (
     <div className="space-y-0">
-      <ObraHeader
-        obra={obra}
-        valor={topo ? valorDaObra({
-          vendaFechada: topo.contrato.vendaFechada,
-          totalContrato: topo.contrato.total,
-          aditivos: topo.contrato.aditivos,
-          orcamentoCadastro: obra.budget,
-        }) : null}
-        custoPlano={topo?.custos?.custoPlanejado ?? null}
-        custoReal={topo?.custos?.custoReal ?? null}
-        avanco={etapas ? avancoFisicoDetalhado(etapas) : null}
-        onPdf={etapas && etapas.length > 0 ? () => setPdfAberto(true) : undefined}
-      />
-      {navV2
-        ? <ObraNav tab={tab} lembranca={lembranca} onTrocar={mudarAba} />
-        : <ObraTabs tab={tab} setTab={mudarAba} />}
+      {navV2 ? (
+        // Menu novo: topo compacto e áreas num bloco só, fixo ao rolar (OB1.06, A4). Abaixo de
+        // 1024 px não fixa, para não tomar a altura de uma tela pequena. As margens negativas
+        // cobrem o respiro do <main>, para o conteúdo não aparecer por trás ao rolar.
+        <div className="marca -mx-6 -mt-6 mb-5 border-b border-linha-escura bg-[#0a0a0a] px-6 pb-3 pt-5 lg:sticky lg:top-0 lg:z-30">
+          <CabecalhoObra
+            obra={obra}
+            avanco={avanco}
+            onPdf={abrirPdf}
+            novo={
+              <MenuNovo
+                acoes={acoes}
+                motivo={a => motivoParaDesligar(a, contexto)}
+                onAbrir={conferirPlanilhas}
+                onEscolher={setAcaoAberta}
+              />
+            }
+          />
+          <ObraNav tab={tab} lembranca={lembranca} onTrocar={mudarAba} className="mt-4" />
+        </div>
+      ) : (
+        <>
+          <ObraHeader
+            obra={obra}
+            valor={topo ? valorDaObra({
+              vendaFechada: topo.contrato.vendaFechada,
+              totalContrato: topo.contrato.total,
+              aditivos: topo.contrato.aditivos,
+              orcamentoCadastro: obra.budget,
+            }) : null}
+            custoPlano={topo?.custos?.custoPlanejado ?? null}
+            custoReal={topo?.custos?.custoReal ?? null}
+            avanco={avanco}
+            onPdf={abrirPdf}
+          />
+          <ObraTabs tab={tab} setTab={mudarAba} />
+        </>
+      )}
 
-      <div>
-        {tab === 'painel'          && <DashboardTab     obra_id={id} budget={obra.budget} />}
+      <div key={versaoConteudo}>
+        {tab === 'painel'          && <DashboardTab     obra_id={id} budget={obra.budget} custos={custosNoPainel} />}
         {tab === 'financeiro'      && <FinanceiroTab     obra_id={id} />}
         {tab === 'planejamento'    && <PlanejamentoTab   obra_id={id} onAlterar={recarregarEtapas} />}
         {tab === 'medicoes'        && <MedicoesTab       obra_id={id} />}
@@ -214,6 +293,11 @@ export default function ObraPage() {
         {tab === 'chamados'        && <ChamadosTab        obra_id={id} />}
         {tab === 'entrega'         && <EntregaTab         obra_id={id} />}
       </div>
+
+      {/* Fora do topo fixo: os formulários não herdam a fonte da marca nem ficam presos à camada dele. */}
+      {acaoAberta && (
+        <FormulariosRapidos key={acaoAberta} obra_id={id} acao={acaoAberta} onFechar={fecharAcao} onIrPara={mudarAba} />
+      )}
 
       {pdfAberto && etapas && (
         <ExportarCronogramaModal obra_id={id} etapas={etapas} onClose={() => setPdfAberto(false)} />

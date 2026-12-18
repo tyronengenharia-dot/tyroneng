@@ -24,6 +24,7 @@ import {
 } from '@/components/financeiro/ContaComprovanteFields'
 import { fmt, fmtCurrency, fmtDateShort, cn } from '@/lib/utils'
 import { somaDasLinhas, totalDaLinha } from '@/lib/totaisPlanilha'
+import { hojeISO } from '@/lib/painel/calculos'
 
 type Props = {
   obra_id: string
@@ -56,8 +57,9 @@ export function BoletimMedicaoModal({ obra_id, boletim, onClose, onSaved }: Prop
   })
 
   const [form, setForm] = useState({
-    periodo:      boletim?.periodo ?? fmtDateShort(new Date().toISOString().slice(0, 10)),
-    data_medicao: boletim?.data_medicao ?? new Date().toISOString().slice(0, 10),
+    // Hoje no fuso do Rio: o toISOString (UTC) já dava o dia seguinte depois das 21h (OB1.07).
+    periodo:      boletim?.periodo ?? fmtDateShort(hojeISO()),
+    data_medicao: boletim?.data_medicao ?? hojeISO(),
     status:       (boletim?.status ?? 'rascunho') as MedicaoBoletimStatus,
     observacao:   boletim?.observacao ?? '',
   })
@@ -126,7 +128,7 @@ export function BoletimMedicaoModal({ obra_id, boletim, onClose, onSaved }: Prop
         form.status === 'pago'
           ? {
               conta_id: contaId,
-              data_pagamento: form.data_medicao || new Date().toISOString().slice(0, 10),
+              data_pagamento: form.data_medicao || hojeISO(),
               comprovante_url: comp.url,
               comprovante_path: comp.path,
             }

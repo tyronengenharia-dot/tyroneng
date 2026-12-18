@@ -24,7 +24,7 @@ type Acesso = {
   convite_enviado_em: string | null
   ultimo_acesso_em: string | null
 }
-type Decisao = {
+export type Decisao = {
   id: string
   titulo: string
   descricao: string | null
@@ -40,7 +40,7 @@ type Decisao = {
 }
 type DiarioLinha = { id: string; data: string; numero: number | null; visivel_cliente: boolean; fotos: unknown[] | null }
 type DocLinha = { id: string; nome: string; tipo: string | null; visivel_cliente: boolean; url: string | null }
-type Aditivo = { id: string; aditivo_numero: number; status: string }
+export type Aditivo = { id: string; aditivo_numero: number; status: string }
 
 const PAPEIS = [
   { value: 'titular', label: 'Titular do contrato' },
@@ -623,7 +623,8 @@ function ModalAcesso({ obra_id, temTitular, onClose, onCriado }: { obra_id: stri
   )
 }
 
-function ModalDecisao({ obra_id, aditivos, onClose, onCriada }: { obra_id: string; aditivos: Aditivo[]; onClose: () => void; onCriada: (d: Decisao) => void }) {
+/** Formulário da decisão. Também abre pelo "+ Novo › Decisão para o cliente" do topo da obra (OB1.07). */
+export function ModalDecisao({ obra_id, aditivos, onClose, onCriada }: { obra_id: string; aditivos: Aditivo[]; onClose: () => void; onCriada: (d: Decisao) => void }) {
   const [titulo, setTitulo] = useState('')
   const [descricao, setDescricao] = useState('')
   const [valor, setValor] = useState('')

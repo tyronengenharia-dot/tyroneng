@@ -9,9 +9,14 @@ import { KpiCard, LoadingSpinner, ProgressBar } from '@/components/ui'
 import { fmtCurrency } from '@/lib/utils'
 import { avancoFisicoDetalhado, EXPLICA_CRITERIO, valorDaObra } from '@/lib/indicadoresObra'
 
-type Props = { obra_id: string; budget: number | null }
+type Props = {
+  obra_id: string
+  budget: number | null
+  /** Totais das planilhas de custo. Com o menu novo saíram do topo da obra e aparecem aqui (OB1.06). */
+  custos?: { planejado: number | null; real: number | null }
+}
 
-export function DashboardTab({ obra_id, budget }: Props) {
+export function DashboardTab({ obra_id, budget, custos }: Props) {
   const [resumo, setResumo] = useState<ResumoFinanceiroObra | null>(null)
   const [medicao, setMedicao] = useState<MedicaoResumo | null>(null)
   const [etapas, setEtapas] = useState<Etapa[]>([])
@@ -119,23 +124,35 @@ export function DashboardTab({ obra_id, budget }: Props) {
           <p className="text-sm font-medium text-white/60 mb-4">Financeiro da Obra</p>
 
           <div className="space-y-3">
-            <div className="flex justify-between items-center py-2.5 border-b border-white/[0.06]">
+            <div className="flex justify-between items-center gap-3 py-2.5 border-b border-white/[0.06]">
               <span className="text-sm text-white/50">{rotuloValor}</span>
               <span className="font-mono text-sm text-white">{valor.tipo === 'nenhum' ? '—' : fmtCurrency(valor.valor)}</span>
             </div>
-            <div className="flex justify-between items-center py-2.5 border-b border-white/[0.06]">
+            {custos && (
+              <>
+                <div className="flex justify-between items-center gap-3 py-2.5 border-b border-white/[0.06]">
+                  <span className="text-sm text-white/50">Custo planejado</span>
+                  <span className="font-mono text-sm text-amber-400">{custos.planejado == null ? '—' : fmtCurrency(custos.planejado)}</span>
+                </div>
+                <div className="flex justify-between items-center gap-3 py-2.5 border-b border-white/[0.06]">
+                  <span className="text-sm text-white/50">Custo real</span>
+                  <span className="font-mono text-sm text-blue-400">{custos.real == null ? '—' : fmtCurrency(custos.real)}</span>
+                </div>
+              </>
+            )}
+            <div className="flex justify-between items-center gap-3 py-2.5 border-b border-white/[0.06]">
               <span className="text-sm text-white/50">Total medido</span>
               <span className="font-mono text-sm text-amber-400">{fmtCurrency(totalMedido)}</span>
             </div>
-            <div className="flex justify-between items-center py-2.5 border-b border-white/[0.06]">
+            <div className="flex justify-between items-center gap-3 py-2.5 border-b border-white/[0.06]">
               <span className="text-sm text-white/50">Receitas recebidas</span>
               <span className="font-mono text-sm text-green-400">{fmtCurrency(receitas)}</span>
             </div>
-            <div className="flex justify-between items-center py-2.5 border-b border-white/[0.06]">
+            <div className="flex justify-between items-center gap-3 py-2.5 border-b border-white/[0.06]">
               <span className="text-sm text-white/50">Despesas realizadas</span>
               <span className="font-mono text-sm text-red-400">{fmtCurrency(despesas)}</span>
             </div>
-            <div className="flex justify-between items-center py-2.5">
+            <div className="flex justify-between items-center gap-3 py-2.5">
               <span className="text-sm font-semibold text-white">Saldo de caixa</span>
               <span className={`font-mono text-sm font-semibold ${saldo >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                 {fmtCurrency(saldo)}

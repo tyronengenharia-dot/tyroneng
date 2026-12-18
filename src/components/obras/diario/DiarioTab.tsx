@@ -16,6 +16,7 @@ import {
 } from '@/types/diario-riscos'
 import { Btn, EmptyState, LoadingSpinner, Modal, Input, Select } from '@/components/ui'
 import { fmtDate, cn } from '@/lib/utils'
+import { hojeISO } from '@/lib/painel/calculos'
 import { supabase } from '@/lib/supabaseClient'
 import { apagarArquivos, caminhosDe, enviarFoto, urlFoto } from '@/lib/obraFotos'
 import type { DiarioFoto } from '@/types/diario-riscos'
@@ -42,7 +43,8 @@ const climaLabel = (v: ClimaCondicao) => CLIMA_OPTIONS.find(o => o.value === v)?
 function defaultForm(obra_id: string, numero: number): Omit<DiarioObra, 'id' | 'created_at' | 'updated_at'> {
   return {
     obra_id,
-    data: new Date().toISOString().slice(0, 10),
+    // Hoje no fuso do Rio: o toISOString (UTC) já dava o dia seguinte depois das 21h (OB1.07).
+    data: hojeISO(),
     numero,
     clima_manha: 'ensolarado',
     clima_tarde: 'ensolarado',
@@ -183,7 +185,8 @@ type ModalProps = {
   onSuccess: () => void
 }
 
-function DiarioModal({ obra_id, inicial, numero, onClose, onSuccess }: ModalProps) {
+/** Formulário do RDO. Também abre pelo "+ Novo › Diário de hoje" do topo da obra (OB1.07). */
+export function DiarioModal({ obra_id, inicial, numero, onClose, onSuccess }: ModalProps) {
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState<Omit<DiarioObra, 'id' | 'created_at' | 'updated_at'>>(
     inicial

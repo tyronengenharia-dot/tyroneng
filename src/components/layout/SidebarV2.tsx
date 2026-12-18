@@ -173,7 +173,7 @@ export default function SidebarV2({ visiveis, isAdmin, onSair, onVoltarAoAntigo 
             <button
               type="button"
               onClick={onVoltarAoAntigo}
-              title={recolhido ? 'Voltar ao menu antigo' : 'Menu novo em teste: volte quando quiser'}
+              title={recolhido ? 'Voltar ao menu antigo' : 'O menu antigo fica por uns dias, até a troca definitiva'}
               className={cn(
                 'flex w-full items-center gap-3 py-2 text-[12px] text-texto-escuro-2 transition-colors hover:bg-grafite hover:text-papel',
                 recolhido ? 'justify-center' : 'px-5',

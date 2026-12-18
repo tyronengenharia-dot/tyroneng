@@ -17,12 +17,14 @@ type Props = {
   tab: ObraTab
   lembranca: Lembranca
   onTrocar: (aba: ObraTab) => void
+  /** Margens: quem põe a barra decide (a página a fixa junto com o topo, OB1.06). */
+  className?: string
 }
 
 const foco = 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sinal'
 const barra = 'relative flex overflow-x-auto contain-inline-size [scrollbar-width:none]'
 
-export function ObraNav({ tab, lembranca, onTrocar }: Props) {
+export function ObraNav({ tab, lembranca, onTrocar, className }: Props) {
   const area = areaDaAba(tab)
   const barraAreas = useRef<HTMLDivElement>(null)
   const barraAbas = useRef<HTMLDivElement>(null)
@@ -39,7 +41,7 @@ export function ObraNav({ tab, lembranca, onTrocar }: Props) {
   }
 
   return (
-    <nav aria-label="Áreas da obra" className="marca mb-5">
+    <nav aria-label="Áreas da obra" className={cn('marca', className)}>
       <div ref={barraAreas} role="group" aria-label="Áreas" className={cn(barra, 'shadow-[inset_0_-1px_0_var(--color-linha-escura)]')}>
         {AREAS_DA_OBRA.map(a => {
           const ativa = a.id === area.id

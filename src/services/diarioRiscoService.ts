@@ -14,6 +14,29 @@ export async function getDiariosByObra(obra_id: string): Promise<DiarioObra[]> {
   return data ?? []
 }
 
+/**
+ * Para o "Diário de hoje" do topo da obra (OB1.07): o maior número de RDO da obra e o RDO com a
+ * data de hoje, se houver (o de maior número). null se a leitura falhar: com uma lista vazia, o
+ * RDO novo sairia com o nº 1 e repetiria um número.
+ */
+export async function lerDiarioDeHoje(
+  obra_id: string,
+  hoje: string,
+): Promise<{ ultimoNumero: number | null; deHoje: DiarioObra | null } | null> {
+  const [ultimo, deHoje] = await Promise.all([
+    supabase.from('diarios_obra').select('numero').eq('obra_id', obra_id)
+      .order('numero', { ascending: false, nullsFirst: false }).limit(1),
+    supabase.from('diarios_obra').select('*').eq('obra_id', obra_id).eq('data', hoje)
+      .order('numero', { ascending: false, nullsFirst: false }).limit(1),
+  ])
+  if (ultimo.error || deHoje.error) {
+    console.error('lerDiarioDeHoje:', ultimo.error ?? deHoje.error)
+    return null
+  }
+  const numero = (ultimo.data?.[0] as { numero: number | null } | undefined)?.numero
+  return { ultimoNumero: numero ?? null, deHoje: (deHoje.data?.[0] as DiarioObra | undefined) ?? null }
+}
+
 export async function getDiarioById(id: string): Promise<DiarioObra | null> {
   const { data, error } = await supabase
     .from('diarios_obra')

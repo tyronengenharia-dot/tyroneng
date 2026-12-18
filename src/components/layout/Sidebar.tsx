@@ -87,18 +87,18 @@ function SidebarAntiga({ visiveis, isAdmin, onSair, onTestarNovo }: PropsAntiga)
         </nav>
       </div>
 
-      {/* Bottom: menu novo em teste (só admin, OB1.01) + logout */}
+      {/* Bottom: volta ao menu novo, o padrão desde 17/12 (só admin, OB1.01) + logout */}
       <div className="p-2 border-t border-white/10 space-y-1">
         {isAdmin && (
           <button
             onClick={onTestarNovo}
-            title={collapsed ? 'Testar o menu novo' : 'Abre o menu novo só neste navegador; dá para voltar a qualquer hora'}
+            title={collapsed ? 'Usar o menu novo' : 'O menu novo é o padrão desde 17/12; o antigo sai em breve'}
             className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-white/40 hover:text-white hover:bg-white/5 transition-all ${
               collapsed ? 'justify-center' : ''
             }`}
           >
             <span className="text-base flex-shrink-0">✦</span>
-            {!collapsed && <span>Testar o menu novo</span>}
+            {!collapsed && <span>Usar o menu novo</span>}
           </button>
         )}
         <button

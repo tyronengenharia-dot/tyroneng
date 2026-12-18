@@ -1,4 +1,5 @@
 import { AREAS_DA_OBRA, type AreaObra } from '@/components/obras/areasObra'
+import { ACOES_RAPIDAS, linkDaAcao } from '@/components/obras/acoesRapidas'
 import { ABAS_CATALOGO, ENDERECO_CATALOGO, linkDaAba } from '@/components/catalogo/abas'
 import { montarMenuV2, type ItemMenu } from '@/components/layout/menuAdmin'
 import { rotuloStatusObra } from '@/lib/obraStatus'
@@ -8,7 +9,7 @@ import { rotuloStatusObra } from '@/lib/obraStatus'
 // - aba de obra ("magari custo" abre o Custo Real da MAGARI);
 // - insumo e serviço, pelo código ou pela descrição;
 // - página do menu;
-// - ações.
+// - ações, inclusive o "Diário de hoje" de cada obra (OB1.07: "magari hoje" abre o RDO de hoje).
 // Ignora acento e maiúscula. Tudo aqui é puro e testado em scripts/testes-obras/teste-busca.ts.
 // A caixa (src/components/layout/BuscaRapida.tsx) só lê os dados, desenha e navega.
 //
@@ -160,6 +161,44 @@ const ABAS = (AREAS_DA_OBRA as readonly AreaObra[]).flatMap(area =>
   }),
 )
 
+// "Diário de hoje — <obra>" (OB1.07, A2): leva ao Diário da obra e abre o RDO de hoje, com o
+// mesmo formulário do "+ Novo" do topo. Não aparece para obra em orçamento, concluída ou
+// cancelada, que não têm dia de obra.
+const DIARIO_DE_HOJE = {
+  nome: 'Diário de hoje',
+  detalhe: ACOES_RAPIDAS.find(a => a.id === 'diario')?.detalhe ?? '',
+  campos: [normalizar('Diário de hoje')],
+  apoio: ['novo rdo', 'rdo de hoje', 'novo diário', 'relatório diário'].map(normalizar),
+}
+const SEM_DIA_DE_OBRA = new Set(['orcamento', 'concluida', 'cancelada'])
+
+type Campos = { campos: readonly string[]; apoio: readonly string[] }
+
+/**
+ * Pontos de algo de dentro da obra (uma aba, o Diário de hoje), ou null. Algum termo precisa
+ * falar dele e outro da obra ("magari custo"); na obra aberta na tela, basta falar dele
+ * ("custo"). Só o nome da obra não lista as 18 abas dela. A obra aberta ganha meio ponto.
+ */
+function pontosNaObra(termos: readonly string[], item: Campos, obra: Campos, atual: boolean): number | null {
+  let soma = 0
+  let temItem = false
+  let temObra = false
+  for (const t of termos) {
+    let qi = 0
+    for (const c of item.campos) qi = Math.max(qi, qualidade(t, c))
+    for (const c of item.apoio) qi = Math.max(qi, qualidade(t, c) * 0.9)
+    let qo = 0
+    for (const c of obra.campos) qo = Math.max(qo, qualidade(t, c))
+    for (const c of obra.apoio) qo = Math.max(qo, qualidade(t, c) * 0.9)
+    if (qi === 0 && qo === 0) return null
+    if (qi >= qo) temItem = true
+    else temObra = true
+    soma += Math.max(qi, qo)
+  }
+  if (!temItem || (!temObra && !atual)) return null
+  return soma + (atual ? 0.5 : 0)
+}
+
 /** A obra abre na última subaba usada nela; estando nela, escolher a obra volta ao Painel. */
 function resultadoDaObra(o: ObraDaBusca, pontos: number, atual: boolean): Resultado {
   const detalhe = [o.client, o.location, o.status ? rotuloStatusObra(o.status) : null].filter(Boolean).join(' · ')
@@ -204,36 +243,15 @@ export function buscar(digitado: string, dados: DadosBusca): Resultado[] {
   })
 
   obras.forEach((o, io) => {
-    const camposObra = [normalizar(o.name), normalizar(o.client)]
-    const apoioObra = [normalizar(o.location)]
+    const daObra: Campos = { campos: [normalizar(o.name), normalizar(o.client)], apoio: [normalizar(o.location)] }
 
     const atual = o.id === dados.obraAtual
-    const pontos = pontuar(termos, consulta, camposObra, apoioObra)
+    const pontos = pontuar(termos, consulta, daObra.campos, daObra.apoio)
     if (pontos !== null) candidatos.push({ r: resultadoDaObra(o, pontos, atual), desempate: io })
 
-    // Aba da obra: algum termo fala da aba e outro da obra ("magari custo"). Na obra aberta na
-    // tela, basta falar da aba ("custo"). Só o nome da obra não lista as 18 abas dela.
     for (const a of ABAS) {
-      let soma = 0
-      let temAba = false
-      let temObra = false
-      let achou = true
-      for (const t of termos) {
-        let qa = 0
-        for (const c of a.campos) qa = Math.max(qa, qualidade(t, c))
-        for (const c of a.apoio) qa = Math.max(qa, qualidade(t, c) * 0.9)
-        let qo = 0
-        for (const c of camposObra) qo = Math.max(qo, qualidade(t, c))
-        for (const c of apoioObra) qo = Math.max(qo, qualidade(t, c) * 0.9)
-        if (qa === 0 && qo === 0) {
-          achou = false
-          break
-        }
-        if (qa >= qo) temAba = true
-        else temObra = true
-        soma += Math.max(qa, qo)
-      }
-      if (!achou || !temAba || (!temObra && !atual)) continue
+      const pontosDaAba = pontosNaObra(termos, a, daObra, atual)
+      if (pontosDaAba === null) continue
       candidatos.push({
         r: {
           chave: `aba:${o.id}:${a.id}`,
@@ -241,11 +259,26 @@ export function buscar(digitado: string, dados: DadosBusca): Resultado[] {
           titulo: a.nome,
           detalhe: `${o.name} · ${a.area}`,
           href: `/admin/obras/${encodeURIComponent(o.id)}?aba=${a.id}`,
-          pontos: soma + (atual ? 0.5 : 0),
+          pontos: pontosDaAba,
         },
         desempate: a.uso * 10_000 + io,
       })
     }
+
+    const pontosDoDiario = SEM_DIA_DE_OBRA.has(o.status ?? '') ? null : pontosNaObra(termos, DIARIO_DE_HOJE, daObra, atual)
+    if (pontosDoDiario !== null)
+      candidatos.push({
+        r: {
+          chave: `acao:diario:${o.id}`,
+          tipo: 'acao',
+          titulo: `${DIARIO_DE_HOJE.nome} — ${o.name}`,
+          detalhe: DIARIO_DE_HOJE.detalhe,
+          href: linkDaAcao(o.id, 'diario'),
+          pontos: pontosDoDiario,
+        },
+        // Depois das ações gerais (Nova obra, Novo insumo...), na ordem das obras.
+        desempate: 1_000 + io,
+      })
   })
 
   const doCatalogo = (lista: readonly ItemDoCatalogo[], tipo: 'insumo' | 'servico', aba: 'insumos' | 'servicos') =>

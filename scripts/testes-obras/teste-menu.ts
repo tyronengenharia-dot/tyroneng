@@ -3,7 +3,7 @@
 //   npx esbuild scripts/testes-obras/teste-menu.ts --bundle --platform=node --alias:@=./src --outfile=.tmp-menu.mjs --format=esm && node .tmp-menu.mjs; rm -f .tmp-menu.mjs
 import { MENU, GRUPOS_V2, INICIO_V2, itensVisiveis, itemAtivo, itemV2Ativo, montarMenuV2, grupoDaRota, grupoAberto } from '@/components/layout/menuAdmin'
 import { ABAS_CATALOGO, ENDERECO_CATALOGO, abaDoCatalogo, linkDaAba } from '@/components/catalogo/abas'
-import { navV2Ligada } from '@/lib/navV2'
+import { navV2Ligada, padraoDoBuild } from '@/lib/navV2'
 
 let falhas = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'OK  ' : 'FALHA'} ${m}`); if (!c) falhas++ }
@@ -99,7 +99,8 @@ ok(grupoAberto({ rota: '/admin/bancos', grupo: 'obras' }, '/admin/obras/1', 'obr
 ok(navV2Ligada(null, false) === false && navV2Ligada(null, true) === true, 'sem escolha, vale o padrão do build')
 ok(navV2Ligada('v2', false) === true && navV2Ligada('v1', true) === false, 'a escolha da pessoa vale mais que o padrão')
 ok(navV2Ligada('lixo', false) === false && navV2Ligada('', true) === true, 'valor estranho guardado é ignorado')
-ok(navV2Ligada(null) === false, 'sem NEXT_PUBLIC_NAV_V2 no build, o padrão é o menu antigo')
+ok(navV2Ligada(null) === true, 'sem NEXT_PUBLIC_NAV_V2 no build, o padrão é o menu novo (aprovado em 17/12)')
+ok(padraoDoBuild(undefined) && padraoDoBuild('1') && padraoDoBuild('') && !padraoDoBuild('0'), 'só NEXT_PUBLIC_NAV_V2=0 no build devolve todos ao menu antigo')
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo.')
 process.exit(falhas ? 1 : 0)

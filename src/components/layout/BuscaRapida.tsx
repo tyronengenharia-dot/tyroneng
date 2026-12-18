@@ -7,6 +7,7 @@ import { ArrowRight, BrickWall, HardHat, PanelTop, Plus, Search, Wrench } from '
 import { supabase } from '@/lib/supabaseClient'
 import { lerTudo } from '@/lib/lerTudo'
 import { cn } from '@/lib/utils'
+import { semAbrir } from '@/components/obras/acoesRapidas'
 import {
   acoesDaBusca, buscar, paginasDaBusca, permissoesDaBusca,
   type AcaoDaBusca, type DadosBusca, type ItemDoCatalogo, type ObraDaBusca, type PermissoesDaBusca,
@@ -113,8 +114,13 @@ export default function BuscaRapida({ visiveis, onFechar, onAcao }: Props) {
     }
     if (r.href) {
       const destino = new URL(r.href, window.location.href)
-      if (destino.pathname === window.location.pathname) window.history.pushState(null, '', destino.pathname + destino.search)
-      else router.push(r.href)
+      if (destino.pathname === window.location.pathname) {
+        // Mesma tela e só muda o "abrir" (o Diário de hoje com o Diário já aberto): sem passo novo
+        // no histórico, que ficaria repetido depois que a página tira o "abrir" (OB1.07).
+        const url = destino.pathname + destino.search
+        if (semAbrir(destino.search) === semAbrir(window.location.search)) window.history.replaceState(null, '', url)
+        else window.history.pushState(null, '', url)
+      } else router.push(r.href)
     }
     onFechar()
   }

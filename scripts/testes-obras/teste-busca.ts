@@ -108,6 +108,23 @@ ok(paginasDaBusca(func).map(p => p.nome).join() === 'Obras,Catálogo,Compras,Est
 ok(!paginasDaBusca(func).some(p => p.href === '/admin/financeiro' || p.href === '/admin'), 'funcionário: sem Financeiro e sem Início')
 ok(itensVisiveis(MENU, null).length === 0 && paginasDaBusca([]).length === 0, 'papel ainda carregando: nenhuma página')
 
+// ── 5b. Diário de hoje (OB1.07) ──
+const diarioMagari = '/admin/obras/magari?aba=diario&abrir=diario'
+const magariHoje = buscar('magari hoje', dadosAdmin())
+ok(magariHoje[0]?.titulo === 'Diário de hoje — MAGARI CUCINA' && magariHoje[0]?.href === diarioMagari && magariHoje[0]?.tipo === 'acao',
+  '"magari hoje" abre o RDO de hoje da MAGARI (Diário e abrir)')
+ok(buscar('hoje', dadosAdmin({ obraAtual: 'magari' }))[0]?.href === diarioMagari, 'dentro da obra, "hoje" basta')
+ok(!buscar('hoje', dadosAdmin()).some(r => r.chave.startsWith('acao:diario:')), 'fora de obra, só "hoje" não lista o Diário de hoje de todas as obras')
+ok(buscar('novo rdo magari', dadosAdmin())[0]?.href === diarioMagari && buscar('diario de hoje magari', dadosAdmin())[0]?.href === diarioMagari,
+  '"novo rdo magari" e "diario de hoje magari" também')
+ok(titulos(buscar('diario', dadosAdmin({ obraAtual: 'magari' })), 2) === 'aba:Diário@MAGARI CUCINA · Execução | acao:Diário de hoje — MAGARI CUCINA',
+  `dentro da obra, "diario": a subaba primeiro, o Diário de hoje logo depois (${titulos(buscar('diario', dadosAdmin({ obraAtual: 'magari' })), 2)})`)
+ok(buscar('magari rdo', dadosAdmin())[1]?.href === diarioMagari, '"magari rdo": a subaba Diário e, em seguida, o de hoje')
+ok(buscar('caxias hoje', dadosAdmin())[0]?.href === '/admin/obras/caxias?aba=diario&abrir=diario', 'obra a iniciar também tem Diário de hoje')
+ok(!buscar('sao joao hoje', dadosAdmin()).some(r => r.chave.startsWith('acao:diario:')), 'obra concluída: sem Diário de hoje')
+ok(!buscar('hoje', dadosAdmin({ obraAtual: 'sao-joao' })).some(r => r.chave.startsWith('acao:diario:')), 'nem dentro dela')
+ok(!buscar('magari hoje', dadosAdmin({ obras: [] })).some(r => r.tipo === 'acao'), 'quem não vê obras não tem o Diário de hoje')
+
 // ── 6. Sem nada digitado, limites e chaves ──
 const vazio = buscar('  ', dadosAdmin())
 ok(vazio.map(r => r.titulo).join(', ') === 'Casa Joá, MAGARI CUCINA, Pavimentação Caxias, Escola São João, Nova obra, Novo insumo, Novo serviço',
