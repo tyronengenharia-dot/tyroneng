@@ -3,7 +3,7 @@
 // 2.053 · Selecionar várias oportunidades e favoritar (ou tirar das favoritas) de uma vez.
 // A lista continua montada no servidor; estas peças só marcam as caixas e mostram a barra de ações.
 // A seleção fica na aba do navegador, por pesquisa (licitacaoSelecao.ts).
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { Star, StarOff, X } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
@@ -21,37 +21,42 @@ interface Selecao {
 }
 const Contexto = createContext<Selecao | null>(null)
 
+// A seleção mora no sessionStorage; o React lê de lá (useSyncExternalStore) e é avisado a cada gravação.
+const EVENTO = 'tyron-selecao'
+function assinar(avisar: () => void) {
+  window.addEventListener(EVENTO, avisar)
+  window.addEventListener('storage', avisar)
+  return () => { window.removeEventListener(EVENTO, avisar); window.removeEventListener('storage', avisar) }
+}
+function lerGuardada(chave: string): string | null {
+  try { return sessionStorage.getItem(chave) } catch { return null }
+}
+function gravar(chave: string, selecao: string[]) {
+  try {
+    if (selecao.length) sessionStorage.setItem(chave, JSON.stringify(selecao))
+    else sessionStorage.removeItem(chave)
+  } catch { /* navegador sem armazenamento: a seleção não é guardada */ }
+  window.dispatchEvent(new Event(EVENTO))
+}
+
 /** Envolve o resultado da pesquisa. `consulta` é a pesquisa sem vista, ordem e página. */
 export function SelecaoOportunidades({ consulta, chavesDaPagina, total, filtroBanco, children }: {
-  consulta: string; chavesDaPagina: string[]; total: number; filtroBanco: Record<string, unknown>; children: ReactNode
+  consulta: string; chavesDaPagina: string[]; total: number; filtroBanco: Record<string, unknown> & { favoritos?: boolean }; children: ReactNode
 }) {
-  const [selecionadas, setSelecionadas] = useState<string[]>([])
-  const carregada = useRef<string | null>(null)
   const guardar = chaveArmazenada(consulta)
+  // No servidor não há sessionStorage: a seleção começa vazia e aparece depois de montar.
+  const texto = useSyncExternalStore(assinar, () => lerGuardada(guardar), () => null)
+  const selecionadas = useMemo(() => lerSelecao(texto), [texto])
+  const setSelecionadas = useCallback((mudar: (s: string[]) => string[]) => gravar(guardar, mudar(lerSelecao(lerGuardada(guardar)))), [guardar])
 
-  // Lida depois de montar (no servidor não há sessionStorage); muda de pesquisa, muda de seleção.
-  useEffect(() => {
-    let lida: string[] = []
-    try { lida = lerSelecao(sessionStorage.getItem(guardar)) } catch { /* navegador sem armazenamento */ }
-    carregada.current = guardar
-    setSelecionadas(lida)
-  }, [guardar])
-  useEffect(() => {
-    if (carregada.current !== guardar) return
-    try {
-      if (selecionadas.length) sessionStorage.setItem(guardar, JSON.stringify(selecionadas))
-      else sessionStorage.removeItem(guardar)
-    } catch { /* sem armazenamento: vale só nesta página */ }
-  }, [selecionadas, guardar])
-
-  const alternar = useCallback((chave: string) => setSelecionadas(s => alternarChave(s, chave)), [])
-  const marcarPagina = useCallback((marcar: boolean) => setSelecionadas(s => marcarVarias(s, chavesDaPagina, marcar)), [chavesDaPagina])
+  const alternar = useCallback((chave: string) => setSelecionadas(s => alternarChave(s, chave)), [setSelecionadas])
+  const marcarPagina = useCallback((marcar: boolean) => setSelecionadas(s => marcarVarias(s, chavesDaPagina, marcar)), [setSelecionadas, chavesDaPagina])
   const valor = useMemo<Selecao>(() => ({ selecionadas, marcadas: new Set(selecionadas), chavesDaPagina, alternar, marcarPagina }),
     [selecionadas, chavesDaPagina, alternar, marcarPagina])
 
   return <Contexto.Provider value={valor}>
     {children}
-    <BarraSelecao total={total} filtroBanco={filtroBanco} limpar={() => setSelecionadas([])}
+    <BarraSelecao total={total} filtroBanco={filtroBanco} limpar={() => setSelecionadas(() => [])}
       substituir={chaves => setSelecionadas(s => marcarVarias(s, chaves, true))} />
   </Contexto.Provider>
 }
@@ -88,14 +93,15 @@ export function SelecionarPagina({ compacto = false }: { compacto?: boolean }) {
 const botao = 'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:cursor-wait disabled:opacity-60'
 
 function BarraSelecao({ total, filtroBanco, limpar, substituir }: {
-  total: number; filtroBanco: Record<string, unknown>; limpar: () => void; substituir: (chaves: string[]) => void
+  total: number; filtroBanco: Record<string, unknown> & { favoritos?: boolean }; limpar: () => void; substituir: (chaves: string[]) => void
 }) {
   const { selecionadas, chavesDaPagina } = useSelecao()
   const router = useRouter()
   const [ocupado, setOcupado] = useState<'' | 'favoritar' | 'remover' | 'todas'>('')
-  const [aviso, setAviso] = useState<{ texto: string; erro?: boolean } | null>(null)
-  // Aviso vale para a seleção em que foi dado.
-  useEffect(() => { setAviso(a => a?.erro ? a : null) }, [selecionadas.length])
+  const [avisoDado, setAvisoDado] = useState<{ texto: string; erro?: boolean; quantas: number } | null>(null)
+  // O aviso vale para a seleção em que foi dado: mudou a seleção, some.
+  const aviso = avisoDado && avisoDado.quantas === selecionadas.length ? avisoDado : null
+  const setAviso = (a: { texto: string; erro?: boolean } | null) => setAvisoDado(a && { ...a, quantas: selecionadas.length })
 
   const naPagina = new Set(chavesDaPagina)
   const fora = selecionadas.filter(c => !naPagina.has(c)).length
@@ -133,7 +139,9 @@ function BarraSelecao({ total, filtroBanco, limpar, substituir }: {
         if (error) throw error
         removidas += data?.length ?? 0
       }
-      setAviso({ texto: resumoRemover(removidas, selecionadas.length) })
+      // Em "Só favoritas" elas saem da lista: a seleção sairia junto, invisível, então é limpa.
+      if (filtroBanco.favoritos) { limpar(); setAvisoDado({ texto: resumoRemover(removidas, selecionadas.length), quantas: 0 }) }
+      else setAviso({ texto: resumoRemover(removidas, selecionadas.length) })
     } catch {
       setAviso({ texto: `Não foi possível tirar todas das favoritas${removidas ? ` (${removidas.toLocaleString('pt-BR')} já saíram)` : ''}. Tente de novo.`, erro: true })
     }

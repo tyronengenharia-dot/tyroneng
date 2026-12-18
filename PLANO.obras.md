@@ -4,14 +4,14 @@ Fonte: pedido do Rodrigo em 15/12/2026: estudo da área de Obras, seção por se
 
 Este plano é separado do `PLANO.central-licitacoes.md` e do `PLANO.obra-aberta.md`; não misturar. Onde um item daqui encosta no painel do cliente (Obra Aberta), vale a regra de lá: **o cliente nunca vê custo, margem, BDI ou preço de fornecedor**.
 
-## Ponto de retomada — 16/12/2026 (OB1.01 a OB1.04 no código; menu novo, Catálogo e busca em teste)
+## Ponto de retomada — 17/12/2026 (OB1.01 a OB1.05 no código; menu novo, Catálogo, busca e obra em áreas em teste)
 
-**Estado:** fase OB0 completa: OB0.01 a OB0.10 no código e conferidas com dados reais (Diário de 15/12 e de 16/12), sem commit: o Rodrigo commita. O Rodrigo respondeu as decisões D1 a D11 em 16/12 (tabela "Decisões tomadas"); da D8 nasceu a D12, que só pesa na OB8. A OB0.10 (D11, total = soma das linhas como aparecem) tem a migration **0073 PENDENTE**: o Rodrigo aplica `supabase/migrations/0073_total_soma_das_linhas.sql` no SQL Editor junto com o deploy do código. Até lá, o app do cliente e o caixa seguem com a conta antiga (diferença de centavos; hoje nenhum valor fechado muda). **OB1.01 a OB1.03 (16/12):** o menu novo em grupos está pronto atrás da chave `NAV_V2`, desligada por padrão, e no lugar de Insumos, Serviços e Referências tem um item só, o Catálogo (`/admin/catalogo`, com abas). Ninguém vê diferença, a não ser o admin, que tem "✦ Testar o menu novo" no pé do menu antigo. A escolha vale só naquele navegador e tem volta pelo "Voltar ao menu antigo". O menu antigo continua com os 3 links e as páginas de sempre. A OB1.01 fecha quando o Rodrigo usar e aprovar (ou pedir ajustes). **OB1.04 (16/12):** a busca rápida mora no menu novo, atrás da mesma chave: Ctrl+K, "/" ou o botão Buscar; acha obra, aba de obra ("magari custo" abre o Custo Real da MAGARI), insumo, serviço, página e ações, sem ligar para acento. **Próximo:** o teste do Rodrigo (menu novo, Catálogo e busca); em paralelo, a **OB1.05** (obra em 6 áreas com subabas, também atrás da `NAV_V2`). Próxima migration livre: **0075** (em 16/12 a Central usou a 0072 e a 0074, e esta frente a 0073; conferir de novo com `ls supabase/migrations` na hora). Contagem: **13 de 79** itens feitos.
+**Estado:** fase OB0 completa: OB0.01 a OB0.10 no código e conferidas com dados reais (Diário de 15/12 e de 16/12). O Rodrigo commita: o código desta frente até a OB1.05 já está no commit `02d996a` (17/12). O Rodrigo respondeu as decisões D1 a D11 em 16/12 (tabela "Decisões tomadas"); da D8 nasceu a D12, que só pesa na OB8. A OB0.10 (D11, total = soma das linhas como aparecem) tem a migration 0073, **aplicada** (conferido no banco pela API em 16/12; ver a OB0.10). **OB1.01 a OB1.03 (16/12):** o menu novo em grupos está pronto atrás da chave `NAV_V2`, desligada por padrão, e no lugar de Insumos, Serviços e Referências tem um item só, o Catálogo (`/admin/catalogo`, com abas). Ninguém vê diferença, a não ser o admin, que tem "✦ Testar o menu novo" no pé do menu antigo. A escolha vale só naquele navegador e tem volta pelo "Voltar ao menu antigo". O menu antigo continua com os 3 links e as páginas de sempre. A OB1.01 fecha quando o Rodrigo usar e aprovar (ou pedir ajustes). **OB1.04 (16/12):** a busca rápida mora no menu novo, atrás da mesma chave: Ctrl+K, "/" ou o botão Buscar; acha obra, aba de obra ("magari custo" abre o Custo Real da MAGARI), insumo, serviço, página e ações, sem ligar para acento. **OB1.05 (17/12):** com o menu novo, a obra tem 6 áreas com subabas (Resumo, Orçamento, Planejamento, Execução, Financeiro, Cliente). O endereço guarda a subaba, "voltar" volta à anterior e a obra abre na última subaba usada nela (lembrada no navegador). Com o menu antigo, a barra de 18 abas continua, agora sem fazer a página rolar para o lado. **Próximo:** o teste do Rodrigo (menu novo, Catálogo, busca e obra em áreas); em paralelo, a **OB1.06** (cabeçalho compacto e fixo, A4). Próxima migration livre: **0075** (em 16/12 a Central usou a 0072 e a 0074, e esta frente a 0073; conferir de novo com `ls supabase/migrations` na hora). Contagem: **14 de 79** itens feitos.
 
 ## Como usar este plano
 
 - Cada item tem ID (`OB<fase>.<nº>`), caixa, **O que muda**, **Como**, **Pronto quando** e **Teste**. Esforço: **P** (parte de uma sessão), **M** (uma sessão), **G** (duas ou mais).
-- Migration: o número só se define na hora de criar. Conferir o próximo livre com `ls supabase/migrations` (outras frentes criam migrations em paralelo: em 15/12 a Central usou a 0068 e a 0070, e o site a 0069; em 16/12 o Obra Aberta usou a 0071, a Central a 0072 e a OB0.10 a 0073; o próximo livre era 0074). Toda migration tem `.down.sql`, teste no PGlite (padrão `scripts/testes-empreendimentos/teste-0065.mjs`) e é aplicada pelo Rodrigo no SQL Editor do projeto TyronGestão. **Nunca** pelo conector MCP da sessão (ele aponta para outro projeto).
+- Migration: o número só se define na hora de criar. Conferir o próximo livre com `ls supabase/migrations` (outras frentes criam migrations em paralelo: em 15/12 a Central usou a 0068 e a 0070, e o site a 0069; em 16/12 o Obra Aberta usou a 0071, a Central a 0072 e a 0074, e a OB0.10 a 0073; o próximo livre é 0075). Toda migration tem `.down.sql`, teste no PGlite (padrão `scripts/testes-empreendimentos/teste-0065.mjs`) e é aplicada pelo Rodrigo no SQL Editor do projeto TyronGestão. **Nunca** pelo conector MCP da sessão (ele aponta para outro projeto).
 - Contas novas ficam em funções puras em `src/lib/` com teste em `scripts/testes-obras/` (padrão `scripts/testes-empreendimentos/teste-viabilidade.ts`).
 - Conferir telas com dados reais: o Rodrigo entra uma vez no navegador do app (a sessão fica guardada). O Claude não digita senha.
 - Depois de cada entrega: marcar a caixa, escrever no Diário (o que mudou, testes, erros, pendências), atualizar a contagem e o ponto de retomada. `tsc --noEmit` e `eslint` limpos antes de dar como pronto.
@@ -65,6 +65,8 @@ Este plano é separado do `PLANO.central-licitacoes.md` e do `PLANO.obra-aberta.
 | 16/12/2026 | Busca rápida (OB1.04), catálogo **na memória**, não no servidor como dizia o "Como": ao abrir, a caixa lê obras, insumos e serviços (só os campos da lista: 198 insumos e 35 serviços hoje) e guarda a leitura; na vez seguinte abre na hora com ela e relê por trás. O `ilike` do banco não ignora acento ("abracadeira" não acharia "Abraçadeira"), e ignorar acento no banco pede migration (`unaccent`). Se o catálogo passar de uns 5.000 itens, volta para o servidor com `unaccent`. |
 | 16/12/2026 | Busca rápida (OB1.04) **no menu novo**, não no layout do admin: fica atrás da `NAV_V2` junto com ele (D1) e vai junto na troca definitiva. Feita à mão, sem `cmdk`: o `<dialog>` nativo já cuida do foco, do Esc e de ficar por cima de tudo. |
 | 16/12/2026 | Leituras de lista em páginas por um ajudante só, `src/lib/lerTudo.ts`: pede a contagem junto com a 1ª página e busca o resto em paralelo, com a ordem sempre terminada em `id`. Se uma página falha, a leitura inteira volta vazia com o erro, **nunca um total pela metade**: um "—" ou uma lista vazia avisam que algo deu errado; um total menor passaria por certo. |
+| 17/12/2026 | Obra em áreas (OB1.05): no menu novo, trocar de subaba muda o endereço pelo histórico do navegador (`pushState`), não pelo `router.replace` do "Como". A A3 pede que "voltar" volte à subaba anterior, e o `replace` não cria esse passo. O histórico do navegador troca na hora, sem pedir a página ao servidor, e o Next acompanha. A barra antiga e o Catálogo continuam sem criar passo. Quando a própria página corrige o endereço (sem aba, ou `?aba=dashboard`), usa `replaceState`, só depois que o Next passa a acompanhar o histórico. |
+| 17/12/2026 | Lembrança da subaba (OB1.05) no navegador (`localStorage`, chave `tyron:obra-abas`), como as outras preferências de tela: é hábito de quem usa, não dado da empresa. Guarda até 30 obras; sai a usada há mais tempo. Só o menu novo grava e usa. |
 | 15/12/2026 | Princípios do plano: (1) nada digitado duas vezes: o dado nasce num lugar e os outros leem; (2) todo número do painel diz de onde vem e leva até lá com um clique; (3) as 4 regras das planilhas continuam valendo (Custo Real travado até aprovar o Custo Planejado; aditivo só depois da Venda fechada; serviço só de insumos; planilha sem digitação livre); (4) o cliente nunca vê custo, margem ou BDI. |
 
 ## Diagnóstico geral
@@ -285,6 +287,8 @@ Regras:
 - Ao abrir a obra: a última subaba usada naquela obra; na primeira vez, o Painel.
 - A área que importa na fase atual ganha um ponto de destaque (Em orçamento → Orçamento; A iniciar → Planejamento; Em andamento → Execução; Concluída → Cliente).
 - Cabeçalho compacto e barra de áreas fixos no topo ao rolar.
+
+*Na OB1.05 (17/12):* a área Cliente ganhou a subaba Chamados, que chegou depois do estudo. O Checklist entra no Resumo com a OB3; até lá, o Resumo tem só o Painel.
 
 ### A4. Cabeçalho compacto e ações rápidas
 
@@ -609,7 +613,8 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
   - **A obra abre em qualquer uma das 18 abas pelo endereço** (`?aba=custo-real`), não só nas 4 de antes. Clicar numa aba atualiza o endereço sem criar histórico, e o F5 fica na aba.
   - Na mesma página (outra aba da obra aberta, outra aba do Catálogo), a busca muda só o endereço, pelo histórico do navegador. A troca é imediata, sem pedir a página ao servidor, e "voltar" desfaz.
   - **Diferente do "Como":** catálogo na memória e a caixa no menu novo, não no layout (as duas na tabela "Decisões tomadas"). A ação "Diário de hoje — <obra>" da A2 ficou para a OB1.07, que cria o "+ Diário de hoje".
-- [ ] **OB1.05 — Obra em 6 áreas com subabas (A3).**
+  *Visto na OB1.05:* logo depois de carregar a página, a caixa leva ~300 ms para ler obras e catálogo (medido no servidor de desenvolvimento). Um Enter apertado antes disso não faz nada, porque a lista ainda está vazia. Só quem digita e aperta Enter quase na hora percebe. Se incomodar: guardar o Enter e abrir o 1º resultado quando a leitura chegar.
+- [x] **OB1.05 — Obra em 6 áreas com subabas (A3).** (17/12, atrás da `NAV_V2`)
   *Como:* `ObraTabs.tsx` vira `ObraNav` com `AREAS`; `?aba=<subaba>` com `router.replace`; última subaba por obra lembrada; `dashboard` → `painel` com redirecionamento.
   *Pronto quando:* os 17 destinos abrem por link; voltar e F5 funcionam; os links `?aba=obra-aberta`, `?aba=briefing` (e-mail) e `?aba=entrega` continuam abrindo a subaba certa. · *Esforço:* M
   *Adiantado na OB1.04:*
@@ -621,9 +626,19 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
   - Em 1440 px, as 18 abas passam da largura e a página inteira rola para o lado: 2209 px de conteúdo para 1425 visíveis. A barra não rola sozinha porque o `<main>` do layout cresce com ela.
   - Por isso, a aba aberta por link pode ficar fora da vista (ex.: Entrega).
   - Com as 6 áreas isso deve sumir. Mesmo assim, a barra precisa rolar sozinha e trazer a aba ativa para a vista.
+  *Feito em 17/12:*
+  - As áreas e as subabas ficam em `src/components/obras/areasObra.ts` (puro, testado em `scripts/testes-obras/teste-areas.ts`). Os ids são os de sempre; só `dashboard` virou `painel`, e o endereço antigo passa a mostrar o novo sozinho.
+  - A barra nova é `src/components/obras/ObraNav.tsx`: as áreas numa fila com ícone e sublinhado laranja, como o Catálogo (D9), e as subabas da área logo abaixo. São links de verdade (`?aba=…`): o clique do meio abre outra aba do navegador. A área leva à subaba usada por último nela, naquela obra.
+  - Na página da obra, a subaba vem só do endereço. Com o menu novo, cada troca é um passo no histórico: "voltar" volta à subaba anterior, e o F5 fica nela. Sem aba no endereço, a obra abre na última subaba usada nela; na primeira vez, no Painel.
+  - A lembrança fica no navegador (`tyron:obra-abas`): por obra, a última subaba e a última de cada área, até 30 obras. Só o menu novo grava e usa.
+  - Com o menu antigo, tudo como antes: sem aba abre o Dashboard, e o clique não cria passo no histórico. A barra de 18 abas agora rola sozinha, sem fazer a página rolar para o lado, e traz a aba aberta para a vista.
+  - A busca rápida tira as abas das áreas: mostra "MAGARI CUCINA · Financeiro" e acha pelo nome da área ("magari resumo") e pelo nome antigo ("dashboard").
+  - São 18 destinos: os 17 do "Pronto quando" mais Chamados, que entrou em Cliente depois do estudo. O Checklist da A3 entra no Resumo com a OB3.
+  - **Diferente do "Como":** a troca usa o histórico do navegador (`pushState`), não o `router.replace` (tabela "Decisões tomadas").
 - [ ] **OB1.06 — Cabeçalho compacto e fixo (A4).**
   *Como:* uma linha com nome, situação, cliente, local, "faltam X dias / atrasada X dias" e avanço; sem `#id`; fixo ao rolar junto com as áreas.
   *Pronto quando:* a página ganha espaço vertical e o prazo aparece em dias. · *Esforço:* P
+  *Da OB1.05:* a barra de áreas é o `<nav>` do `ObraNav` (a antiga é a `ObraTabs`). Para fixar os dois juntos, envolver cabeçalho e barra num bloco só. Conferir em 820 px: a barra de áreas rola sozinha (`contain-inline-size`), e a área escolhida precisa continuar à vista.
 - [ ] **OB1.07 — Ações rápidas no topo da obra.**
   *Como:* + Diário de hoje (modal do RDO com a data de hoje); + Pagamento (busca o item do Custo Real e abre o `PagamentosModal`); + Medição (desabilitado com explicação se a Venda não está fechada); + Decisão para o cliente (modal do Obra Aberta).
   *Pronto quando:* as 4 ações funcionam de qualquer subaba e a tela atualiza depois. · *Esforço:* M
@@ -632,9 +647,11 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
   *Como:* `AREAS[].papeis` com `useRole`; funcionário sem Orçamento, Financeiro e Cliente e sem valores no Painel; Lista de Compras sem preços.
   *Pronto quando:* entrando como funcionário, nenhum R$ de custo, margem ou pagamento aparece. Aviso no Diário: o banco ainda libera até a OB8.01. · *Esforço:* M
   *Da OB1.04:* a busca rápida lista abas da obra (`src/lib/buscaRapida.ts`) e precisa do mesmo filtro por papel, senão o funcionário acha pela busca uma aba que a tela esconde.
+  *Da OB1.05:* as áreas ficam em `AREAS_DA_OBRA` (`src/components/obras/areasObra.ts`), de onde saem a barra nova e as abas da busca: os papéis entram ali, e as duas filtram juntas. A lembrança e o endereço também: uma subaba que o papel não vê, guardada ou vinda por link, precisa cair no Painel (`abaAberta`).
 - [ ] **OB1.09 — Área da fase em destaque.**
   *Como:* ponto na área recomendada pela situação da obra (A3).
   *Pronto quando:* obra em orçamento aponta Orçamento; em andamento aponta Execução. · *Esforço:* P
+  *Da OB1.05:* o ponto vai na fila de áreas do `ObraNav`, junto ao ícone. A página já tem a situação da obra (`obra.status`) para passar a ele.
 - [ ] **OB1.10 — Obras recentes no menu.**
   *Como:* as 3 últimas obras abertas (localStorage) com o ponto de situação.
   *Pronto quando:* a obra do dia a dia está a um clique de qualquer tela. · *Esforço:* P
@@ -1033,3 +1050,44 @@ Planilha vazia oferece **Copiar de outra obra** (Custo Planejado de uma obra ant
   - Fora desta frente: a aba Obra Aberta pediu `painel_push` e o banco respondeu 404 (tabela não encontrada), mas a 0060, que cria essa tabela, está registrada como aplicada. Fica para a frente do Obra Aberta conferir.
 - **Servidor:** o mesmo `next dev` que já estava na porta 3101.
 - **Próximo:** o Rodrigo testa o menu novo, o Catálogo e a busca. Em paralelo, a OB1.05 (obra em 6 áreas com subabas, também atrás da `NAV_V2`).
+
+### 17/12/2026 — OB1.05: obra em 6 áreas com subabas (código, sem migration)
+
+- **Mudou:**
+  - `src/components/obras/areasObra.ts` (novo, puro): as 6 áreas da A3 e as subabas, os ids (`dashboard` virou `painel`, com o antigo aceito), a leitura do endereço (`abaDaObra`, `comAba`, `precisaReescrever`), a escolha da subaba ao abrir (`abaAberta`) e a lembrança por obra (`lerLembranca`, `gravarLembranca`, `abaDaArea`).
+  - `src/components/obras/ObraNav.tsx` (novo): a barra de áreas e a de subabas, com links de verdade. Cada barra rola sozinha e traz a escolhida para a vista (`mostrarAtivo`).
+  - `src/app/admin/obras/[id]/page.tsx`:
+    - a subaba vem só do endereço;
+    - menu novo: `ObraNav`, troca com `pushState`, lembrança e correção do endereço sem aba;
+    - menu antigo: `ObraTabs` com `replaceState`, como antes;
+    - a releitura do topo ao sair de uma planilha vale para qualquer troca (clique, busca ou "voltar").
+  - `src/components/obras/ObraTabs.tsx`: o tipo das abas vem de `areasObra.ts`, e o 1º id virou `painel` (na barra continua "Dashboard"). A barra rola sozinha e traz a aba aberta para a vista. A classe `scrollbar-hide` não fazia nada, porque o plugin dela não está ligado no Tailwind 4 do projeto; virou `[scrollbar-width:none]`.
+  - `src/lib/buscaRapida.ts`: as abas da obra saem de `AREAS_DA_OBRA`, com o nome da área no detalhe e como palavra de apoio, e com o nome antigo de cada subaba (Dashboard, Plan. Venda, Docs & Contratos, Diário de Obra).
+- **Testes:**
+  - `scripts/testes-obras/teste-areas.ts` (novo): 26 OK. Cobre:
+    - a tabela da A3: 6 áreas, os 18 ids uma vez cada, e a barra antiga com as mesmas 18 telas;
+    - o endereço: todos os ids, os links antigos, `dashboard` → `painel`, lixo (inclusive `toString` e `__proto__`) e outros parâmetros mantidos;
+    - a escolha ao abrir: o endereço, depois a lembrança (só no menu novo), depois o Painel; e quando corrigir o endereço;
+    - a lembrança: ida e volta, por área, JSON estragado, ids que sumiram ou de outra área, `dashboard` guardado antes e o limite de 30 obras, com a mais recente ficando.
+  - `teste-busca.ts`: 48 OK (eram 38), com os nomes das áreas: "magari resumo" → Painel, "magari financeiro" → Resumo financeiro, "orcamento" → Venda, "cliente" → Briefing, "dashboard" → Painel, Chamados com "MAGARI CUCINA · Cliente" e a própria obra → `?aba=painel`.
+  - `teste-menu.ts` continua 52 OK. `tsc --noEmit` limpo; `eslint` sem aviso nos 7 arquivos tocados.
+- **Conferido no navegador** (`localhost:3101`, admin, menu novo ligado só para o teste):
+  - Menu antigo: sem aba abre o Dashboard, e o endereço fica como veio, mesmo com lembrança guardada. `?aba=dashboard` abre o Dashboard e vira `?aba=painel`. O clique numa aba não cria passo no histórico.
+  - Menu novo, na MAGARI: 6 áreas, com Resumo e Painel marcados, na fonte da marca. Enter na área Financeiro abre o Resumo financeiro; o clique em Custo Real cria mais um passo, e o link da área Financeiro passa a levar ao Custo Real. Nada recarrega.
+  - "Voltar" e "avançar" percorrem as subabas na ordem, inclusive até o passo que a própria página corrigiu. O F5 em Riscos fica em Riscos.
+  - Os links de fora (`?aba=obra-aberta`, `?aba=briefing`, `?aba=chamados` e `?aba=entrega`) abrem a subaba certa, na área Cliente. As 18 subabas abrem por link direto, cada uma com a sua área marcada.
+  - Da lista de obras, a MAGARI abre na última subaba usada nela (Riscos), sem recarregar; "voltar" leva à lista, e "avançar" volta a Riscos. Uma obra nunca aberta abre no Painel.
+  - Busca: "magari resumo" lista o Painel (· Resumo) e o Resumo financeiro (· Financeiro). Enter abre o Painel com um passo no histórico, e "voltar" devolve a Lista de Compras.
+  - Em 1440 px, a página não rola mais para o lado, com o menu novo e com o antigo. Na barra antiga cabem 1119 dos 1903 px de abas, e ela rola sozinha até a aba aberta (Entrega, Riscos).
+  - Em 820 px, a barra de áreas rola sozinha até Cliente e de volta até Resumo, e a página não rola para o lado.
+  - Na última rodada (depois da troca de servidor), console e servidor sem erro. No fim, o navegador voltou ao menu antigo, sem escolha nem lembrança guardadas.
+- **Corrigido na conferência:**
+  - O "voltar" até o endereço que a página corrige ao abrir (sem aba → `?aba=painel`) mudava o endereço e deixava a tela parada. Na primeira carga, os efeitos da página rodam antes do efeito em que o Next passa a acompanhar o histórico, e o `replaceState` feito antes apagava o estado do roteador naquele passo; sem estado, o Next ignora o "voltar". Agora a página espera o Next (`setTimeout` 0) antes de corrigir o endereço. Conferido: todos os passos guardam o estado do Next.
+  - A barra antiga também fazia a página rolar para o lado; agora rola sozinha (acima).
+- **Visto e anotado:**
+  - Logo depois de carregar a página, a busca leva ~300 ms para ler obras e catálogo, e um Enter antes disso não faz nada. Anotado na OB1.04.
+  - Em tela estreita, as barras não mostram a barra de rolagem (como o Catálogo), e nada indica que há mais áreas fora da vista; a escolhida sempre aparece. Fica para quando a obra for ajustada ao celular.
+  - Enquanto o Checklist não entra (OB3), a barra de subabas do Resumo tem um item só (Painel). Ficou assim para a tela não pular ao trocar de área.
+- **Servidor:** o `next dev` da porta 3101, que já estava aberto, caiu durante a conferência. Para terminar, esta sessão abriu outro pela configuração `tyron-dev` da pasta e o fechou no fim.
+- **Commit:** o Rodrigo já commitou e enviou o código (`02d996a`, 17/12). Este registro no plano fica para o próximo commit.
+- **Próximo:** o Rodrigo testa o menu novo, o Catálogo, a busca e a obra em áreas ("✦ Testar o menu novo", no pé do menu, só admin). Em paralelo, a OB1.06 (cabeçalho compacto e fixo).
